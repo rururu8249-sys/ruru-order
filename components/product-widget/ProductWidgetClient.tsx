@@ -88,8 +88,9 @@ const GLASS_BG = "rgba(20, 17, 24, 0.42)";   // 사진 빈칸 + 글자 띠 공�
 //   프리즘 네모(280×542)는 그대로 둬도 된다 — 왼쪽 아래 기준이라 위에 여백만 생기고 방송이 그대로 비친다.
 const CARD_FIXED_H_CONST = 200 + 120;
 // [2026-11-29] ?banner=1 ㄱ자 위젯 — 주문방법 배너 원본(1520×507) 비율 그대로
-const BANNER_W = 540;
-const BANNER_H = Math.round((BANNER_W * 507) / 1520);
+// [07:38 사장님 «상품 사진 칸 높이만큼 한 줄로»] 원본 배너의 빈 여백·밑줄만 잘라낸 그림(1494×482), 높이 = 사진칸(200)
+const BANNER_H = 200;
+const BANNER_W = Math.round((BANNER_H * 1494) / 482);
 
 // 주문성공(초록) / 입금·카드완료(파랑) 알림 배너
 type ToastItem = { icon: string; title: string; name: string; detail: string; tone: "green" | "blue" | "pink"; amount?: string };
@@ -929,7 +930,7 @@ export default function ProductWidgetClient() {
       {/* 카드·오버레이·폭죽을 한 앵커에 묶는다. [2026-09-13] 왼쪽 아래 딱 붙여 네모에 꽉 차게(비율 고정) 확대/축소 */}
       {bannerMode ? (
         <img
-          src="/widget-order-banner.jpg"
+          src="/widget-order-banner-strip.jpg"
           alt=""
           draggable={false}
           style={{
@@ -1002,7 +1003,7 @@ export default function ProductWidgetClient() {
                 → 카드 폭과 같은 200×200 고정. 2026-09-20 이후 등록한 대표사진은 이미 1:1 이라 여백 없이 꽉 찬다.
                 그 전에 올린 사진(비율 제각각)은 아래 «흐린 같은 사진»이 남는 자리를 메운다. */}
             {img ? (
-              <div data-ruru-widget-photo style={{ position: "relative", flex: `1 1 ${CARD}px`, minHeight: 0, width: "100%", background: GLASS_BG, overflow: "hidden" }}>
+              <div data-ruru-widget-photo style={{ position: "relative", flex: bannerMode ? `0 0 ${CARD}px` : `1 1 ${CARD}px`, minHeight: 0, width: "100%", background: GLASS_BG, overflow: "hidden" }}>
                 {/* [2026-11-06 사장님 «저 사이만 밝다»] 어둡게 하는 막을 사진칸 «전체»에 깐다(예전엔 위 200px만 덮어 아래 띠가 밝게 남았음) */}
                 {currentToast ? (
                   <span aria-hidden style={{ position: "absolute", inset: 0, zIndex: 4, pointerEvents: "none", background: "rgba(0,0,0,0.22)", animation: `ruruDimIn 0.3s ease-out both, ruruDimOut 0.5s ease-in ${((toastBusyRef.current ? TOAST_SHOW_BUSY_MS : TOAST_SHOW_MS) - 500) / 1000}s forwards` }} />
@@ -1028,7 +1029,7 @@ export default function ProductWidgetClient() {
                 />
               </div>
             ) : (
-              <div data-ruru-widget-photo style={{ flex: `1 1 ${CARD}px`, minHeight: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "56px", opacity: 0.8, background: GLASS_BG }}>👟</div>
+              <div data-ruru-widget-photo style={{ flex: bannerMode ? `0 0 ${CARD}px` : `1 1 ${CARD}px`, minHeight: 0, width: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "56px", opacity: 0.8, background: GLASS_BG }}>👟</div>
             )}
 
             {/* [2026-07-09] 상품이 가려져서 하단 어두운 그라데이션 제거.
@@ -1078,7 +1079,7 @@ export default function ProductWidgetClient() {
             <div
               data-ruru-widget-info
               style={{
-                position: "relative", zIndex: 2, flex: "0 0 auto",
+                position: "relative", zIndex: 2, flex: bannerMode ? "1 1 auto" : "0 0 auto",
                 padding: "8px 10px 9px",
                 // [2026-09-12 사장님 결정] 띠 50% — 방송 화면이 더 비친다. 흰 글자가 밝은 배경(흰 옷·밝은 벽)에서도 읽히게
                 //   글자마다 옅은 그림자(SOFT_TEXT)를 얹는다(예전 2px 검정 테두리보다 훨씬 옅음).
