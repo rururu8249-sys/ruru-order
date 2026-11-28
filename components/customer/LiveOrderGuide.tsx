@@ -15,12 +15,6 @@ const STEPS: Step[] = [
     body: <>여기에 <b>상품번호·색상·사이즈 + 「저요!」</b>를 써 주세요. 루루언니가 접수해 드리면 그다음 담아요. <span style={{ color: "#707072" }}>(재고가 실시간이라 접수가 먼저예요)</span></>,
   },
   {
-    sel: "[data-live-widget-hotspot]",
-    also: "[data-live-widget-hotspot-label]",
-    title: "영상 속 상품을 눌러요",
-    body: <>방송 화면에 뜬 <b>상품 사진</b>이나 아래 <b>「상품 보기」</b>를 누르면 지금 소개하는 상품이 바로 열려요. 색상·사이즈·수량 고르고 <b>「장바구니 담기」</b>.</>,
-  },
-  {
     sel: "[data-featured-product-card]",
     title: "지금 소개하는 상품",
     body: <>방송에서 지금 소개 중인 상품이에요. 오른쪽 <b>「상품 선택」</b>을 누르면 바로 담을 수 있어요.</>,
@@ -44,6 +38,12 @@ const STEPS: Step[] = [
     sel: "[data-live-guide-open]",
     title: "다시 보고 싶으면",
     body: <>언제든 여기 <b>「주문 방법」</b>을 누르면 이 설명이 다시 나와요.</>,
+  },
+  {
+    sel: "[data-live-widget-hotspot]",
+    also: "[data-live-widget-hotspot-label]",
+    title: "꿀팁 · 지금 소개 중인 상품 바로 보기",
+    body: <>방송 화면에 뜬 <b>상품 사진</b>이나 <b>「상품 보기」</b>를 누르면 <b>지금 소개 중인 상품</b>이 바로 열려요. 전체 상품은 아래 <b>「상품」</b>에서 볼 수 있어요.</>,
   },
 ];
 
