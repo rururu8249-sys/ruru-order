@@ -7,7 +7,6 @@
 // - 배경 투명(크로마키). 읽기 전용 — 돈/주문 로직 건드리지 않음.
 
 import { useWidgetRotationIndex } from "@/lib/useWidgetRotationIndex";
-import { WIDGET_ROTATION_INTERVAL_MS } from "@/lib/widgetRotationClock";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { subscribeLiveEvents } from "@/lib/liveEvents";
@@ -834,9 +833,39 @@ export default function ProductWidgetClient() {
   const currentKey = `${String(current?.id ?? current?.product_id ?? "")}|${String(current?.__detail_name ?? "")}`;
   // [2026-11-15 08:47] 나타나기(0.34초)는 그 상품 카드가 «처음 그려질 때»만. 알림이 끝나 애니메이션이 none → 나타나기로 바뀌며
   //   카드가 0에서 다시 떠오르던(깜박) 것 막음
-  const firstSeenRef = useRef<{ key: string; at: number }>({ key: "", at: 0 });
-  if (firstSeenRef.current.key !== currentKey) firstSeenRef.current = { key: currentKey, at: Date.now() };
-  const justMounted = Date.now() - firstSeenRef.current.at < 400;
+  const cardNodeRefEarly = useRef<HTMLDivElement | null>(null);
+  const firstSeenRef = useRef<{ key: string; at: number; swap: boolean }>({ key: "", at: 0, swap: false });
+  // swap = 이 카드가 «다른 카드가 떠 있던 자리»를 바꿔 들어온 것 → 나타나기 없이 바로(위에서 예전 카드 복사본이 흐려짐)
+  if (firstSeenRef.current.key !== currentKey) firstSeenRef.current = { key: currentKey, at: Date.now(), swap: cardNodeRefEarly.current !== null };
+  const justMounted = Date.now() - firstSeenRef.current.at < 400 && !firstSeenRef.current.swap;
+  // [2026-11-29 사장님 «상품 바뀔 때 깜박였다 사라졌다 나옴»] 순환 때 예전 카드가 0까지 흐려진 뒤 새 카드가 0에서 나타나 빈 틈이 있었다.
+  //   → 나가는 카드의 «복사본»을 새 카드 위에 잠깐 겹쳐 두고 0.6초 동안 서서히 사라지게(겹쳐 바뀜). 표시 전용.
+  const cardNodeRef = cardNodeRefEarly;
+  const ghostLayerRef = useRef<HTMLDivElement | null>(null);
+  const setCardNode = useCallback((node: HTMLDivElement | null) => {
+    const prev = cardNodeRef.current;
+    cardNodeRef.current = node;
+    if (node || !prev) return;
+    const layer = ghostLayerRef.current;
+    if (!layer || typeof window === "undefined") return;
+    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const ghost = prev.cloneNode(true) as HTMLDivElement;
+    ghost.removeAttribute("data-ruru-widget-card");
+    ghost.style.animation = "none";
+    ghost.style.opacity = "1";
+    ghost.style.position = "absolute";
+    ghost.style.left = "0";
+    ghost.style.bottom = "0";
+    layer.appendChild(ghost);
+    const done = () => { ghost.remove(); };
+    if (typeof ghost.animate === "function") {
+      const anim = ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 600, easing: "ease-in-out", fill: "forwards" });
+      anim.onfinish = done;
+      anim.oncancel = done;
+    } else {
+      window.setTimeout(done, 600);
+    }
+  }, []);
   useEffect(() => {
     setImgRetry(0);
   }, [currentKey]);
@@ -928,6 +957,7 @@ export default function ProductWidgetClient() {
         {current ? (
           <div
             key={currentKey || String(rotIndex)}
+            ref={setCardNode}
             data-ruru-widget-card
             style={{
               position: "relative",
@@ -946,12 +976,7 @@ export default function ProductWidgetClient() {
               //   알림이 떠 있는 동안은 흐려짐도 없음(상품 고정). 알림 끝난 뒤엔 순환 시계에 맞춰 흐려짐 시작점을 맞춤.
               animation: toastActive || holding
                 ? "none"
-                : rotationAdvances
-                  ? "ruruWidgetCycle 5s linear both"
-                  : justMounted ? "ruruWidgetIn 0.34s cubic-bezier(0.22, 1, 0.36, 1)" : "none",
-              animationDelay: !toastActive && !holding && rotationAdvances
-                ? `-${Math.max(0, Date.now() - (rotationConfig.startedAt ?? 0)) % WIDGET_ROTATION_INTERVAL_MS}ms`
-                : undefined,
+                : justMounted ? "ruruWidgetIn 0.34s cubic-bezier(0.22, 1, 0.36, 1)" : "none",
             }}
           >
             {/* [2026-11-06 사장님 «평상시에도 테두리가 반짝이며 돌게» → 13:27 참고 영상처럼] 테두리에 빛 한 줄기(분홍→노랑)가 계속 돈다(주문·결제 땐 그 위에 초록/파랑 번쩍) */}
@@ -1164,6 +1189,9 @@ export default function ProductWidgetClient() {
             <ToastSticker key={toastSeqRef.current} toast={currentToast} standalone durMs={toastBusyRef.current ? TOAST_SHOW_BUSY_MS : TOAST_SHOW_MS} />
           </div>
         ) : null}
+
+        {/* 나가는 카드 복사본이 잠깐 올라가는 자리(겹쳐 바뀜) */}
+        <div ref={ghostLayerRef} aria-hidden style={{ position: "absolute", left: 0, bottom: 0, width: "100%", height: 0, pointerEvents: "none", zIndex: 2 }} />
 
         {/* 폭죽 — 카드 밖(앵커)에서 터뜨려야 카드 overflow:hidden 에 안 잘리고 시원하게 퍼진다.
             주문성공/입금완료/카드결제완료 어떤 알림이든 1회 재생(표시 전용). */}
