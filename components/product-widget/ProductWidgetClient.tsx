@@ -90,7 +90,8 @@ const CARD_FIXED_H_CONST = 200 + 120;
 // [2026-11-29] ?banner=1 ㄱ자 위젯 — 주문방법 배너 원본(1520×507) 비율 그대로
 // [07:38 사장님 «상품 사진 칸 높이만큼 한 줄로»] 원본 배너의 빈 여백·밑줄만 잘라낸 그림(1494×482), 높이 = 사진칸(200)
 const BANNER_H = 200;
-const BANNER_W = Math.round((BANNER_H * 1494) / 482);
+// [07:51 사장님 첨부 두 줄 배너] 1564×906, 높이 = 사진칸(200)
+const BANNER_W = Math.round((BANNER_H * 1564) / 906);
 
 // 주문성공(초록) / 입금·카드완료(파랑) 알림 배너
 type ToastItem = { icon: string; title: string; name: string; detail: string; tone: "green" | "blue" | "pink"; amount?: string };
@@ -930,7 +931,7 @@ export default function ProductWidgetClient() {
       {/* 카드·오버레이·폭죽을 한 앵커에 묶는다. [2026-09-13] 왼쪽 아래 딱 붙여 네모에 꽉 차게(비율 고정) 확대/축소 */}
       {bannerMode ? (
         <img
-          src="/widget-order-banner-strip.jpg"
+          src="/widget-order-banner-2row.jpg"
           alt=""
           draggable={false}
           style={{
