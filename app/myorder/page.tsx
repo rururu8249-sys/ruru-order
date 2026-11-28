@@ -512,9 +512,9 @@ export default function MyOrderPage() {
 
         <footer className={v2 ? "mt-8 border-t border-[#E5E5E5] pt-5 text-center text-[13px] font-normal text-[#707072]" : "mt-8 border-t border-[#ead8c8] pt-5 text-center text-xs font-bold text-[#9b8d82]"}>
           <div className="mb-2">
-            <a href="/terms" className="underline underline-offset-2">이용약관</a>
+            <a href="/terms" className="inline-block py-2 underline underline-offset-2">이용약관</a>
             <span aria-hidden="true"> · </span>
-            <a href="/privacy" className="underline underline-offset-2">개인정보처리방침</a>
+            <a href="/privacy" className="inline-block py-2 underline underline-offset-2">개인정보처리방침</a>
           </div>
           {FOOTER_TEXT}
         </footer>

@@ -7718,7 +7718,7 @@ export default function OrderPage() {
               {uiS6 && noticeStripOn ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px", paddingBottom: "10px", borderBottom: false ? "1px solid rgba(255,255,255,0.2)" : "1px solid #E5E5E5" }}>
                   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M4 10v4h3l6 4V6L7 10z" /><path d="M16.5 9.5a3.5 3.5 0 0 1 0 5" /></svg>
-                  <button type="button" onClick={openNoticeBox} style={{ minWidth: 0, flex: 1, textAlign: "left", border: "none", background: "none", padding: 0, cursor: "pointer", color: "inherit", fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: "inherit", ...(uiS7 ? { wordBreak: "keep-all" as const } : {}) }}>{noticeBarText}</button>
+                  <button type="button" onClick={openNoticeBox} style={{ minWidth: 0, flex: 1, textAlign: "left", border: "none", background: "none", padding: 0, minHeight: "40px", cursor: "pointer", color: "inherit", fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: "inherit", ...(uiS7 ? { wordBreak: "keep-all" as const } : {}) }}>{noticeBarText}</button>
                   <button type="button" onClick={openNoticeBox} style={{ flexShrink: 0, height: "40px", border: false ? "1px solid rgba(255,255,255,0.5)" : "1px solid #CACACB", background: false ? "transparent" : "#FFFFFF", color: "inherit", borderRadius: "9999px", padding: "0 12px", fontSize: "13px", fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>자세히</button>
                 </div>
               ) : null}
@@ -7757,7 +7757,7 @@ export default function OrderPage() {
               {uiS6 && noticeStripOn ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px", paddingBottom: "10px", borderBottom: false ? "1px solid rgba(255,255,255,0.2)" : "1px solid #E5E5E5" }}>
                   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M4 10v4h3l6 4V6L7 10z" /><path d="M16.5 9.5a3.5 3.5 0 0 1 0 5" /></svg>
-                  <button type="button" onClick={openNoticeBox} style={{ minWidth: 0, flex: 1, textAlign: "left", border: "none", background: "none", padding: 0, cursor: "pointer", color: "inherit", fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: "inherit", ...(uiS7 ? { wordBreak: "keep-all" as const } : {}) }}>{noticeBarText}</button>
+                  <button type="button" onClick={openNoticeBox} style={{ minWidth: 0, flex: 1, textAlign: "left", border: "none", background: "none", padding: 0, minHeight: "40px", cursor: "pointer", color: "inherit", fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: "inherit", ...(uiS7 ? { wordBreak: "keep-all" as const } : {}) }}>{noticeBarText}</button>
                   <button type="button" onClick={openNoticeBox} style={{ flexShrink: 0, height: "40px", border: false ? "1px solid rgba(255,255,255,0.5)" : "1px solid #CACACB", background: false ? "transparent" : "#FFFFFF", color: "inherit", borderRadius: "9999px", padding: "0 12px", fontSize: "13px", fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>자세히</button>
                 </div>
               ) : null}
@@ -7783,7 +7783,7 @@ export default function OrderPage() {
               {uiS6 && noticeStripOn ? (
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px", paddingBottom: "10px", borderBottom: true ? "1px solid rgba(255,255,255,0.2)" : "1px solid #E5E5E5" }}>
                   <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="M4 10v4h3l6 4V6L7 10z" /><path d="M16.5 9.5a3.5 3.5 0 0 1 0 5" /></svg>
-                  <button type="button" onClick={openNoticeBox} style={{ minWidth: 0, flex: 1, textAlign: "left", border: "none", background: "none", padding: 0, cursor: "pointer", color: "inherit", fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: "inherit", ...(uiS7 ? { wordBreak: "keep-all" as const } : {}) }}>{noticeBarText}</button>
+                  <button type="button" onClick={openNoticeBox} style={{ minWidth: 0, flex: 1, textAlign: "left", border: "none", background: "none", padding: 0, minHeight: "40px", cursor: "pointer", color: "inherit", fontSize: "14px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", fontFamily: "inherit", ...(uiS7 ? { wordBreak: "keep-all" as const } : {}) }}>{noticeBarText}</button>
                   <button type="button" onClick={openNoticeBox} style={{ flexShrink: 0, height: "40px", border: true ? "1px solid rgba(255,255,255,0.5)" : "1px solid #CACACB", background: true ? "transparent" : "#FFFFFF", color: "inherit", borderRadius: "9999px", padding: "0 12px", fontSize: "13px", fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>자세히</button>
                 </div>
               ) : null}
@@ -10700,9 +10700,9 @@ export default function OrderPage() {
 
       <footer className="pt-8 pb-56 text-center text-[13px] font-normal text-[#707072]">
         <div className="mb-2 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-          <a href="/privacy" className="underline underline-offset-2">개인정보처리방침</a>
+          <a href="/privacy" className="inline-block py-2 underline underline-offset-2">개인정보처리방침</a>
           <span aria-hidden="true">·</span>
-          <a href="/terms" className="underline underline-offset-2">이용약관</a>
+          <a href="/terms" className="inline-block py-2 underline underline-offset-2">이용약관</a>
         </div>
         <p className="mb-2 font-normal leading-relaxed">
           본 서비스는 YouTube API Services를 이용합니다. 이용 시{" "}
