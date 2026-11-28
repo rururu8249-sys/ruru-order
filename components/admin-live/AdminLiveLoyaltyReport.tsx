@@ -234,7 +234,7 @@ export default function AdminLiveLoyaltyReport({ onOpenCustomer }: { onOpenCusto
                 <button
                   type="button"
                   onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpenCustomer?.({ kakao: c.kakao || "", phone: c.phone, nick: c.nick }); }}
-                  className="min-w-0 flex-1 truncate text-left text-[13px] font-bold text-ink underline decoration-dotted underline-offset-2 hover:text-ink"
+                  className="min-h-[32px] min-w-0 flex-1 truncate text-left text-[13px] font-bold text-ink underline decoration-dotted underline-offset-2 hover:text-ink"
                   title="회원 상세 열기"
                 >
                   {c.nick}
@@ -254,8 +254,8 @@ export default function AdminLiveLoyaltyReport({ onOpenCustomer }: { onOpenCusto
         <div className="mb-2 flex items-center gap-2">
           <span className="text-[13px] font-bold text-ink">단골 TOP 10</span>
           <div className="ml-auto flex gap-1">
-            <button type="button" onClick={() => setTopMode("count")} className={`rounded-lg px-2.5 py-1 text-[12px] font-bold ${topMode === "count" ? "bg-ink text-white" : "border border-line bg-surface text-ink-soft"}`}>횟수순</button>
-            <button type="button" onClick={() => setTopMode("spend")} className={`rounded-lg px-2.5 py-1 text-[12px] font-bold ${topMode === "spend" ? "bg-ink text-white" : "border border-line bg-surface text-ink-soft"}`}>금액순</button>
+            <button type="button" onClick={() => setTopMode("count")} className={`h-8 rounded-lg px-3 text-[12px] font-bold ${topMode === "count" ? "bg-ink text-white" : "border border-line bg-surface text-ink-soft"}`}>횟수순</button>
+            <button type="button" onClick={() => setTopMode("spend")} className={`h-8 rounded-lg px-3 text-[12px] font-bold ${topMode === "spend" ? "bg-ink text-white" : "border border-line bg-surface text-ink-soft"}`}>금액순</button>
           </div>
         </div>
         <div className="space-y-1">
@@ -265,7 +265,7 @@ export default function AdminLiveLoyaltyReport({ onOpenCustomer }: { onOpenCusto
               <button
                 type="button"
                 onClick={() => onOpenCustomer?.({ kakao: t.kakao || "", phone: t.phone || "", nick: t.nick })}
-                className="min-w-0 flex-1 truncate text-left text-[13px] font-bold text-ink underline decoration-dotted underline-offset-2 hover:text-ink"
+                className="min-h-[32px] min-w-0 flex-1 truncate text-left text-[13px] font-bold text-ink underline decoration-dotted underline-offset-2 hover:text-ink"
                 title="회원 상세 열기"
               >
                 {t.nick}

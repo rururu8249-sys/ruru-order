@@ -120,7 +120,7 @@ export default function CustomerOrderLookupBottomSheet({
     <CustomerBottomSheet tone={v5 ? "v2" : undefined}
       open
       onClose={onClose}
-      title="주문조회"
+      title="주문내역"
       subtitle="최근 14일 · 해외배송 30일"
       bodyRef={scrollRef}
       onBodyScroll={handleScroll}
@@ -222,13 +222,13 @@ export default function CustomerOrderLookupBottomSheet({
                           <span style={s5({ fontSize: "13px", fontWeight: 800, color: "#222" })}>결제금액</span>
                           <span style={s5({ fontSize: "18px", fontWeight: 800, letterSpacing: "-0.07em", color: "#7B2D43" })}>{group.totalAmountText}</span>
                         </div>
-                        {group.statusLabel !== "주문취소" && group.paymentMethodLabel === "무통장입금" && group.bankAccountStatus === "conflict" ? (
+                        {!["주문취소", "입금확인", "출고완료"].includes(group.statusLabel) && group.paymentMethodLabel === "무통장입금" && group.bankAccountStatus === "conflict" ? (
                           <div style={s5({ marginTop: "8px", borderRadius: "10px", background: "#FBEAE7", padding: "9px 10px", fontSize: "12px", fontWeight: 800, lineHeight: 1.5, color: "#C0392B" })}>
                             이 주문의 입금계좌 정보를 확인할 수 없습니다. 카톡채널로 문의해 주세요.
                           </div>
                         ) : null}
-                        {/* [㊲] 취소·환불 주문엔 입금 계좌 버튼 숨김 */}
-                        {group.statusLabel !== "주문취소" && group.paymentMethodLabel === "무통장입금" && group.bankAccount ? (
+                        {/* [㊲] 취소·환불 주문엔 입금 계좌 버튼 숨김 · [2026-11-29] 이미 입금확인·출고완료된 주문도 숨김(더 낼 돈 없음) */}
+                        {!["주문취소", "입금확인", "출고완료"].includes(group.statusLabel) && group.paymentMethodLabel === "무통장입금" && group.bankAccount ? (
                           <button
                             type="button"
                             onClick={() => onOpenPaymentGuide(group)}

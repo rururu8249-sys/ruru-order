@@ -592,7 +592,7 @@ export function IssueCard({
               <div className="min-w-0 flex-1">
                 <div ref={memoRef} className="line-clamp-2 whitespace-pre-line break-words font-bold text-ink-soft">{memoShown}</div>
                 {memoOverflow ? (
-                  <button type="button" onClick={(e) => { e.stopPropagation(); onProcess(task); }} className="mt-0.5 text-[12px] font-semibold text-ink-soft hover:underline">…더보기</button>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); onProcess(task); }} className="mt-0.5 min-h-[28px] text-[12px] font-semibold text-ink-soft hover:underline">…더보기</button>
                 ) : null}
               </div>
             </div>

@@ -57,9 +57,9 @@ export default function LiveStatsPanel({ orders, activeBroadcastId, onOpenReport
             <button
               type="button"
               onClick={onOpenReport}
-              className="rounded-full border border-rose-line bg-rose-soft px-2 py-0.5 text-[12px] font-black text-rose-deep"
+              className="h-8 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink"
             >
-              더보기 →
+              더보기
             </button>
           ) : null}
         </span>

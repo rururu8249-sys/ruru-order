@@ -442,7 +442,7 @@ export default function CustomerInfoEditBottomSheet({
               onClick={() => {
                 confirm.ask({
                   title: "로그아웃할까요?",
-                  body: "다시 접속하면 카카오 로그인을 새로 하게 됩니다.",
+                  body: "다시 들어오실 때 카카오 로그인을 한 번 더 하시면 돼요.",
                   confirmLabel: "로그아웃",
                   run: () => {
                     try { clearSavedCustomerInfo(); } catch { /* 저장소 접근 불가 환경 */ }

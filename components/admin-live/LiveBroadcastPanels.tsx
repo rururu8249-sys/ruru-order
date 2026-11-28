@@ -843,9 +843,9 @@ export default function LiveBroadcastPanels({ videoRatio, youtubeUrl, activeBroa
                   aria-label={videoMuted ? "방송 소리 켜기" : "방송 음소거"}
                   aria-pressed={videoMuted}
                   title={videoMuted ? "소리 켜기" : "음소거"}
-                  className="rounded-lg bg-surface-2 px-1.5 py-0.5 text-[12px] font-bold leading-none hover:bg-surface-3"
+                  className="h-7 rounded-lg bg-surface-2 px-2 text-[12px] font-bold leading-none hover:bg-surface-3"
                 >
-                  {videoMuted ? "음소거" : "소리"}
+                  {videoMuted ? "소리 켜기" : "음소거"}
                 </button>
                 <input
                   type="range"
@@ -960,7 +960,7 @@ export default function LiveBroadcastPanels({ videoRatio, youtubeUrl, activeBroa
                   {nowProdImageOf(liveProduct) ? (
                     <img src={nowProdImageOf(liveProduct)} alt="" className="h-full w-full object-cover" />
                   ) : (
-                    <span className="flex h-full items-center justify-center text-lg">👟</span>
+                    <span className="flex h-full items-center justify-center text-lg" aria-hidden />
                   )}
                 </button>
                 <div className="min-w-0 flex-1">
@@ -987,7 +987,7 @@ export default function LiveBroadcastPanels({ videoRatio, youtubeUrl, activeBroa
                       {nowProdImageOf(p) ? (
                         <img src={nowProdImageOf(p)} alt="" className="h-full w-full object-cover" />
                       ) : (
-                        <span className="flex h-full items-center justify-center text-sm">👟</span>
+                        <span className="flex h-full items-center justify-center text-sm" aria-hidden />
                       )}
                     </button>
                   ))}
@@ -1023,7 +1023,7 @@ export default function LiveBroadcastPanels({ videoRatio, youtubeUrl, activeBroa
               {nowProdImageOf(liveProduct) ? (
                 <img src={nowProdImageOf(liveProduct)} alt="" className="h-full w-full object-cover" />
               ) : (
-                <div className="flex h-full items-center justify-center text-4xl">👟</div>
+                <div className="flex h-full items-center justify-center text-4xl" aria-hidden />
               )}
               {/* LIVE 배지 + 카운터 */}
               <div className="absolute left-2 top-2 flex items-center gap-1.5 rounded-lg bg-black/55 px-2 py-0.5 text-[11px] font-black text-white">
@@ -1074,7 +1074,7 @@ export default function LiveBroadcastPanels({ videoRatio, youtubeUrl, activeBroa
                     {nowProdImageOf(p) ? (
                       <img src={nowProdImageOf(p)} alt="" className="h-full w-full object-cover" />
                     ) : (
-                      <span className="flex h-full items-center justify-center text-lg">👟</span>
+                      <span className="flex h-full items-center justify-center text-lg" aria-hidden />
                     )}
                   </button>
                 );

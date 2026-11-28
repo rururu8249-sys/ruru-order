@@ -2065,9 +2065,9 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
                   {/* 기간 선택: 시작 ~ 종료 (started_at 기준) */}
                   {bcDateFilter === "custom" ? (
                     <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                      <input type="date" value={bcCustomFrom} onChange={(e) => { if (e.target.value !== bcCustomFrom) { retainBcFilterSelection(); setBcCustomFrom(e.target.value); } }} style={{ flex: 1, minWidth: 0, height: "28px", boxSizing: "border-box", borderRadius: "8px", border: "1px solid var(--color-line)", background: "var(--color-surface)", color: "var(--color-ink)", fontSize: "11px", fontWeight: 700, padding: "0 4px" }} />
+                      <input type="date" value={bcCustomFrom} onChange={(e) => { if (e.target.value !== bcCustomFrom) { retainBcFilterSelection(); setBcCustomFrom(e.target.value); } }} style={{ flex: 1, minWidth: 0, height: "32px", boxSizing: "border-box", borderRadius: "8px", border: "1px solid var(--color-line)", background: "var(--color-surface)", color: "var(--color-ink)", fontSize: "12px", fontWeight: 700, padding: "0 4px" }} />
                       <span style={{ fontSize: "12px", color: "var(--color-ink-mute)" }}>~</span>
-                      <input type="date" value={bcCustomTo} onChange={(e) => { if (e.target.value !== bcCustomTo) { retainBcFilterSelection(); setBcCustomTo(e.target.value); } }} style={{ flex: 1, minWidth: 0, height: "28px", boxSizing: "border-box", borderRadius: "8px", border: "1px solid var(--color-line)", background: "var(--color-surface)", color: "var(--color-ink)", fontSize: "11px", fontWeight: 700, padding: "0 4px" }} />
+                      <input type="date" value={bcCustomTo} onChange={(e) => { if (e.target.value !== bcCustomTo) { retainBcFilterSelection(); setBcCustomTo(e.target.value); } }} style={{ flex: 1, minWidth: 0, height: "32px", boxSizing: "border-box", borderRadius: "8px", border: "1px solid var(--color-line)", background: "var(--color-surface)", color: "var(--color-ink)", fontSize: "12px", fontWeight: 700, padding: "0 4px" }} />
                     </div>
                   ) : null}
                 </div>
@@ -2098,7 +2098,7 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
                               title="목록에서 숨기기"
                               onClick={(e) => { e.stopPropagation(); void handleHideBroadcast(b); }}
                               className={`shrink-0 rounded text-ink-mute transition hover:text-ink-soft hover:bg-surface-2 ${isNarrow ? "" : "opacity-0 group-hover:opacity-100"}`}
-                              style={{ fontSize: "11px", fontWeight: 800, borderRadius: "4px", padding: "1px 6px", cursor: bcBusy ? "default" : "pointer" }}
+                              style={{ fontSize: "12px", fontWeight: 700, borderRadius: "6px", padding: "4px 8px", cursor: bcBusy ? "default" : "pointer" }}
                             >
                               숨기기
                             </span>
@@ -2614,7 +2614,7 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
                               return (
                                 <div style={{ marginTop: "4px", fontSize: "12px", fontWeight: 700, color: "var(--color-ink-soft)" }}>
                                   재고 {m.stock.toLocaleString("ko-KR")}개
-                                  <button type="button" onClick={() => editProduct(p)} title="옵션별 재고는 수정 폼에서 변경" style={{ marginLeft: "4px", fontSize: "12px", fontWeight: 800, color: "var(--color-ink)", background: "var(--color-surface)", border: "1px solid var(--color-line)", borderRadius: "8px", padding: "2px 8px", cursor: "pointer" }}>옵션별 수정</button>
+                                  <button type="button" onClick={() => editProduct(p)} title="옵션별 재고는 수정 폼에서 변경" style={{ marginLeft: "4px", fontSize: "12px", fontWeight: 800, color: "var(--color-ink)", background: "var(--color-surface)", border: "1px solid var(--color-line)", borderRadius: "8px", padding: "6px 10px", cursor: "pointer" }}>옵션별 수정</button>
                                 </div>
                               );
                             }
@@ -3046,7 +3046,7 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
                 style={{ width: "100%", height: "40px", borderRadius: "8px", border: "1px solid var(--color-line)", padding: "0 12px", fontSize: "13px", fontWeight: 600, outline: "none", color: "var(--color-ink)" }}
               />
               {newBcCopyIds && newBcCopyIds.length > 0 ? (
-                <div style={{ marginTop: "8px", fontSize: "11px", fontWeight: 700, color: "var(--color-rose-deep)", background: "var(--color-rose-soft)", border: "1px solid var(--color-rose-line)", borderRadius: "8px", padding: "8px 8px" }}>선택한 상품 {newBcCopyIds.length}개가 새 방송에 그대로 담깁니다.</div>
+                <div style={{ marginTop: "8px", fontSize: "12px", color: "var(--color-ink-soft)" }}>선택한 상품 {newBcCopyIds.length}개가 새 방송에 그대로 담깁니다.</div>
               ) : null}
             </div>
             <div style={{ display: "flex", gap: "8px", padding: "0 16px 16px" }}>

@@ -84,7 +84,7 @@ const alerts=[];window.alert=message=>alerts.push(message);
 let snapshotFailure=false;
 globalThis.fetch=async()=>({ok:!snapshotFailure,json:async()=>snapshotFailure?{error:'최신 상태 없음'}:{product:{id:2,product_name:'원본 임시',stock:5},version:'a'.repeat(32),parent:products[0]}});
 const Form=props=>React.createElement('editor-fixture',props);
-const Drawer=createUiLoader({'./quick-product/QuickProductFastForm':{default:Form}})('components/admin-live/AdminLiveQuickProductDrawer.tsx').default;
+const Drawer=createUiLoader({'./quick-product/QuickProductFastForm':{default:Form},'@/lib/adminToast':{showAdminToast:message=>alerts.push(message)}})('components/admin-live/AdminLiveQuickProductDrawer.tsx').default;
 await act(async()=>{tree=Renderer.create(React.createElement(Drawer,{activeBroadcastId:42}));});
 await act(async()=>{listeners.get('ruru-edit-quick-product')({detail:products[1]});});
 assert.equal(tree.root.findByType('editor-fixture').props.initialProduct.stock,5);
