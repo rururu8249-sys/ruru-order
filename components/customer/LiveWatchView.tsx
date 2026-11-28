@@ -14,6 +14,7 @@ import { RpsAdmin } from '@/components/rps/RpsAdmin';
 import { useLiveFeaturedProducts, streamDelayFromIngestion } from "@/lib/useLiveFeaturedProducts";
 import { useReplayProductCard } from "@/lib/useReplayProductCard";
 import { LiveFeaturedProductCard } from "./LiveFeaturedProductCard";
+import LiveOrderGuide from "./LiveOrderGuide";
 import { chatIdentityHeaders, verifyChatAccount } from "@/lib/useLiveChatPrivate";
 import ChatQuickPhrases, { QUICK_PHRASE_COLUMN } from "@/components/customer/ChatQuickPhrases";
 import type { WidgetProductTarget } from "@/lib/widgetProductLibrary";
@@ -1340,6 +1341,8 @@ export default function LiveWatchView(props: Props) {
         {/* [07:32 사장님 「숫자 넣으니 제목이 사라짐」] 첫 줄 LIVE·숫자, 둘째 줄 제목(제목이 늘 보이게) */}
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "4px", minWidth: 0, opacity: seekMode ? 0 : 1, transition: "opacity 0.2s" }}>
           {/* [07:05 사장님] LIVE + 시청자 수(유튜브 동시 시청자) — 오늘만셀러처럼 한 알약 */}
+          {/* [2026-11-29 사장님 01:43] LIVE 옆 「주문 방법」 — 누르면 단계 설명(영상은 안 가림) */}
+          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
           <span style={{ display: "inline-flex", alignItems: "stretch", height: "28px", borderRadius: "9999px", overflow: "hidden", fontSize: "13px", fontWeight: 700, flexShrink: 0 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "0 10px", background: paused ? "#707072" : "#D30005" }}>
               <span aria-hidden="true" style={{ width: "6px", height: "6px", borderRadius: "9999px", background: "#FFFFFF" }} />{paused ? "쉬는 중" : "LIVE"}
@@ -1351,6 +1354,12 @@ export default function LiveWatchView(props: Props) {
                 {props.watchingViewers.toLocaleString("ko-KR")}
               </span>
             ) : null}
+          </span>
+          <button type="button" aria-label="주문 방법" onClick={() => setGuideOpen(true)} data-live-guide-open style={{ height: "28px", padding: "0 10px", border: "1px solid rgba(255,255,255,0.6)", borderRadius: "9999px", background: "rgba(0,0,0,0.45)", color: "#FFFFFF", fontSize: "13px", fontWeight: 700, fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", pointerEvents: seekMode ? "none" : "auto", flexShrink: 0, position: "relative" }}>
+            <span aria-hidden="true" style={{ position: "absolute", inset: "-8px -4px" }} />
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .6-1.5 1.2-1.5 2.3" /><path d="M12 17h.01" /></svg><span data-guide-label>주문 방법</span>
+            <style>{"@media (max-width: 359px){[data-guide-label]{display:none}}"}</style>
+          </button>
           </span>
           {/* [2026-11-15 사장님 03:25] 쉬는 동안엔 제목 대신 진한 안내 상자(위쪽 채널 배너 자리 — 사이트 손님은 이미 채널로 들어옴). 라이브로 착각 안 하게 첫 줄 고정 문구 */}
           {pausedNotice ? null : (
@@ -1381,13 +1390,16 @@ export default function LiveWatchView(props: Props) {
         </div>
       ) : null}
 
-      {!soundPromptDone && !guideOpen && !(rpsActive && !focus) ? (
-        <div style={{ position: "absolute", left: "16px", right: "16px", top: showIntroBanner ? "max(calc(232px + env(safe-area-inset-top)), 25%)" : "50%", transform: showIntroBanner ? undefined : "translateY(-50%)", display: "flex", justifyContent: "center", pointerEvents: "none", zIndex: 3 }}>
-          <button type="button" aria-label="방송 소리 켜기" onClick={turnSoundOn}
-            style={{ minWidth: "192px", minHeight: "60px", padding: "12px 24px", border: "1px solid rgba(255,255,255,0.7)", borderRadius: "9999px", background: "#FFFFFF", color: "#111111", boxShadow: "0 4px 24px rgba(0,0,0,0.45)", display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "10px", fontSize: "20px", fontWeight: 700, fontFamily: "inherit", cursor: "pointer", pointerEvents: "auto" }}>
-            <IconSoundOn color="#111111" />소리 켜기
-          </button>
-        </div>
+      {/* [2026-11-29 사장님 01:43] 소리 켜기 = 가운데 큰 버튼 대신 오른쪽 위 스피커를 화살표로 가리키고 아래에 글씨(영상 안 가림) */}
+      {!soundPromptDone && !guideOpen && !showIntroBanner && !seekMode && !(rpsActive && !focus) ? (
+        <button type="button" aria-label="방송 소리 켜기" onClick={turnSoundOn} data-live-sound-hint
+          style={{ position: "absolute", top: "calc(56px + env(safe-area-inset-top))", right: `${16 + 40 + 8 + 40 + 8 + 20 - 28}px`, zIndex: 4, display: "flex", flexDirection: "column", alignItems: "flex-end", padding: 0, border: "none", background: "transparent", fontFamily: "inherit", cursor: "pointer", animation: "ruruSoundHint 1.4s ease-in-out infinite" }}>
+          <span aria-hidden="true" style={{ width: "56px", display: "flex", justifyContent: "center" }}>
+            <svg width="24" height="22" viewBox="0 0 24 22" fill="#FFFFFF" style={{ filter: "drop-shadow(0 1px 2px rgba(0,0,0,0.5))" }}><path d="M12 0l11 12h-6.5v10h-9V12H1z" /></svg>
+          </span>
+          <span style={{ marginTop: "2px", padding: "8px 14px", borderRadius: "9999px", background: "#FFFFFF", color: "#111111", fontSize: "15px", fontWeight: 700, whiteSpace: "nowrap", boxShadow: "0 2px 12px rgba(0,0,0,0.4)" }}>눌러서 소리 켜기</span>
+          <style>{"@keyframes ruruSoundHint{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}@media (prefers-reduced-motion: reduce){[data-live-sound-hint]{animation:none!important}}"}</style>
+        </button>
       ) : null}
 
       {/* 돌려보는 중 → 지금 방송으로 */}
@@ -1918,26 +1930,8 @@ export default function LiveWatchView(props: Props) {
         </div>
       ) : null}
 
-      {/* 처음 한 번만 — 쓰는 법 */}
-      {guideOpen ? (
-        <div role="dialog" aria-modal="true" aria-label="방송 보며 주문하는 법" style={{ position: "fixed", inset: 0, zIndex: SHEET_Z + 1, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}>
-          <div style={{ width: "100%", maxWidth: "360px", background: "#FFFFFF", color: "#111111", borderRadius: "16px", padding: "24px 20px 20px" }}>
-            <div style={{ fontSize: "20px", fontWeight: 700, marginBottom: "16px" }}>방송 보면서 바로 담아요</div>
-            {([
-              ["1", <>방송에서 마음에 드는 상품이 나오면 아래 <b>가방 그림(상품 수)</b>을 눌러요</>],
-              ["2", <>그 상품의 <b>「상품 선택」</b>을 누르고 원하는 옵션을 고르거나 직접 작성하여 담아요</>],
-              ["3", <>다 담았으면 오른쪽 아래 <b>「주문서」</b>를 눌러 제출하고 입금하면 끝</>],
-            ] as [string, ReactNode][]).map(([n, t]) => (
-              <div key={n} style={{ display: "flex", alignItems: "flex-start", gap: "12px", marginBottom: "12px" }}>
-                <span aria-hidden="true" style={{ width: "28px", height: "28px", flexShrink: 0, borderRadius: "9999px", background: "#111111", color: "#FFFFFF", fontSize: "14px", fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{n}</span>
-                <span style={{ fontSize: "16px", lineHeight: 1.5, paddingTop: "2px", wordBreak: "keep-all" }}>{t}</span>
-              </div>
-            ))}
-            <div style={{ fontSize: "13px", color: "#707072", lineHeight: 1.5, margin: "4px 0 16px" }}>소리가 안 나면 오른쪽 위 스피커, 화면이 멈추면 ⋮ 의 「방송 새로고침」을 눌러요. ✕ 는 방송을 닫고 상품만 봐요.</div>
-            <button type="button" onClick={closeGuide} style={{ width: "100%", height: "52px", border: "none", borderRadius: "9999px", background: "#111111", color: "#FFFFFF", fontSize: "16px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>시작하기</button>
-          </div>
-        </div>
-      ) : null}
+      {/* 처음 한 번 + 왼쪽 위 「주문 방법」 — 단계 설명(1/5 · 양옆 화살표, 뒤 방송 비쳐 보임) */}
+      {guideOpen ? <LiveOrderGuide onClose={closeGuide} zIndex={SHEET_Z + 1} /> : null}
     </div>
   );
 }
