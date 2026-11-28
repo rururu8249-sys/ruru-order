@@ -592,7 +592,7 @@ export function IssueCard({
               <div className="min-w-0 flex-1">
                 <div ref={memoRef} className="line-clamp-2 whitespace-pre-line break-words font-bold text-ink-soft">{memoShown}</div>
                 {memoOverflow ? (
-                  <button type="button" onClick={(e) => { e.stopPropagation(); onProcess(task); }} className="mt-0.5 min-h-[28px] text-[12px] font-semibold text-ink-soft hover:underline">…더보기</button>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); onProcess(task); }} className="mt-0.5 min-h-9 text-[12px] font-semibold text-ink-soft hover:underline">…더보기</button>
                 ) : null}
               </div>
             </div>
@@ -603,7 +603,7 @@ export function IssueCard({
               <span className="shrink-0 text-ink-mute" aria-hidden>처리</span>
               <span className="min-w-0 xl:truncate font-semibold text-ink" title={ledgerLine}>{String(ledgerLine).replace(/📦\s?/gu, "")}</span>
               {transferText ? (
-                <button type="button" onClick={async (e) => { e.stopPropagation(); try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }} title={transferText} className="h-7 shrink-0 whitespace-nowrap rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
+                <button type="button" onClick={async (e) => { e.stopPropagation(); try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }} title={transferText} className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
               ) : null}
             </div>
           ) : null}
@@ -1659,7 +1659,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
                 type="button"
                 onClick={() => setKeyword("")}
                 aria-label="검색어 지우기"
-                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-line text-[13px] font-bold text-ink-soft"
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-line text-[13px] font-bold text-ink-soft"
               >
                 ×
               </button>

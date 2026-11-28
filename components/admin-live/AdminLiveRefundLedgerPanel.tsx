@@ -817,7 +817,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                 {method === "계좌이체" ? (
                   <div className="mt-2">
                     {isCardOrder ? (
-                      <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-warn-tx">카드결제 주문이에요.<button type="button" onClick={() => setMethod("카드취소")} className="h-7 rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink hover:bg-surface-2">카드취소로</button></div>
+                      <div className="mb-2 flex flex-wrap items-center gap-2 text-[12px] text-warn-tx">카드결제 주문이에요.<button type="button" onClick={() => setMethod("카드취소")} className="h-9 rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink hover:bg-surface-2">카드취소로</button></div>
                     ) : null}
                     {holderExcluded ? (
                       <div className="mb-2 text-[12px] text-warn-tx">예금주가 &lsquo;{clean(item.account_holder)}&rsquo;로 잘못 저장돼 있어 손님 이름으로 바꿔뒀어요 — 맞으면 저장</div>

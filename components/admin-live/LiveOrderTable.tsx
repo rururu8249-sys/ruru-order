@@ -1793,7 +1793,7 @@ export default function LiveOrderTable({
                         })}</div>
                         {order.paidAt && <div className="mt-0.5 text-[12px] text-ink-mute">{order.paidAt}</div>}
                         {!(order.pickPull && !order.pickPull.whole) && ["unpaid", "manual_match_needed", "card_unpaid"].includes(order.paymentStatus) ? (
-                          <button type="button" title="결제요청 쪽지 보내기" aria-label="결제요청 쪽지 보내기" disabled={payRequestSending === order.id} onClick={(e) => { e.stopPropagation(); void sendPaymentRequest(order); }} className="mt-1 inline-flex h-7 items-center rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink-soft transition hover:bg-surface-2 disabled:opacity-40">
+                          <button type="button" title="결제요청 쪽지 보내기" aria-label="결제요청 쪽지 보내기" disabled={payRequestSending === order.id} onClick={(e) => { e.stopPropagation(); void sendPaymentRequest(order); }} className="mt-1 inline-flex h-8 items-center rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink-soft transition hover:bg-surface-2 disabled:opacity-40">
                             쪽지
                           </button>
                         ) : null}

@@ -178,7 +178,7 @@ export default function AdminSiteChatBox({ broadcastId }: { broadcastId: string 
                   ["ban", "접속 차단"],
                 ] as const).map(([a, label]) => (
                   <button key={a} type="button" disabled={busyId === m.id} onClick={() => { setMenuId(null); void act(m, a); }}
-                    className={`h-7 rounded-lg px-2 text-[12px] font-bold hover:bg-surface-2 disabled:opacity-40 ${a === "ban" ? "text-danger-tx" : "text-ink"}`}>{label}</button>
+                    className={`h-9 rounded-lg px-2.5 text-[12px] font-bold hover:bg-surface-2 disabled:opacity-40 ${a === "ban" ? "text-danger-tx" : "text-ink"}`}>{label}</button>
                 ))}
               </div>
             )}

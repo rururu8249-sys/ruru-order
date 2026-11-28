@@ -843,7 +843,7 @@ export default function LiveBroadcastPanels({ videoRatio, youtubeUrl, activeBroa
                   aria-label={videoMuted ? "방송 소리 켜기" : "방송 음소거"}
                   aria-pressed={videoMuted}
                   title={videoMuted ? "소리 켜기" : "음소거"}
-                  className="h-7 rounded-lg bg-surface-2 px-2 text-[12px] font-bold leading-none hover:bg-surface-3"
+                  className="h-9 rounded-lg bg-surface-2 px-2 text-[12px] font-bold leading-none hover:bg-surface-3"
                 >
                   {videoMuted ? "소리 켜기" : "음소거"}
                 </button>
@@ -969,8 +969,8 @@ export default function LiveBroadcastPanels({ videoRatio, youtubeUrl, activeBroa
                 </div>
                 {liveCount > 1 ? (
                   <div className="flex shrink-0 items-center gap-1">
-                    <button type="button" onClick={() => goToLiveIdx(safeIdx - 1)} className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-soft transition hover:bg-surface-3">‹</button>
-                    <button type="button" onClick={() => goToLiveIdx(safeIdx + 1)} className="flex h-7 w-7 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-soft transition hover:bg-surface-3">›</button>
+                    <button type="button" onClick={() => goToLiveIdx(safeIdx - 1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-soft transition hover:bg-surface-3">‹</button>
+                    <button type="button" onClick={() => goToLiveIdx(safeIdx + 1)} className="flex h-9 w-9 items-center justify-center rounded-lg border border-line bg-surface-2 text-ink-soft transition hover:bg-surface-3">›</button>
                   </div>
                 ) : null}
               </div>
@@ -1036,14 +1036,14 @@ export default function LiveBroadcastPanels({ videoRatio, youtubeUrl, activeBroa
                   <button
                     type="button"
                     onClick={() => goToLiveIdx(safeIdx - 1)}
-                    className="absolute left-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+                    className="absolute left-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
                   >
                     ‹
                   </button>
                   <button
                     type="button"
                     onClick={() => goToLiveIdx(safeIdx + 1)}
-                    className="absolute right-1 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
+                    className="absolute right-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-black/40 text-white hover:bg-black/60"
                   >
                     ›
                   </button>

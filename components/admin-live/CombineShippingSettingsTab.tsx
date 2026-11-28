@@ -175,7 +175,7 @@ export default function CombineShippingSettingsTab({onDraftStateChange}:Settings
             <button
               type="button"
               onClick={() => setEnabled((v) => !v)}
-              className={`relative h-7 w-12 shrink-0 rounded-full transition ${enabled ? "bg-rose-deep" : "bg-surface-2 border border-line"}`}
+              className={`relative h-7 w-12 shrink-0 rounded-full transition ${enabled ? "bg-ink" : "bg-surface-2 border border-line"}`}
               aria-pressed={enabled}
             >
               <span
