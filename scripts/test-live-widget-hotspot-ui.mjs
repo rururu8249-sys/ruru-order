@@ -64,8 +64,16 @@ await click(tree.root.findByProps({'aria-label':'닫기'}));
 // 다시보기 — 누름 칸 숨기고 카드(지금 보는 상품) 그대로
 replay={replay:true,products:[products[0]],current:products[0]};
 await act(async()=>tree.update(React.createElement(View,props)));
-assert.equal(spot().length,0,'다시보기엔 누름 칸 없음');
+assert.equal(spot().length,1,'다시보기에도 누름 칸');
 assert.equal(card().length,1,'다시보기엔 카드 그대로');
+calls.length=0; await click(spot()[0]);
+assert.deepEqual(calls[0]?.slice(0,1),[products[0].id],'다시보기: 그 시각 소개 상품 바로 열림');
+replay={replay:true,products:[],current:null};
+await act(async()=>tree.update(React.createElement(View,props)));
+calls.length=0; await click(spot()[0]);
+assert.equal(calls.length,0,'다시보기·소개 기록 없음: 바로 열지 않음');
+assert.equal(tree.root.findAllByProps({role:'dialog'}).length>0,true,'대신 방송 상품 목록');
+await click(tree.root.findByProps({'aria-label':'닫기'}));
 replay={replay:false,products:[],current:null};
 // 위젯 꺼짐/소개 상품 없음
 current=null;featured=[];
