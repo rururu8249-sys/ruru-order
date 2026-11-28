@@ -2098,7 +2098,7 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
                               title="목록에서 숨기기"
                               onClick={(e) => { e.stopPropagation(); void handleHideBroadcast(b); }}
                               className={`shrink-0 rounded text-ink-mute transition hover:text-ink-soft hover:bg-surface-2 ${isNarrow ? "" : "opacity-0 group-hover:opacity-100"}`}
-                              style={{ fontSize: "12px", fontWeight: 700, borderRadius: "6px", padding: "4px 8px", cursor: bcBusy ? "default" : "pointer" }}
+                              style={{ fontSize: "12px", fontWeight: 700, borderRadius: "8px", padding: "4px 8px", cursor: bcBusy ? "default" : "pointer" }}
                             >
                               숨기기
                             </span>
@@ -2614,7 +2614,7 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
                               return (
                                 <div style={{ marginTop: "4px", fontSize: "12px", fontWeight: 700, color: "var(--color-ink-soft)" }}>
                                   재고 {m.stock.toLocaleString("ko-KR")}개
-                                  <button type="button" onClick={() => editProduct(p)} title="옵션별 재고는 수정 폼에서 변경" style={{ marginLeft: "4px", fontSize: "12px", fontWeight: 800, color: "var(--color-ink)", background: "var(--color-surface)", border: "1px solid var(--color-line)", borderRadius: "8px", padding: "6px 10px", cursor: "pointer" }}>옵션별 수정</button>
+                                  <button type="button" onClick={() => editProduct(p)} title="옵션별 재고는 수정 폼에서 변경" style={{ marginLeft: "4px", fontSize: "12px", fontWeight: 800, color: "var(--color-ink)", background: "var(--color-surface)", border: "1px solid var(--color-line)", borderRadius: "8px", padding: "8px 12px", cursor: "pointer" }}>옵션별 수정</button>
                                 </div>
                               );
                             }
