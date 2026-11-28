@@ -38,6 +38,9 @@ const ORDER_WORDS = [
 ];
 const SIZE_OR_COLOR = /(?:^|[^A-Za-z])(?:XXL|XL|XS|S|M|L|FREE|F)(?![A-Za-z])|블랙|화이트|베이지|그레이|네이비|브라운|아이보리|카키|핑크|레드|블루|그린|차콜|크림|와인|오트밀|\d{3}\s*(?:mm|사이즈|호)?/i;
 
+// 방송에서 보여 달라·알려 달라는 부탁(주문 아님)
+const REQUEST_NOT_ORDER = /(?:보여|올려|입어|입어봐|신어|신어봐|들어봐|대봐|재|재봐|알려|비춰|돌려|틀어|읽어|봐|설명해|말해|확인해|다시해)주(?:세요|세여|셔요|실래요|시면)/g;
+
 export type OrderLikeResult = { orderLike: boolean; reasons: string[] };
 
 /** 주문 같은 말인지(강조용). reasons = 화면에 보여 줄 근거 낱말 */
@@ -45,7 +48,8 @@ export function orderLikeReasons(text: string): OrderLikeResult {
   const s = String(text || "");
   const reasons: string[] = [];
   for (const c of extractCodes(s)) reasons.push(c);
-  const compact = s.replace(/\s+/g, "");
+  // [2026-11-29 실측] 「올려주세요·보여주세요·입어봐주세요」처럼 «보여 달라» 부탁은 주문이 아님 → 그 말은 빼고 봄
+  const compact = s.replace(/\s+/g, "").replace(REQUEST_NOT_ORDER, "");
   for (const w of ORDER_WORDS) {
     const wc = w.replace(/\s+/g, "");
     if (compact.includes(wc) && !reasons.includes(w)) reasons.push(w);

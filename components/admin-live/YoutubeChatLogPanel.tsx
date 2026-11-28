@@ -16,7 +16,13 @@ type Suspect = { author: string; channelId: string | null; kakaoId?: string | nu
 type View = "all" | "order" | "suspect";
 
 const KST = { timeZone: "Asia/Seoul" } as const;
-const hms = (iso: string) => new Date(iso).toLocaleTimeString("ko-KR", { ...KST, hour12: false });
+// 「20:12:06」 모양(한국 시간) — ko-KR 은 「20시 12분 6초」로 나와 칸에서 두 줄로 꺾였음
+const hms = (iso: string) => {
+  const d = new Date(new Date(iso).getTime() + 9 * 3600_000);
+  if (!Number.isFinite(d.getTime())) return "";
+  const p = (n: number) => String(n).padStart(2, "0");
+  return `${p(d.getUTCHours())}:${p(d.getUTCMinutes())}:${p(d.getUTCSeconds())}`;
+};
 const md = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString("ko-KR", { ...KST, month: "2-digit", day: "2-digit", weekday: "short" }) : "");
 const bcLabel = (b: Bc) => `${md(b.startedAt)} ${b.title || "방송"}${b.live ? " · 방송 중" : ""}`;
 
@@ -61,6 +67,8 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
   const [q, setQ] = useState(initialNick.replace(/^@+/, ""));
   const [qLive, setQLive] = useState(initialNick.replace(/^@+/, ""));
   const [view, setView] = useState<View>("all");
+  // 사이트 채팅은 장바구니·주문 알림 글이 많아 기본은 숨김(손님 말만)
+  const [showNotices, setShowNotices] = useState(false);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [orders, setOrders] = useState<OrderGroup[] | null>(null);
   const [bcNames, setBcNames] = useState<Record<string, { title: string; startedAt: string | null }>>({});
@@ -144,7 +152,11 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
     setAround({ id: m.message_id, list: j?.ok ? j.messages || [] : [] });
   }, [around, bc, src]);
 
-  const shown = useMemo(() => (view === "order" ? msgs.filter((m) => m.order_like) : msgs), [msgs, view]);
+  const noticeN = useMemo(() => (src === "site" ? msgs.filter((m) => m.is_bot && m.who === "알림").length : 0), [msgs, src]);
+  const shown = useMemo(() => {
+    const base = src === "site" && !showNotices ? msgs.filter((m) => !(m.is_bot && m.who === "알림")) : msgs;
+    return view === "order" ? base.filter((m) => m.order_like) : base;
+  }, [msgs, view, src, showNotices]);
   const orderLikeN = useMemo(() => msgs.filter((m) => m.order_like).length, [msgs]);
   const bcTitle = useMemo(() => {
     const m = new Map<string, string>();
@@ -195,10 +207,16 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
         {qLive ? <button type="button" onClick={() => setQLive("")} className="h-9 rounded-lg px-2 text-sm text-ink-mute hover:bg-surface-2">초기화</button> : null}
       </div>
       <div className="flex gap-2 overflow-x-auto">
-        <button type="button" aria-pressed={view === "all"} onClick={() => setView("all")} className={chip(view === "all")}>전체 대화 {msgs.length}</button>
+        <button type="button" aria-pressed={view === "all"} onClick={() => setView("all")} className={chip(view === "all")}>전체 대화 {msgs.length - (src === "site" && !showNotices ? noticeN : 0)}</button>
         <button type="button" aria-pressed={view === "order"} onClick={() => setView("order")} className={chip(view === "order")}>주문 같은 말 {orderLikeN}</button>
         {bc ? <button type="button" aria-pressed={view === "suspect"} onClick={() => setView("suspect")} className={chip(view === "suspect")}>
           주문서 없는 사람 {suspects ? suspects.length : "…"}</button> : null}
+        {src === "site" && noticeN > 0 && view !== "suspect" ? (
+          <button type="button" aria-pressed={showNotices} onClick={() => setShowNotices((v) => !v)}
+            className={`inline-flex h-9 shrink-0 items-center rounded-full px-3 text-sm ${showNotices ? "text-ink underline underline-offset-2" : "text-ink-mute hover:text-ink"}`}>
+            {showNotices ? `알림 글 숨기기` : `알림 글 ${noticeN}개 보기`}
+          </button>
+        ) : null}
       </div>
 
       {/* [2026-11-28] 비슷한 닉네임 — 주문서 닉네임과 유튜브 닉네임이 조금 달라도 바로 찾게 */}
