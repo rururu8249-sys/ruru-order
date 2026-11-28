@@ -33,6 +33,7 @@ import { isKakaoInAppBrowser } from "@/lib/youtubeChannelLink";
 import { openOrderInExternalBrowser } from "@/components/customer/KakaoExternalOpen";
 import { useCustomerOverlayClose } from "@/components/customer/CustomerBottomSheet";
 import { parseBotRef } from "@/lib/liveChatBot";
+import { LiveXmasGarland, LiveXmasHat, LiveXmasSnow } from "@/components/customer/ChristmasDecor";
 import { LIVE_CHAT_MAX_LEN, chatColors, type LiveChatAction, type LiveChatMessage, type LiveChatPenalty } from "@/lib/liveChat";
 import { EMOJI_MAX_PER_MSG, chatBodyAsText, countEmojiTokens, encodeEmojiTokens, type ChatEmoji } from "@/lib/liveChatEmoji";
 import { emojiTriggerLength } from "@/lib/chatEmojiComposer";
@@ -1395,6 +1396,7 @@ export default function LiveWatchView(props: Props) {
       {/* 위 줄 — LIVE·제목 / 방송 화면 닫기(→ 상품 사진으로 보는 화면) */}
       {/* 돌려보기 중 — 영상 전체를 반투명 검정으로 어둡게(유튜브 막대는 빨강·흰색이라 그대로 보임) */}
       <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, pointerEvents: "none", background: "rgba(0,0,0,0.45)", opacity: seekMode ? 1 : 0, transition: "opacity 0.2s" }} />
+      {xmas && !focus ? <LiveXmasSnow /> : null}
       {/* 영상 위 투명 판 — 빈 곳 누름을 우리가 직접 받음(유튜브로 손가락이 안 감) */}
       <div aria-hidden="true" onClick={toggleSeek} style={{ position: "absolute", left: 0, right: 0, top: 0, bottom: 0, background: "transparent", WebkitTapHighlightColor: "transparent" }} />
       {seekMode ? (
@@ -1434,7 +1436,8 @@ export default function LiveWatchView(props: Props) {
         <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: "4px", minWidth: 0, opacity: seekMode ? 0 : 1, transition: "opacity 0.2s" }}>
           {/* [07:05 사장님] LIVE + 시청자 수(유튜브 동시 시청자) — 오늘만셀러처럼 한 알약 */}
           {/* [2026-11-29 사장님 01:43] LIVE 옆 「주문 방법」 — 누르면 단계 설명(영상은 안 가림) */}
-          <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          <span style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: "6px" }}>
+          {xmas && !paused ? <LiveXmasHat /> : null}
           <span style={{ display: "inline-flex", alignItems: "stretch", height: "28px", borderRadius: "9999px", overflow: "hidden", fontSize: "13px", fontWeight: 700, flexShrink: 0 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "0 10px", background: paused ? "#707072" : "#D30005" }}>
               <span aria-hidden="true" style={{ width: "6px", height: "6px", borderRadius: "9999px", background: "#FFFFFF" }} />{paused ? "쉬는 중" : "LIVE"}
@@ -1786,6 +1789,7 @@ export default function LiveWatchView(props: Props) {
       {/* 맨 아래 줄 — [2026-11-26 VER3 시안 LiveClean] 폰 = [채팅하기…][상품 N][주문서 N] 알약 3개(유튜브 앱처럼), 더보기는 위 오른쪽 ⋯ 로.
           겨울 테마면 아래 줄만 짙은 초록 + 금색 선, 주문서 빨강(영상은 안 가림). PC 는 예전 넓은 상품 버튼 + 주문서. */}
       <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas ? "2px solid #C9A24A" : undefined }}>
+        {xmas ? <LiveXmasGarland /> : null}
         {isDesktop ? (
         <button type="button" data-live-catalog-button onClick={() => openProductList("all")} aria-label={`방송 상품 목록 보기 (${totalCount}개)`} style={{ position: "relative", flexShrink: 0, width: isDesktop ? "208px" : "52px", height: "52px", padding: isDesktop ? "4px 12px 4px 4px" : 0, border: "2px solid #FFFFFF", borderRadius: "12px", background: "#F5F5F5", fontFamily: "inherit", cursor: "pointer", ...(isDesktop ? { display: "flex", alignItems: "center", gap: "10px", color: "#111111" } : {}) }}>
           {thumbUrl ? (

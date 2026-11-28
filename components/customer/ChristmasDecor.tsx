@@ -140,3 +140,58 @@ export function ChristmasBanner() {
     </div>
   );
 }
+
+// [2026-11-29 사장님 05:09 「방송화면에서 초록·빨간 버튼만 하면 크리스마스냐」] 방송 보며 주문 화면 전용 장식.
+//   영상이 정신없지 않게 — 눈은 적고 작게(16개), 아래 줄 위 가랜드 전구, LIVE 위 산타 모자. 전부 손가락 통과·장식만.
+export function LiveXmasSnow() {
+  const flakes = useMemo(
+    () =>
+      Array.from({ length: 16 }, (_, i) => {
+        const r = (n: number) => ((Math.sin(i * 53.71 + n * 9.3) + 1) / 2);
+        return { left: r(1) * 100, size: 3 + r(2) * 4, dur: 10 + r(3) * 10, delay: -r(4) * 20, drift: (r(5) - 0.5) * 40, op: 0.45 + r(6) * 0.35 };
+      }),
+    []
+  );
+  return (
+    <div aria-hidden="true" data-live-xmas-snow style={{ position: "absolute", inset: 0, pointerEvents: "none", overflow: "hidden" }}>
+      {flakes.map((f, i) => (
+        <span key={i} className="ruru-xmas-flake" style={{ left: `${f.left}%`, width: f.size, height: f.size, opacity: f.op, animationDuration: `${f.dur}s`, animationDelay: `${f.delay}s`, ["--drift" as string]: `${f.drift}px` }} />
+      ))}
+    </div>
+  );
+}
+
+const GARLAND_LIGHTS = ["#ff4d4d", "#ffd34d", "#5ee08a", "#4aa3ff"];
+
+/** 아래 줄 윗변에 걸린 솔잎 가랜드 + 반짝이는 전구(60px 무늬 반복) */
+export function LiveXmasGarland() {
+  return (
+    <svg aria-hidden="true" data-live-xmas-garland width="100%" height="20" style={{ position: "absolute", left: 0, right: 0, top: -13, pointerEvents: "none", overflow: "visible" }}>
+      <defs>
+        <pattern id="ruruLiveGarland" width="60" height="20" patternUnits="userSpaceOnUse">
+          <path d="M0 6 Q15 14 30 6 T60 6" fill="none" stroke="#1f6b3a" strokeWidth="5" strokeLinecap="round" />
+          <path d="M0 6 Q15 14 30 6 T60 6" fill="none" stroke="#2f8a4e" strokeWidth="2" strokeDasharray="2 3" strokeLinecap="round" />
+          <path d="M0 6 Q15 14 30 6 T60 6" fill="none" stroke="#C9A24A" strokeWidth="0.8" />
+        </pattern>
+      </defs>
+      <rect x="0" y="0" width="100%" height="20" fill="url(#ruruLiveGarland)" />
+      {Array.from({ length: 40 }, (_, i) => (
+        <g key={i} transform={`translate(${15 + i * 30} ${i % 2 === 0 ? 10 : 6})`}>
+          <rect x="-1.5" y="-1" width="3" height="3" rx="0.6" fill="#8a8a8a" />
+          <ellipse cx="0" cy="5" rx="3" ry="4.2" fill={GARLAND_LIGHTS[i % 4]} className="ruru-xmas-twinkle" style={{ animationDelay: `${(i % 5) * 0.32}s`, filter: `drop-shadow(0 0 3px ${GARLAND_LIGHTS[i % 4]})` }} />
+        </g>
+      ))}
+    </svg>
+  );
+}
+
+/** LIVE 알약 왼쪽 위에 살짝 걸친 산타 모자 */
+export function LiveXmasHat() {
+  return (
+    <svg aria-hidden="true" data-live-xmas-hat width="26" height="22" viewBox="0 0 26 22" style={{ position: "absolute", left: -9, top: -13, transform: "rotate(-22deg)", pointerEvents: "none", zIndex: 1 }}>
+      <path d="M3 17 C5 8 12 2 20 4 C17 7 16 11 17 17 Z" fill="#C0262D" />
+      <rect x="1" y="15" width="19" height="5" rx="2.5" fill="#FFFFFF" />
+      <circle cx="21.5" cy="5" r="3" fill="#FFFFFF" />
+    </svg>
+  );
+}
