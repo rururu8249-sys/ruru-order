@@ -6,13 +6,14 @@ import {parseWidgetRotation, type WidgetProductTarget, type WidgetRotationConfig
 import {featuredFromTargets} from './liveFeaturedProducts';
 import {useWidgetRotationIndex} from './useWidgetRotationIndex';
 import type {LiveWatchItem} from './liveWatch';
+import {normalizeWidgetHotspot, type WidgetHotspot} from './liveWidgetHotspot';
 
 /**
  * [2026-11-12 사장님 「소개 카드가 지맘대로 바뀌고 위젯이랑 다르게 나옴」]
  * 예전엔 손님 화면이 자기 상품 목록으로 순환을 따로 계산해 목록 길이가 위젯과 달라 다른 상품을 보였다.
  * 이제 서버(/api/live-watch/featured)가 위젯과 같은 함수로 만든 목록을 받아 같은 시계로 고른다.
  */
-type State = {id: string; config: WidgetRotationConfig; targets: WidgetProductTarget[]; pinned: boolean; siteCardOff: boolean};
+type State = {id: string; config: WidgetRotationConfig; targets: WidgetProductTarget[]; pinned: boolean; siteCardOff: boolean; hotspot: WidgetHotspot | null};
 const EMPTY: WidgetRotationConfig = {mode: 'all', paused: false, targets: []};
 
 /** 방송 PC 인코더(OBS)가 유튜브로 보내기까지 걸리는 시간 — 유튜브 값에 안 잡히는 부분이라 고정으로 더함. */
@@ -44,7 +45,7 @@ export function useLiveFeaturedProducts(broadcastId: string, items: LiveWatchIte
         if (!res.ok || !j?.ok) throw new Error('featured');
         if (!alive || request !== revision) return;
         setState({id: broadcastId, config: j.enabled ? parseWidgetRotation(j.config) : EMPTY,
-          targets: j.enabled && Array.isArray(j.targets) ? j.targets : [], pinned: j.pinned === true, siteCardOff: j.siteCardOff === true});
+          targets: j.enabled && Array.isArray(j.targets) ? j.targets : [], pinned: j.pinned === true, siteCardOff: j.siteCardOff === true, hotspot: j.enabled ? normalizeWidgetHotspot(j.hotspot) : null});
       } catch { if (alive && request === revision) setState(null); /* 틀린 상품을 남기지 않게 카드를 비움 */ }
     };
     const schedule = () => {
@@ -68,5 +69,5 @@ export function useLiveFeaturedProducts(broadcastId: string, items: LiveWatchIte
   const mapped = useMemo(() => featuredFromTargets(items, targets), [items, targets]);
   const products = useMemo(() => mapped.filter((p): p is LiveWatchItem => Boolean(p)), [mapped]);
   const index = useWidgetRotationIndex(config, targets.length, Boolean(valid && state?.pinned), delayMs);
-  return {products, current: mapped[index] ?? null, siteCardOff: Boolean(valid && state?.siteCardOff)};
+  return {products, current: mapped[index] ?? null, siteCardOff: Boolean(valid && state?.siteCardOff), hotspot: valid && state ? state.hotspot : null};
 }

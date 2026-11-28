@@ -57,6 +57,7 @@ import { AUTO_TEST_AVATAR } from "@/lib/autoTestOrder";
 import { useManualAutomationChat } from "@/lib/useManualAutomationChat";
 import type { ManualChatSelection } from "@/lib/liveAutomationManualChat";
 import { AutomationNicknamePicker } from "./AutomationNicknamePicker";
+import { WIDGET_HOTSPOT_DRAFT, hotspotOpensList, normalizeWidgetHotspot, type WidgetHotspot } from "@/lib/liveWidgetHotspot";
 
 export type LiveWatchPinned = {
   productId: string;
@@ -177,6 +178,7 @@ const MenuIcon = ({ k }: { k: string }) => {
   if (k === "rps") return <svg aria-hidden="true" {...p}><rect x="3" y="7" width="18" height="11" rx="4" /><path d="M7.5 10.5v4M5.5 12.5h4M15 11.5h.01M18 13.5h.01" strokeLinecap="round" /></svg>;
   if (k === "inquiry") return <svg aria-hidden="true" {...p}><path d="M4 5h16v11H9l-5 4z" /></svg>;
   if (k === "chathide") return <svg aria-hidden="true" {...p}><path d="M5 4h14a2 2 0 012 2v9a2 2 0 01-2 2h-8l-5 4v-4H5a2 2 0 01-2-2V6a2 2 0 012-2z" /><path d="M7.5 9h9M7.5 12.5h6" /></svg>;
+  if (k === "hotspot") return <svg aria-hidden="true" {...p}><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="3 2.5" /><path d="M12 9v6M9 12h6" /></svg>;
   if (k === "reload") return <svg aria-hidden="true" {...p}><path d="M20 11a8 8 0 00-14.3-4.9L4 8" /><path d="M4 4v4h4" /><path d="M4 13a8 8 0 0014.3 4.9L20 16" /><path d="M20 20v-4h-4" /></svg>;
   return <svg aria-hidden="true" {...p}><circle cx="12" cy="8" r="4" /><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6" /></svg>;
 };
@@ -556,6 +558,12 @@ export default function LiveWatchView(props: Props) {
   const [chatHint, setChatHint] = useState("");
   const [cardOffLocal, setCardOffLocal] = useState<{ bc: string; off: boolean } | null>(null);
   const [cardBusy, setCardBusy] = useState(false);
+  // [2026-11-29 사장님] 영상 속 위젯 자리 누름 칸 — 관리자가 맞춘 위치(저장 직후엔 이 화면 값 먼저)
+  const [hotspotLocal, setHotspotLocal] = useState<{ v: WidgetHotspot | null } | null>(null);
+  const [hotspotEdit, setHotspotEdit] = useState<WidgetHotspot | null>(null);
+  const [hotspotBusy, setHotspotBusy] = useState(false);
+  const hotspotDrag = useRef<{ mode: "move" | "size"; px: number; py: number; start: WidgetHotspot } | null>(null);
+  const featuredChangedAt = useRef(0);
   // [2026-11-27 사장님] 가위바위보 게임 뺌(11/12 이후 사용 0) — 방송 보는 손님마다 10초마다 묻던 게임 상태 조회도 끔
   const rps = useRpsGame(false, false);
   const [rpsAdminOpen, setRpsAdminOpen] = useState(false);
@@ -895,6 +903,8 @@ export default function LiveWatchView(props: Props) {
   const [reloadKey, setReloadKey] = useState(0);
   const replayFeatured = useReplayProductCard({iframe: iframeRef, broadcastId: props.broadcastId || "", videoId, playerKey: reloadKey, paused, enabled: props.widgetEnabled !== false, items});
   const featured = replayFeatured.replay ? replayFeatured : liveFeatured;
+  const featuredKey = featured.current ? `${featured.current.id}|${featured.current.detailName || ""}` : "";
+  useEffect(() => { featuredChangedAt.current = featuredKey ? Date.now() : 0; }, [featuredKey]);
   const liveResume = useLiveResume(iframeRef, `${videoId}:${reloadKey}`);
   const introPlayer = useProductIntroPlayer(iframeRef, videoId, reloadKey, props.introReplay, liveResume.onAction);
   // Dismiss only this banner; keep the replay controller and playback intact.
@@ -1114,6 +1124,44 @@ export default function LiveWatchView(props: Props) {
       </button> : null)
     // [2026-11-12 22:46 사장님 「옆으로 넘기는 거 이상해 — 그 자리에서 바뀌게」] 넘겨 보기 폐기, 카드 1장이 제자리에서 바뀜
     : <LiveFeaturedProductCard product={featured.current} count={featured.products.length} label={replayFeatured.replay ? "지금 보는 상품" : undefined} onOpen={props.onOpenProduct} onShowProducts={() => openProductList("featured")} onHide={cardAdmin ? () => void setSiteCard(true) : undefined} />;
+  // [2026-11-29 사장님] 영상 속 위젯 자리 누름 칸 — 다시보기·돌려보기·소개영상·게임 중엔 영상 속 위젯이 지금 상품과 달라 숨김
+  const widgetHotspot = hotspotLocal ? hotspotLocal.v : liveFeatured.hotspot;
+  const hotspotShown = Boolean(widgetHotspot && pausedFrame && featured.current && !replayFeatured.replay && !behindLive && !showIntroBanner && !seekMode && !rpsActive && !hotspotEdit && props.widgetEnabled !== false);
+  // 폰에서 누름 칸을 쓰는 동안엔 채팅 위 상품 카드를 뺌(같은 상품이 두 번 보이지 않게). PC·다시보기는 카드 그대로.
+  const hideCardForHotspot = Boolean(!isDesktop && widgetHotspot && !replayFeatured.replay && props.widgetEnabled !== false);
+  const openHotspotProduct = () => {
+    const cur = featured.current;
+    if (!cur) return;
+    if (hotspotOpensList(Boolean(cur.soldOut), featuredChangedAt.current, Date.now()) || featured.products.length < 1) openProductList("featured");
+    else props.onOpenProduct(cur.id, cur.detailName);
+  };
+  const saveHotspot = async (rect: WidgetHotspot | null) => {
+    if (hotspotBusy) return;
+    setHotspotBusy(true);
+    try {
+      const r = await fetch("/api/live-chat/site-card", { method: "POST", headers: { "Content-Type": "application/json", ...chatIdentityHeaders() }, body: JSON.stringify({ hotspot: rect }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok && j.ok) { setHotspotLocal({ v: normalizeWidgetHotspot(j.hotspot) }); setHotspotEdit(null); setChatHint(j.message || "저장했어요"); }
+      else if (r.status === 403) { setChatHint("카카오 본인 확인 후 다시 눌러 주세요."); verifyChatAccount(); }
+      else setChatHint(j.message || "저장하지 못했어요.");
+    } catch { setChatHint("저장하지 못했어요. 다시 시도해 주세요."); }
+    finally { setHotspotBusy(false); }
+  };
+  const onHotspotPointerDown = (mode: "move" | "size") => (e: React.PointerEvent) => {
+    if (!hotspotEdit) return;
+    e.preventDefault(); e.stopPropagation();
+    try { (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId); } catch { /* 무시 */ }
+    hotspotDrag.current = { mode, px: e.clientX, py: e.clientY, start: hotspotEdit };
+  };
+  const onHotspotPointerMove = (e: React.PointerEvent) => {
+    const d = hotspotDrag.current;
+    if (!d || !pausedFrame || pausedFrame.w <= 0 || pausedFrame.h <= 0) return;
+    const dx = (e.clientX - d.px) / pausedFrame.w, dy = (e.clientY - d.py) / pausedFrame.h;
+    const next = d.mode === "move" ? { ...d.start, x: d.start.x + dx, y: d.start.y + dy } : { ...d.start, w: d.start.w + dx, h: d.start.h + dy };
+    const n = normalizeWidgetHotspot(next);
+    if (n) setHotspotEdit(n);
+  };
+  const onHotspotPointerUp = () => { hotspotDrag.current = null; };
   // 한 벌의 입력 폼을 PC 채팅 아래 또는 폰 쓰기 시트에만 렌더한다.
   const greetingRow = chat?.canWrite && greetOpen ? (
           // Local row at the entry position; new chat pushes it up naturally.
@@ -1397,6 +1445,43 @@ export default function LiveWatchView(props: Props) {
         </div>
       ) : null}
 
+      {/* [2026-11-29 사장님] 영상 속 상품 위젯 자리 — 투명 누름 칸 + 아래 반투명 「상품 보기」(위젯을 두 번 그리지 않음) */}
+      {hotspotShown && widgetHotspot && pausedFrame ? (() => {
+        const L = pausedFrame.x + pausedFrame.w * widgetHotspot.x, T = pausedFrame.y + pausedFrame.h * widgetHotspot.y;
+        const W = pausedFrame.w * widgetHotspot.w, H = pausedFrame.h * widgetHotspot.h;
+        return <>
+          <button type="button" data-live-widget-hotspot onClick={openHotspotProduct} aria-label={`${featured.current?.name || "지금 소개 중인 상품"} 상품 보기`}
+            style={{ position: "absolute", left: L, top: T, width: W, height: H, padding: 0, border: "none", background: "transparent", cursor: "pointer", zIndex: 3, WebkitTapHighlightColor: "transparent" }} />
+          <button type="button" data-live-widget-hotspot-label onClick={openHotspotProduct} tabIndex={-1} aria-hidden="true"
+            style={{ position: "absolute", left: L + W / 2, top: T + H + 6, transform: "translateX(-50%)", height: 32, padding: "0 14px", border: "1px solid rgba(255,255,255,0.35)", borderRadius: 9999, background: "rgba(0,0,0,0.5)", color: "#FFFFFF", fontSize: 13, fontWeight: 700, fontFamily: "inherit", whiteSpace: "nowrap", cursor: "pointer", zIndex: 3, display: "inline-flex", alignItems: "center", gap: 4 }}>
+            상품 보기<svg aria-hidden="true" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+        </>;
+      })() : null}
+
+      {/* [2026-11-29 사장님] 위젯 위치 맞추기(관리자) — 네모를 끌어 옮기고 오른쪽 아래 모서리로 크기 조절 */}
+      {hotspotEdit && pausedFrame ? (() => {
+        const L = pausedFrame.x + pausedFrame.w * hotspotEdit.x, T = pausedFrame.y + pausedFrame.h * hotspotEdit.y;
+        const W = pausedFrame.w * hotspotEdit.w, H = pausedFrame.h * hotspotEdit.h;
+        return <>
+          <div aria-hidden="true" onClick={e => e.stopPropagation()} style={{ position: "absolute", inset: 0, zIndex: 20, background: "rgba(0,0,0,0.25)" }} />
+          <div data-live-hotspot-edit onPointerDown={onHotspotPointerDown("move")} onPointerMove={onHotspotPointerMove} onPointerUp={onHotspotPointerUp} onPointerCancel={onHotspotPointerUp}
+            style={{ position: "absolute", left: L, top: T, width: W, height: H, zIndex: 21, boxSizing: "border-box", border: "2px dashed #FFD400", background: "rgba(255,212,0,0.18)", touchAction: "none", cursor: "move" }}>
+            <span style={{ position: "absolute", left: 4, top: 4, padding: "2px 6px", borderRadius: 4, background: "#FFD400", color: "#111111", fontSize: 12, fontWeight: 700 }}>위젯 자리</span>
+            <span role="presentation" onPointerDown={onHotspotPointerDown("size")} onPointerMove={onHotspotPointerMove} onPointerUp={onHotspotPointerUp} onPointerCancel={onHotspotPointerUp}
+              style={{ position: "absolute", right: -14, bottom: -14, width: 28, height: 28, borderRadius: 9999, background: "#FFD400", border: "2px solid #111111", touchAction: "none", cursor: "nwse-resize" }} />
+          </div>
+          <div style={{ position: "absolute", left: 12, right: 12, top: "calc(56px + env(safe-area-inset-top))", zIndex: 22, margin: "0 auto", maxWidth: 420, padding: "10px 12px", borderRadius: 12, background: "rgba(17,17,17,0.92)", color: "#FFFFFF", fontSize: 13, lineHeight: 1.45, textAlign: "center", wordBreak: "keep-all" }}>
+            노란 네모를 영상 속 상품 위젯 위에 맞춰 주세요<br />끌면 옮겨지고, 오른쪽 아래 동그라미로 크기를 바꿔요
+          </div>
+          <div style={{ position: "absolute", left: 12, right: 12, bottom: "calc(92px + env(safe-area-inset-bottom))", zIndex: 22, margin: "0 auto", maxWidth: 420, display: "flex", gap: 8 }}>
+            <button type="button" onClick={() => setHotspotEdit(null)} disabled={hotspotBusy} style={{ flex: 1, height: 44, borderRadius: 12, border: "1px solid #555555", background: "#2C2C2E", color: "#FFFFFF", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>취소</button>
+            {widgetHotspot ? <button type="button" onClick={() => void saveHotspot(null)} disabled={hotspotBusy} style={{ flex: 1, height: 44, borderRadius: 12, border: "1px solid #555555", background: "#2C2C2E", color: "#FF8A80", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>누름 칸 끄기</button> : null}
+            <button type="button" onClick={() => void saveHotspot(hotspotEdit)} disabled={hotspotBusy} style={{ flex: 1, height: 44, borderRadius: 12, border: "none", background: "#FFFFFF", color: "#111111", fontSize: 14, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>{hotspotBusy ? "저장 중…" : "저장"}</button>
+          </div>
+        </>;
+      })() : null}
+
       {/* [2026-11-29 사장님 01:43] 소리 켜기 = 가운데 큰 버튼 대신 오른쪽 위 스피커를 화살표로 가리키고 아래에 글씨(영상 안 가림) */}
       {!soundPromptDone && !guideOpen && !showIntroBanner && !seekMode && !(rpsActive && !focus) ? (
         <button type="button" aria-label="방송 소리 켜기" onClick={turnSoundOn} data-live-sound-hint
@@ -1653,7 +1738,7 @@ export default function LiveWatchView(props: Props) {
             <span ref={pinTextRef} style={{ flex: 1, minWidth: 0, lineHeight: "2em", padding: "0.15em 0", fontWeight: chatView.bold ? 700 : 500, ...(pinOpen ? { wordBreak: "break-word" } : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }}><ChatBodyView body={chat.pinned.body} emojis={emojiMap} /></span>
           </div>
         ) : null}
-        <div style={{order: isDesktop ? 4 : undefined, flexShrink: 0}}>{rpsActive ? null : pinnedProductCard}</div>
+        <div style={{order: isDesktop ? 4 : undefined, flexShrink: 0}}>{rpsActive || hideCardForHotspot ? null : pinnedProductCard}</div>
         {isDesktop && !chat ? <div style={{ flex: 1 }} /> : null}
         {isDesktop && chat?.canWrite && !focus ? composer : null}
       </div>
@@ -1735,6 +1820,7 @@ export default function LiveWatchView(props: Props) {
                   ...(chat ? [{ key: "chathide", label: focus ? "채팅 보이기" : "채팅 숨기기", onClick: () => { const next = !focus; setFocus(next); setChatHint(next ? "채팅을 숨겼어요. 더보기에서 다시 켤 수 있어요." : "채팅을 다시 보여 드려요."); }, badge: 0 }] : []),
                   { key: "reload", label: "방송 새로고침", onClick: reloadPlayer, badge: 0 },
                   ...(chat ? [{ key: "chatview", label: "채팅 글자 크기", onClick: () => setChatViewOpen(true), badge: 0 }] : []),
+                  ...(viewCanManage && props.broadcastId && videoId ? [{ key: "hotspot", label: "위젯 위치 맞추기", onClick: () => { setFocus(false); setSeekMode(false); setHotspotEdit(widgetHotspot ?? WIDGET_HOTSPOT_DRAFT); }, badge: 0 }] : []),
                   ...(chat?.canManage ? [{ key: "operator-mode", label: operatorMode ? "시청자 모드" : "관리자 복귀", onClick: () => { setOperatorMode(v => !v); setQuickOpen(false); setModTarget(null); setChatMenu(null); }, badge: 0 }] : []),
                   { key: "share", label: "방송 공유", onClick: shareLive, badge: 0 },
                   ...(standalone ? [] : [{ key: "install", label: "앱 설치", onClick: installApp, badge: 0 }]),
