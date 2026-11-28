@@ -61,7 +61,7 @@ import { encodeEmojiTokens, type ChatEmoji } from "@/lib/liveChatEmoji";
 import { createLiveReadPrefetch } from "@/lib/liveReadPrefetch";
 import { LIVE_CHAT_BOT_NICK, CART_NEXT_STEP_TEXT, orderItemLine, cartOwnerTag, cartRefOwner } from "@/lib/liveChatBot";
 import { openYoutubeChannel } from "@/lib/youtubeChannelLink";
-import { setPresenceActivity, readPresenceEvents } from "@/lib/presenceActivity";
+import { setPresenceActivity, readPresenceEvents, isLiveWatching, PRESENCE_ACTIVITY_EVENT } from "@/lib/presenceActivity";
 import { registerBrandAliasesFromProducts } from "@/lib/brandSearchAliases";
 import { resolveOrderItemPhoto } from "@/lib/orderItemPhoto";
 import { HOWTO_DEFAULT, parseHowtoSteps } from "@/lib/howto";
@@ -6965,6 +6965,17 @@ export default function OrderPage() {
     };
     void loadViewers();
     const viewersTimer = window.setInterval(() => { if (document.visibilityState === "visible") void loadViewers(); }, 15000);
+    // [2026-11-29 사장님 06:17 「눈 옆 숫자 0」] 방송 화면을 열거나 닫으면 접속 신호가 3초 안에 가니, 15초를 기다리지 않고 4초 뒤 한 번 더 읽음(표시만)
+    let lastWatching = isLiveWatching();
+    let viewersSoon: number | null = null;
+    const onPresenceActivity = () => {
+      const now = isLiveWatching();
+      if (now === lastWatching) return;
+      lastWatching = now;
+      if (viewersSoon !== null) window.clearTimeout(viewersSoon);
+      viewersSoon = window.setTimeout(() => { viewersSoon = null; void loadViewers(); }, 4000);
+    };
+    window.addEventListener(PRESENCE_ACTIVITY_EVENT, onPresenceActivity);
     // [2026-11-10 사장님 09:50 「저장했는데 왜 안 나와」] 채팅 켜짐·공지 — 관리자가 저장하면 소식(live_chat_setting)으로 바로, 못 받아도 30초마다 다시 읽음
     let chatMetaBusy = false;
     const refetchChatMeta = async () => {
@@ -7037,7 +7048,7 @@ export default function OrderPage() {
         window.setTimeout(() => setLiveOrderToasts((prev) => prev.filter((t) => t.key !== toast.key)), 4000);
       },
     });
-    return () => { active = false; if (timer) clearTimeout(timer); window.clearInterval(emojiTimer); window.clearInterval(viewersTimer); window.clearInterval(chatMetaTimer); off(); };
+    return () => { active = false; if (timer) clearTimeout(timer); window.clearInterval(emojiTimer); window.clearInterval(viewersTimer); window.removeEventListener(PRESENCE_ACTIVITY_EVENT, onPresenceActivity); if (viewersSoon !== null) window.clearTimeout(viewersSoon); window.clearInterval(chatMetaTimer); off(); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveWatchShown, broadcast?.id]);
   // 방송 화면 상품 목록 — 지금 손님 화면에 보이는 방송 상품과 같은 목록(같은 순서)
