@@ -1394,10 +1394,21 @@ export default function LiveWatchView(props: Props) {
         {/* 07:15 사장님: 유튜브 로고와 같은 크기·자리에 우리 로고(R + RURU#2)를 늘 표시 — 유튜브 로고가 사라져도 유지 */}
         {/* [2026-11-29 06:38] RURU 글자 틈으로 유튜브 재생 상자가 비치지 않게 — 그 자리만 붓과 같은 색으로 진하게(가장자리 흐리게) */}
         {/* [2026-11-29 06:43] 유튜브 로고 전체(오른쪽 끝까지)를 덮는 흐린 어두운 판 */}
-        <div aria-hidden="true" style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) - 6px)" : "calc(min(57px, 12cqw) - 22px)", bottom: isDesktop ? 16 : 12, width: 124, height: 34, borderRadius: 9999, background: "rgba(20,17,16,0.92)", filter: "blur(6px)", pointerEvents: "none" }} />
+        {/* [2026-11-29 08:25 사장님] 둥근 흐림 판 → 양쪽 끝이 붓 자국인 판(아래 붓 막대 그림에서 잘라 만듦) */}
+        <img aria-hidden="true" src="/ruru-logo-brush.png" alt="" draggable={false} style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) - 8px)" : "calc(min(57px, 12cqw) - 24px)", bottom: isDesktop ? 15 : 11, width: 132, height: 36, opacity: 0.95, pointerEvents: "none" }} />
         {/* [2026-11-29 06:43] RURU 작게·반투명(방송 화면과 하나로), 겨울 테마면 마지막 U 에 산타 모자 */}
         <img aria-hidden="true" src="/yt-cover-ruru-stitch-v2.png" alt="" draggable={false} style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) + 31px)" : "calc(min(57px, 12cqw) + 15px)", bottom: isDesktop ? 31 : 27, width: 64, height: 16, opacity: 0.72, pointerEvents: "none" }} />
-        {xmas ? <img aria-hidden="true" src="/yt-cover-ruru-santa-hat.png" alt="" draggable={false} style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) + 22px)" : "calc(min(57px, 12cqw) + 6px)", bottom: isDesktop ? 41 : 37, width: 20, height: 17, opacity: 0.9, transform: "rotate(14deg)", pointerEvents: "none" }} /> : null}
+        {/* [2026-11-29 08:22 사장님] 산타 모자 뺌 → 마지막 U 오른쪽에 작은 크리스마스 트리 */}
+        {xmas ? (
+          <svg aria-hidden="true" viewBox="0 0 12 16" style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) + 17px)" : "calc(min(57px, 12cqw) + 1px)", bottom: isDesktop ? 31 : 27, width: 12, height: 16, opacity: 0.9, pointerEvents: "none" }}>
+            <path d="M6 0.6l0.8 1.6 1.7 0.2-1.3 1.1 0.4 1.7L6 4.3 4.4 5.2l0.4-1.7-1.3-1.1 1.7-0.2z" fill="#F5C542" />
+            <path d="M6 3.6L9.2 8H7.6L10.6 12.2H1.4L4.4 8H2.8z" fill="#2E8B57" />
+            <rect x="5" y="12.2" width="2" height="2.6" fill="#8B5A2B" />
+            <circle cx="4.6" cy="9.6" r="0.8" fill="#E53935" />
+            <circle cx="7.6" cy="10.8" r="0.8" fill="#F5C542" />
+            <circle cx="6.4" cy="7.2" r="0.7" fill="#E53935" />
+          </svg>
+        ) : null}
       </div>
 
       {/* 위 줄 — LIVE·제목 / 방송 화면 닫기(→ 상품 사진으로 보는 화면) */}

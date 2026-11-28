@@ -3,7 +3,7 @@
 import CustomerToastNotice from "@/components/customer/CustomerToastNotice";
 
 // [㊲] 상태 표시는 lib/customerOrderStatusView 한 곳(주문서 화면 「주문내역」 창과 같은 판정)
-import { CUSTOMER_ORDER_FILTERS, myOrderFilterOf, myOrderStatusLabel, type CustomerOrderFilter } from "@/lib/customerOrderStatusView";
+import { CUSTOMER_ORDER_FILTERS, customerFilterMatches, myOrderFilterOf, myOrderStatusLabel, type CustomerOrderFilter } from "@/lib/customerOrderStatusView";
 
 // app/myorder/page.tsx
 // 전체 교체용
@@ -316,7 +316,7 @@ export default function MyOrderPage() {
       ? orders
       : orders.filter((order) => {
           const label = getCustomerStatusLabel(order);
-          return getMyOrderFilterLabel(label) === orderFilter;
+          return customerFilterMatches(getMyOrderFilterLabel(label), orderFilter);
         });
   const totalOrderPages = Math.max(1, Math.ceil(filteredOrders.length / ORDERS_PER_PAGE));
   const safeOrderPage = Math.min(orderPage, totalOrderPages);

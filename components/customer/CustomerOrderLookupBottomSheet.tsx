@@ -146,15 +146,19 @@ export default function CustomerOrderLookupBottomSheet({
       )}
       footer={(
         <div style={s5({ display: "grid", rowGap: "6px" })}>
+            {/* [2026-11-29 사장님] 밴드는 초록 동그라미가 상징 — 흑백 바꾸기(s5)를 안 거치고 밴드 초록 그대로. */}
             <a
               href={BAND_TRACKING_URL}
               target="_blank"
               rel="noreferrer"
-              style={s5({ display: "flex", minHeight: "46px", alignItems: "center", gap: "10px", borderRadius: "14px", border: "1px solid #C8E6C9", background: "#EAF6EA", padding: "6px 12px", textDecoration: "none" })}
+              style={{ display: "flex", minHeight: "52px", alignItems: "center", gap: "10px", borderRadius: "14px", border: "1px solid #C8E6C9", background: "#EAF6EA", padding: "8px 12px", textDecoration: "none" }}
             >
-              <div style={s5({ display: "flex", height: "36px", width: "36px", flexShrink: 0, alignItems: "center", justifyContent: "center", borderRadius: "50%", background: "#21c531", fontSize: "11px", fontWeight: 800, color: "#fff" })}>BAND</div>
-              <p style={s5({ minWidth: 0, flex: 1, wordBreak: "keep-all", fontSize: "14px", fontWeight: 800, lineHeight: 1.3, letterSpacing: "-0.05em", color: "#1B5E20" })}>밴드에서 택배송장번호 확인 가능</p>
-              <div style={s5({ flexShrink: 0, fontSize: "18px", fontWeight: 800, color: "#2E7D32" })}>›</div>
+              <div style={{ display: "flex", height: "36px", width: "36px", flexShrink: 0, alignItems: "center", justifyContent: "center", borderRadius: "50%", background: "#06C755", fontSize: "18px", fontWeight: 900, color: "#fff", fontFamily: "Arial, sans-serif" }}>b</div>
+              <p style={{ margin: 0, minWidth: 0, flex: 1, wordBreak: "keep-all", fontSize: "15px", fontWeight: 700, lineHeight: 1.35, color: "#1B5E20" }}>
+                루루동이 밴드가입
+                <span style={{ display: "block", fontSize: "13px", fontWeight: 600, color: "#2E7D32" }}>[택배송장, 이벤트, 공지, 후기]</span>
+              </p>
+              <div style={{ flexShrink: 0, fontSize: "20px", fontWeight: 700, color: "#2E7D32" }}>›</div>
             </a>
         </div>
       )}

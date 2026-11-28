@@ -151,7 +151,7 @@ import { readCustomerUiPreview, readCustomerUiV2, UI_PREVIEW_DEFAULTS, UI_V2_DEF
 import { CUSTOMER_THEME_KEY, parseCustomerTheme, resolveCustomerThemeAttr, type CustomerTheme } from "@/lib/customerTheme";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { restyleClassV2, stripDecorativeEmojiV2 } from "@/lib/customerUiV2Restyle";
-import { CUSTOMER_ORDER_FILTERS, cleanCustomerOptionValue, orderLookupStatusView } from "@/lib/customerOrderStatusView";
+import { CUSTOMER_ORDER_FILTERS, cleanCustomerOptionValue, customerFilterMatches, orderLookupStatusView } from "@/lib/customerOrderStatusView";
 import PromoPopup from "@/components/customer/PromoPopup";
 import { PROMO_POPUP_KEY, PROMO_POPUP_LEGACY_KEY, parsePromoPopup, type PromoPopupConfig } from "@/lib/promoPopup";
 import SubscribeFreeShipCard from "@/components/customer/SubscribeFreeShipCard";
@@ -6419,7 +6419,7 @@ export default function OrderPage() {
   const orderLookupFilteredGroups =
     orderLookupFilter === "전체"
       ? orderLookupGroups
-      : orderLookupGroups.filter((g) => g.statusLabel === orderLookupFilter);
+      : orderLookupGroups.filter((g) => customerFilterMatches(g.statusLabel, orderLookupFilter));
 
   const orderLookupVisibleGroups = orderLookupFilteredGroups.slice(0, orderLookupVisibleCount);
   const orderLookupHasMore = orderLookupVisibleCount < orderLookupFilteredGroups.length;

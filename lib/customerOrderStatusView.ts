@@ -5,7 +5,15 @@
 import { getCustomerOrderStatusLabel } from "./admin-v2/statusDisplay";
 
 export type CustomerOrderFilter = "입금대기" | "입금확인" | "출고완료" | "주문취소";
-export const CUSTOMER_ORDER_FILTERS = ["전체", "입금대기", "입금확인", "출고완료", "주문취소"] as const;
+// [2026-11-29 사장님] 「출고완료」 칩은 손님 화면에서 뺌(송장 등록 안 함) — 출고된 주문은 「입금확인」 칩에 같이 보인다.
+export const CUSTOMER_ORDER_FILTERS = ["전체", "입금대기", "입금확인", "주문취소"] as const;
+
+/** 손님이 고른 칩에 이 주문이 들어가는지 — 「입금확인」은 출고완료 주문도 포함(칩만 뺐다, 배지 글자는 그대로). */
+export function customerFilterMatches(filterKey: string, chip: string): boolean {
+  if (chip === "전체") return true;
+  if (chip === "입금확인") return filterKey === "입금확인" || filterKey === "출고완료";
+  return filterKey === chip;
+}
 
 const text = (value: unknown) => String(value ?? "").trim();
 
