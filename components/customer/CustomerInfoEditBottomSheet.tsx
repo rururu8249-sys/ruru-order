@@ -95,6 +95,9 @@ export default function CustomerInfoEditBottomSheet({
   const [screen, setScreen] = useState<Screen>(initialScreen ?? "info");
   const [editingAddrIndex, setEditingAddrIndex] = useState<number | null>(null);
   const [savingShipping, setSavingShipping] = useState(false);
+  // [2026-11-29] 브라우저 기본 알림창(window.alert) 대신 저장 버튼 위 빨간 한 줄 — 카톡 안 브라우저는 주소창 이름이 같이 떠 헷갈림.
+  const [shipMsg, setShipMsg] = useState("");
+  useEffect(() => { setShipMsg(""); }, [screen]);
   const [addrForm, setAddrForm] = useState<ShippingAddress>({ name: "", phone: "", address: "", detailAddress: "", zipcode: "" });
 
   // 시트가 열릴 때마다 initialScreen으로 진입 화면을 맞춘다.
@@ -142,15 +145,16 @@ export default function CustomerInfoEditBottomSheet({
   };
   const reportShippingSaveError = (error: unknown) => {
     console.error("배송지 저장 실패", error);
-    window.alert("배송지를 저장하지 못했습니다. 인터넷 연결을 확인하고 다시 시도해 주세요.");
+    setShipMsg("배송지를 저장하지 못했어요. 인터넷 연결을 확인하고 다시 눌러 주세요.");
   };
 
   const handleSaveAddrForm = async () => {
     if (savingShipping) return;
-    if (!addrForm.name.trim()) { window.alert("받는 분 이름을 입력해 주세요."); return; }
-    if (!String(addrForm.phone || "").trim()) { window.alert("받는 분 연락처를 입력해 주세요."); return; }
+    setShipMsg("");
+    if (!addrForm.name.trim()) { setShipMsg("받는 분 이름을 입력해 주세요."); return; }
+    if (!String(addrForm.phone || "").trim()) { setShipMsg("받는 분 연락처를 입력해 주세요."); return; }
     if (!addrForm.address.trim() || !/^\d{5}$/.test(String(addrForm.zipcode || ""))) {
-      window.alert("주소검색 버튼으로 기본주소를 선택해 주세요.");
+      setShipMsg("「주소검색」 버튼으로 기본주소를 골라 주세요.");
       return;
     }
     const nextAddresses = editingAddrIndex !== null
@@ -243,10 +247,13 @@ export default function CustomerInfoEditBottomSheet({
     screen === "shipping_form" ? backButton(() => setScreen("shipping_list"), "배송지 관리로")
     : screen === "shipping_list" ? backButton(() => setScreen("info"), "정보수정으로")
     : undefined;
+  const shipMsgLine = shipMsg ? (
+    <p role="alert" style={{ margin: "0 0 8px", fontSize: "14px", fontWeight: 600, color: "#D30005", lineHeight: 1.45, wordBreak: "keep-all" }}>{shipMsg}</p>
+  ) : null;
   const footer =
     screen === "shipping_form" ? (
-      <button type="button" onClick={() => { void handleSaveAddrForm(); }} disabled={savingShipping} style={s5(csPrimaryButtonStyle(!savingShipping))}>{savingShipping ? "저장 중..." : "저장"}</button>
-    ) : screen === "shipping_list" ? undefined : (
+      <>{shipMsgLine}<button type="button" onClick={() => { void handleSaveAddrForm(); }} disabled={savingShipping} style={s5(csPrimaryButtonStyle(!savingShipping))}>{savingShipping ? "저장 중..." : "저장"}</button></>
+    ) : screen === "shipping_list" ? (shipMsgLine ?? undefined) : (
       <button type="button" onClick={onSave} disabled={saving} style={s5({ ...csPrimaryButtonStyle(!saving), cursor: saving ? "default" : "pointer" })}>
         {saving ? "저장 중..." : "저장"}
       </button>
@@ -417,6 +424,10 @@ export default function CustomerInfoEditBottomSheet({
                   + 배송지 추가
                 </button>
               )}
+              {/* [2026-11-29 사장님] 제출 뒤 내정보에서 주소를 바꾸면 이미 낸 주문서도 바뀌는 줄 아는 손님이 많음 */}
+              <p style={{ margin: "10px 0 0", fontSize: "13px", lineHeight: 1.5, color: "#707072", wordBreak: "keep-all" }}>
+                여기서 바꾼 주소는 <b style={{ color: "#111111" }}>다음 주문부터</b> 적용돼요. 이미 낸 주문서 주소는 카톡채널로 알려 주세요.
+              </p>
             </div>
 
             {/* [2026-08-31] 로그아웃 — 주문서 화면에는 로그아웃 버튼이 아예 없었다

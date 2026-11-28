@@ -68,7 +68,7 @@ async function editorCase(shouldReject) {
     savingShipping:false,addrForm:{name:'테스트',phone:'01012345678',address:'서울 중구 세종대로 110',zipcode:'04524',detailAddress:'101호'},
     editingAddrIndex:null,shippingAddresses:[],persistShippingAddresses:()=>pending,
     onSelectShippingAddress:(...a)=>changes.select.push(a),setScreen:x=>changes.screens.push(x),setEditingAddrIndex:()=>{},
-    setSavingShipping:x=>changes.saving.push(x),reportShippingSaveError:e=>changes.alerts.push(e.message),window:{alert:x=>changes.alerts.push(x)}
+    setSavingShipping:x=>changes.saving.push(x),reportShippingSaveError:e=>changes.alerts.push(e.message),window:{alert:x=>changes.alerts.push(x)},setShipMsg:x=>{if(x)changes.alerts.push(x)}
  });
  const promise=cb();
  test('pending save does not change screen',changes.screens.length,0);

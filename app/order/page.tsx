@@ -8885,6 +8885,8 @@ export default function OrderPage() {
                   <div style={uiS3 ? { marginTop: "2px", fontSize: "15px", fontWeight: 400, color: "#39393B", lineHeight: 1.5, wordBreak: "keep-all" } : { marginTop: "2px", fontSize: "13px", fontWeight: 600, color: "#444", lineHeight: 1.5, wordBreak: "keep-all" }}>
                     {address.trim() ? `${address.trim()}${detailAddress.trim() ? " " + detailAddress.trim() : ""}` : "주소 미입력"}
                   </div>
+                  {/* [2026-11-29 사장님] 제출 뒤 내정보에서 주소를 바꾸면 낸 주문서도 바뀌는 줄 아는 손님이 많음 → 제출 전에 확인 한 줄 */}
+                  {uiS3 ? <div style={{ marginTop: "8px", fontSize: "14px", fontWeight: 600, color: "#D30005", lineHeight: 1.45, wordBreak: "keep-all" }}>주소는 지금 확인해 주세요. 제출한 뒤에 바꾸면 이 주문서엔 안 바뀌어요.</div> : null}
                 </div>
 
                 {/* [2026-08-30 손님 김지영2231 님 사례] 배송지 연락처만 화면에 보이고,

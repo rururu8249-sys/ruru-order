@@ -101,8 +101,8 @@ export function ChatProductPicker({ broadcastId, query, busy, onApply, onClose }
       <div style={{ display: "flex", gap: 8 }}>
         {([['replace', '상품 소개 · 위젯 적용'], ['append', '기존 순환에 추가']] as const).map(([mode, label]) => <button key={mode} type="button" data-product-apply={mode} disabled={!canApply} onClick={() => { if (canApply) onApply(selected, mode, mode === "replace" && replaceIntro); }} style={{ flex: 1, minHeight: 44, border: "1px solid #666", borderRadius: 8, padding: "6px 8px", background: mode === "replace" ? "#fff" : "#303030", color: mode === "replace" ? "#111" : "#fff", opacity: canApply ? 1 : 0.45, fontSize: 12, fontWeight: 700 }}>{busy ? "적용 중…" : label}</button>)}
       </div>
-      <div style={{ color: "#aaa", fontSize: 11, marginTop: 6 }}>선택 상품이 유튜브 위젯과 사이트 상품 카드에 함께 표시돼요.</div>
-      <div style={{ color: "#aaa", fontSize: 11, marginTop: 6 }}>영상 위치는 처음 등록 시 자동 기록됩니다. 체크하면 기존 위치를 현재 재생 지점으로 변경합니다.</div>
+      <div style={{ color: "#aaa", fontSize: 12, marginTop: 6 }}>선택 상품이 유튜브 위젯과 사이트 상품 카드에 함께 표시돼요.</div>
+      <div style={{ color: "#aaa", fontSize: 12, marginTop: 6 }}>영상 위치는 처음 등록 시 자동 기록됩니다. 체크하면 기존 위치를 현재 재생 지점으로 변경합니다.</div>
     </div>
   </section>;
 }

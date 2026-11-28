@@ -101,12 +101,14 @@ const S = {
     padding: "10px 12px",
     textAlign: "left" as const,
     border: "1px solid #EDE4E8",
+    overflowWrap: "anywhere" as const,
   } as const,
   td: {
     padding: "10px 12px",
     border: "1px solid #EDE4E8",
     color: "#3A2F34",
     lineHeight: 1.7,
+    overflowWrap: "anywhere" as const, // [2026-11-29] 폰 390 폭에서 주소(policies.google.com/privacy) 때문에 표가 34px 넘치던 것
   } as const,
   note: {
     background: "#FAF0F4",

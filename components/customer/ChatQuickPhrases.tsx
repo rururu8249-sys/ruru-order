@@ -16,7 +16,8 @@ type SendResult = { ok: boolean; message?: string };
 export const QUICK_PHRASE_COLUMN = 420;
 
 export default function ChatQuickPhrases({ onSendSite, onNotice, right, onOpenChange, own = false }: { own?: boolean; onSendSite: (phrase: string) => Promise<SendResult>; onNotice?: (message: string) => void; right?: string | number; onOpenChange?: (open: boolean) => void }) {
-  const [open, setOpen] = useState(() => { try { return typeof window === "undefined" || localStorage.getItem(OPEN_KEY) !== "0"; } catch { return true; } });
+  // [2026-11-29] 좁은 PC(1360 미만)에서 판이 열린 채 시작하면 영상이 150px 로 쪼그라듦(1100폭 실측) → 좁으면 접힌 채 시작, 누르면 열림.
+  const [open, setOpen] = useState(() => { try { return typeof window === "undefined" || (localStorage.getItem(OPEN_KEY) !== "0" && window.innerWidth >= 1360); } catch { return true; } });
   const toggle = (next: boolean) => { setOpen(next); try { localStorage.setItem(OPEN_KEY, next ? "1" : "0"); } catch {} };
   const [phrases, setPhrases] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);

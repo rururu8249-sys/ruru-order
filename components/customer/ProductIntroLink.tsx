@@ -39,7 +39,7 @@ export function ProductIntroLink({ broadcastId, videoId, productId, detailName, 
     </span>
     <span style={{ flex: 1, minWidth: 0 }}>
       <span style={{ display: "block", fontSize: 15, fontWeight: 800, lineHeight: 1.4, wordBreak: "keep-all" }}>이 상품 소개영상 보기</span>
-      <span style={{ display: "block", marginTop: 2, fontSize: 11.5, fontWeight: 500, lineHeight: 1.4, color: "#615022", wordBreak: "keep-all" }}>{loading ? "방송영상 확인 중…" : current?.failed ? "확인하지 못했어요. 눌러서 다시 확인" : "이 상품 설명하는 장면부터 재생돼요"}</span>
+      <span style={{ display: "block", marginTop: 2, fontSize: 13, fontWeight: 500, lineHeight: 1.4, color: "#615022", wordBreak: "keep-all" }}>{loading ? "방송영상 확인 중…" : current?.failed ? "확인하지 못했어요. 눌러서 다시 확인" : "이 상품 설명하는 장면부터 재생돼요"}</span>
     </span>
     <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0 }}><path d="m9 5 7 7-7 7" /></svg>
   </button>;

@@ -25,7 +25,7 @@ export function LiveFeaturedProductCard({product, count, label = '지금 소개 
         {product.imageUrl ? <img src={product.imageUrl} alt="" style={{width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'center', display: 'block', transform: 'scale(1.05)'}} /> : null}
       </span>
       <span style={{minWidth: 0, flex: 1, display: 'grid', gap: 1}}>
-        <span data-featured-label style={{fontSize: 11, lineHeight: '13px', color: '#9b3600', fontWeight: 700}}>{label}</span>
+        <span data-featured-label style={{fontSize: 13, lineHeight: '16px', color: '#D30005', fontWeight: 700}}>{label}</span>
         <span data-featured-name style={{fontSize: 14, lineHeight: '18px', fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>{product.name}</span>
         <span data-featured-price style={{fontSize: 15, lineHeight: '19px', fontWeight: 800}}>{product.priceText}</span>
         {/* [2026-11-26 VER3 시안 LiveClean] 폰은 「지금 소개 중」 빨간 글자 + 「상품명 · 가격」 한 줄(카드 56px) */}
