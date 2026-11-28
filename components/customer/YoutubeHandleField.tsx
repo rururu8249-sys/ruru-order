@@ -21,7 +21,7 @@ type AtPrefixInputProps = {
   invalid?: boolean;
 };
 
-export function AtPrefixInput({ id, value, onChange, placeholder = "본인 핸들명", autoFocus, onKeyDown, boxStyle, textStyle, invalid }: AtPrefixInputProps) {
+export function AtPrefixInput({ id, value, onChange, placeholder = "본인 닉네임(핸들명)", autoFocus, onKeyDown, boxStyle, textStyle, invalid }: AtPrefixInputProps) {
   const shown = stripLeadingAt(value);
   return (
     <label
@@ -51,7 +51,7 @@ export function AtPrefixInput({ id, value, onChange, placeholder = "본인 핸�
         autoCapitalize="off"
         autoCorrect="off"
         spellCheck={false}
-        aria-label="유튜브 닉네임(@ 뒤 핸들명)"
+        aria-label="유튜브 닉네임(@핸들명)"
         style={{ flex: 1, minWidth: 0, height: "100%", border: "none", outline: "none", background: "transparent", padding: 0, fontSize: 17, fontWeight: 600, color: "#111111", ...textStyle }}
       />
     </label>
@@ -98,7 +98,7 @@ export function YoutubeChatHandleExample({ compact = false }: { compact?: boolea
         ))}
       </div>
       <figcaption style={{ marginTop: 8, fontSize: 13, lineHeight: 1.5, color: "#39393B", wordBreak: "keep-all" }}>
-        <b style={{ color: "#111111" }}>노란 칸 자리</b>에 보이는 이름이 닉네임이에요. 그림 속 이름은 <b style={{ color: "#D30005" }}>예시</b>예요 —
+        <b style={{ color: "#111111" }}>노란 칸 자리</b>에 보이는 이름이 닉네임(@핸들명)이에요. 그림 속 이름은 <b style={{ color: "#D30005" }}>예시</b>예요 —
         방송 채팅에 보이는 <b style={{ color: "#111111" }}>본인 닉네임(@핸들명)</b>을 써 주세요.
       </figcaption>
     </figure>

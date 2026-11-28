@@ -3828,7 +3828,7 @@ export default function OrderPage() {
     if (!duplicated) return "";
 
     return [
-      "이미 사용 중인 유튜브 닉네임입니다.",
+      "이미 사용 중인 유튜브 닉네임(@핸들명)입니다.",
       "",
       "주문 확인이 정확히 되도록",
       "닉네임 뒤에 전화번호 끝 4자리를 붙여 입력해 주세요.",
@@ -3933,7 +3933,7 @@ export default function OrderPage() {
     const cleanNickname = youtubeNickname.trim();
 
     if (!cleanNickname) {
-      setYoutubeNicknameError("유튜브 라이브 채팅에 보이는 닉네임을 입력해 주세요.");
+      setYoutubeNicknameError("유튜브 라이브 채팅에 보이는 닉네임(@핸들명)을 입력해 주세요.");
       return;
     }
     // [2026-11-29] 안내 그림의 예시 닉네임을 그대로 따라 쓰면 막는다(본인 핸들명만).
@@ -4034,7 +4034,7 @@ export default function OrderPage() {
     const cleanPhone = normalizePhone(customerPhone);
 
     if (!youtubeNickname.trim()) {
-      showCustomerNotice("유튜브 닉네임을 입력해 주세요.");
+      showCustomerNotice("유튜브 닉네임(@핸들명)을 입력해 주세요.");
       return;
     }
     if (isExampleHandle(youtubeNickname)) {
@@ -5608,7 +5608,7 @@ export default function OrderPage() {
     const cleanPhone = normalizePhone(customerPhone);
 
     if (!youtubeNickname.trim()) {
-      showCustomerNotice("유튜브 닉네임을 입력해 주세요.");
+      showCustomerNotice("유튜브 닉네임(@핸들명)을 입력해 주세요.");
       return false;
     }
     if (isExampleHandle(youtubeNickname)) {
@@ -5661,7 +5661,7 @@ export default function OrderPage() {
 
     // [2026-08-31 사장님 지시] 남남 닉네임 재확인 — 닉네임 확인·저장 전에는 주문서 제출 금지
     if (nicknameReconfirmRequired()) {
-      showCustomerNotice("본인 확인을 위해 유튜브 닉네임 확인이 필요해요.\n\n「내 정보」 창에서 방송 채팅에서 쓰시는 유튜브 닉네임을 그대로 입력하고 저장을 눌러주세요.");
+      showCustomerNotice("본인 확인을 위해 유튜브 닉네임(@핸들명) 확인이 필요해요.\n\n「내 정보」 창에서 방송 채팅에서 쓰시는 유튜브 닉네임(@핸들명)을 그대로 입력하고 저장을 눌러주세요.");
       window.setTimeout(() => openCustomerInfoEditBottomSheet("info"), 400);
       return false;
     }
@@ -6158,7 +6158,7 @@ export default function OrderPage() {
     if (!nicknameReconfirmRequired()) return;
     if (customerInfoEditSheetOpen || isEditingCustomerInfo) return;
     openCustomerInfoEditBottomSheet("info");
-    showCustomerNotice("본인 확인을 위해 유튜브 닉네임을 다시 확인해 주세요.\n\n방송 채팅에서 쓰시는 유튜브 닉네임과 똑같이 입력하고 저장을 눌러주세요.");
+    showCustomerNotice("본인 확인을 위해 유튜브 닉네임(@핸들명)을 다시 확인해 주세요.\n\n방송 채팅에서 쓰시는 유튜브 닉네임(@핸들명)과 똑같이 입력하고 저장을 눌러주세요.");
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hasSavedInfo]);
 

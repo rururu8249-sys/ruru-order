@@ -58,12 +58,12 @@ export default function OrderCustomerInfoFormCard({
     >
       <div className="grid gap-4">
         <div className="grid gap-2">
-          <FieldLabel>유튜브 닉네임</FieldLabel>
+          <FieldLabel>유튜브 닉네임(@핸들명)</FieldLabel>
           {!isEdit && <YoutubeChatHandleExample compact />}
           <AtPrefixInput
             value={youtubeNickname}
             onChange={onYoutubeNicknameChange}
-            placeholder="본인 핸들명"
+            placeholder="본인 닉네임(핸들명)"
             invalid={isExampleHandle(youtubeNickname)}
             boxStyle={{ height: 48, borderRadius: 18, border: isExampleHandle(youtubeNickname) ? "2px solid #D30005" : "1px solid #F3D9CF" }}
             textStyle={{ fontSize: 15, fontWeight: 700 }}

@@ -364,11 +364,11 @@ export default function CustomerInfoEditBottomSheet({
 
             {/* 유튜브 닉네임 */}
             <div style={s5({ borderRadius: "16px", background: "#fff", padding: "14px", border: "1px solid #E8E2DD" })}>
-              <label style={s5(labelStyle)}>유튜브 닉네임</label>
+              <label style={s5(labelStyle)}>유튜브 닉네임(@핸들명)</label>
               <AtPrefixInput
                 value={youtubeNickname}
                 onChange={onYoutubeNicknameChange}
-                placeholder="본인 핸들명"
+                placeholder="본인 닉네임(핸들명)"
                 invalid={isExampleHandle(youtubeNickname)}
                 boxStyle={s5({ height: "48px", borderRadius: "12px", border: isExampleHandle(youtubeNickname) ? "2px solid #D30005" : "1px solid #D9C5CC", padding: "0 14px" })}
                 textStyle={s5({ fontSize: "15px", fontWeight: 800, color: "#222" })}
@@ -378,7 +378,7 @@ export default function CustomerInfoEditBottomSheet({
               ) : youtubeNicknameError ? (
                 <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#e74c3c", fontWeight: 600 })}>{youtubeNicknameError}</div>
               ) : (
-                <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#6E655E" })}>방송 채팅에 보이는 본인 닉네임(@ 뒤 핸들명)과 똑같이 적어 주세요.</div>
+                <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#6E655E" })}>방송 채팅에 보이는 본인 닉네임(@핸들명)과 똑같이 적어 주세요.</div>
               )}
             </div>
 

@@ -39,7 +39,7 @@ export default function OrderKakaoNicknameNotice({
 
           <div style={{ textAlign: "center" }}>
             <h2 style={{ wordBreak: "keep-all", fontSize: "24px", fontWeight: 700, lineHeight: 1.3, letterSpacing: "-0.02em", color: "#111111" }}>
-              유튜브 닉네임을 입력해 주세요
+              유튜브 닉네임(@핸들명)을 입력해 주세요
             </h2>
             <p style={{ marginTop: "8px", wordBreak: "keep-all", fontSize: "16px", fontWeight: 400, lineHeight: 1.5, color: "#39393B" }}>
               방송 채팅에서 쓰는 이름으로 주문·입금을 확인해요.
@@ -64,7 +64,7 @@ export default function OrderKakaoNicknameNotice({
                 event.preventDefault();
                 event.stopPropagation();
               }}
-              placeholder="본인 핸들명"
+              placeholder="본인 닉네임(핸들명)"
               autoFocus
               invalid={Boolean(errorMessage) || isExample}
             />
@@ -82,11 +82,11 @@ export default function OrderKakaoNicknameNotice({
             )}
 
             <div style={{ marginTop: "12px", wordBreak: "keep-all", borderRadius: "16px", background: "#F5F5F5", padding: "12px 16px", textAlign: "center", fontSize: "13px", fontWeight: 400, lineHeight: 1.5, color: "#39393B" }}>
-              닉네임이 중복되면
+              닉네임(@핸들명)이 중복되면
               <br />
               닉네임 뒤에 전화번호 끝 4자리를 붙여 입력해 주세요.
               <br />
-              예) 핸들명1234
+              예) 닉네임1234
             </div>
 
             <button
@@ -95,7 +95,7 @@ export default function OrderKakaoNicknameNotice({
               onClick={() => void onConfirm()}
               style={{ marginTop: "16px", display: "flex", width: "100%", alignItems: "center", justifyContent: "center", minHeight: "52px", borderRadius: "9999px", border: "none", padding: "8px 20px", wordBreak: "keep-all", lineHeight: 1.35, fontSize: "16px", fontWeight: 600, cursor: isEmpty || isExample ? "default" : "pointer", background: isEmpty || isExample ? "#E5E5E5" : "#111111", color: isEmpty || isExample ? "#707072" : "#FFFFFF" }}
             >
-              {isEmpty ? "유튜브 닉네임을 입력해 주세요" : isExample ? "본인 닉네임을 써 주세요" : "유튜브 닉네임 저장하고 주문서 작성하기"}
+              {isEmpty ? "닉네임(@핸들명)을 입력해 주세요" : isExample ? "본인 닉네임(@핸들명)을 써 주세요" : "닉네임(@핸들명) 저장하고 주문서 작성하기"}
             </button>
           </div>
         </div>
