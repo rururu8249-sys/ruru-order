@@ -20,6 +20,11 @@ const UI=load('components/admin-live/AutoTestOrderSettings.tsx').default;
 let tree;await act(async()=>{tree=Renderer.create(React.createElement(UI));});
 const text=n=>typeof n==='string'?n:Array.isArray(n)?n.map(text).join(''):n?.children?.map(text).join('')||'';
 const button=label=>tree.root.findAllByType('button').find(n=>text(n).trim()===label);
+// [2026-11-29 리뉴얼] 사이드바에서는 한 줄로 접힌 채 시작 — 머리를 누르면 펼침(펼친 뒤 동작은 예전 그대로)
+assert.equal(button('전체 시작'),undefined,'starts collapsed in the sidebar');
+const bodyToggle=tree.root.findAllByType('button').find(n=>n.props['aria-controls']==='ruru-automation-body');
+assert.equal(bodyToggle.props['aria-expanded'],false);
+await act(async()=>{bodyToggle.props.onClick();});
 assert.ok(button('전체 시작'),'initial primary action must be one unambiguous start button');
 // f2cf57a deliberately exposed feature controls; 099d73a separated usage from advanced settings.
 const featureGroup=()=>tree.root.findByProps({'aria-label':'자동 실행 기능'});

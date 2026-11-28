@@ -32,6 +32,12 @@ export function resolveCustomerUiPreview(want: string | null, saved: string | nu
 
 /** 브라우저에서 한 단계 미리보기 켜짐 여부(주소 읽고 저장까지). 저장소를 못 쓰면 기본값. */
 export function readCustomerUiPreview(stage: UiPreviewStage): boolean {
+  // [2026-11-29 리뉴얼] 화면 모양 단계(s3~s7·pc)는 손님 모두 같은 모양 — 주소·저장값 무시, 예전에 남은 저장값은 지움.
+  //   색 테마(tb·tc)만 예전처럼 고를 수 있음.
+  if (stage !== "tb" && stage !== "tc") {
+    try { window.localStorage.removeItem(uiPreviewStorageKey(stage)); } catch { /* 무시 */ }
+    return UI_PREVIEW_DEFAULTS[stage];
+  }
   try {
     const key = uiPreviewStorageKey(stage);
     const d = resolveCustomerUiPreview(new URLSearchParams(window.location.search).get("preview"), window.localStorage.getItem(key), stage, UI_PREVIEW_DEFAULTS[stage]);
@@ -44,11 +50,7 @@ export function readCustomerUiPreview(stage: UiPreviewStage): boolean {
 
 /** 브라우저에서 새 모양(v2) 켜짐 여부(주소 ?ui= 읽고 저장까지). 저장소를 못 쓰면 기본값. */
 export function readCustomerUiV2(): boolean {
-  try {
-    const d = resolveCustomerUiV2(new URLSearchParams(window.location.search).get("ui"), window.localStorage.getItem(UI_V2_STORAGE_KEY), UI_V2_DEFAULT);
-    if (d.store) window.localStorage.setItem(UI_V2_STORAGE_KEY, d.store);
-    return d.v2;
-  } catch {
-    return UI_V2_DEFAULT;
-  }
+  // [2026-11-29 리뉴얼] 예전 모양(?ui=v1) 폐지 — 손님 모두 새 모양. 예전에 남은 저장값은 지움.
+  try { window.localStorage.removeItem(UI_V2_STORAGE_KEY); } catch { /* 무시 */ }
+  return true;
 }

@@ -22,11 +22,7 @@ export default function CustomerBlockedNotice() {
         </div>
 
         <div className={c5("min-w-0")}>
-          <div className={c5("text-[11px] font-black tracking-[0.16em] text-red-500")}>
-            ORDER LIMITED
-          </div>
-
-          <h2 className={c5("mt-1 text-[22px] font-black tracking-[-0.05em] text-slate-950")}>
+          <h2 className={c5("text-[22px] font-black tracking-[-0.05em] text-slate-950")}>
             현재 주문서 작성이 제한되어 있습니다.
           </h2>
 

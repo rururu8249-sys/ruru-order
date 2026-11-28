@@ -88,7 +88,7 @@ export default function CustomerAccessBlockGuard(){
               <rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/>
             </svg>
           </div>
-          <p className="mt-5 text-center text-[12px] font-semibold tracking-[0.09em] text-[#86868B]">루루동이 · 이용 안내</p>
+          <p className="mt-5 text-center text-[13px] font-semibold tracking-[0.09em] text-[#86868B]">루루동이 · 이용 안내</p>
           <h1 id="customer-block-title" className="mt-2 break-keep text-center text-[23px] font-bold leading-[1.35] tracking-[-0.045em] text-[#1D1D1F] sm:text-[25px]">
             현재 사이트 이용이 제한되어 있습니다
           </h1>
@@ -97,7 +97,7 @@ export default function CustomerAccessBlockGuard(){
           </p>
 
           <div className="mt-6 rounded-[18px] border border-[#E8E8ED] bg-[#FAFAFC] px-4 py-4 sm:px-5">
-            <p className="text-[12px] font-medium text-[#86868B]">{isDeal?'이용 제한 사유':'이용 안내'}</p>
+            <p className="text-[13px] font-medium text-[#86868B]">{isDeal?'이용 제한 사유':'이용 안내'}</p>
             <p className="mt-1 break-keep text-[16px] font-semibold leading-6 text-[#1D1D1F]">{isDeal?'거래파기(거파)':'서비스 이용이 제한되어 있습니다.'}</p>
             {isDeal && d ? (
               <div className="mt-4 border-t border-[#E5E5EA] pt-4">
@@ -107,7 +107,7 @@ export default function CustomerAccessBlockGuard(){
                 </div>
                 {d.items.length>0 ? (
                   <div className="mt-4">
-                    <p className="text-[12px] font-medium text-[#86868B]">확인된 거래 상품</p>
+                    <p className="text-[13px] font-medium text-[#86868B]">확인된 거래 상품</p>
                     <div className="mt-2 divide-y divide-[#ECECF0] rounded-[12px] bg-white px-3">
                       {d.items.map((it,i)=>(
                         <div key={`${i}-${it.product}`} className="flex items-start justify-between gap-3 py-3 text-[13px] leading-[1.5]">
@@ -116,14 +116,14 @@ export default function CustomerAccessBlockGuard(){
                         </div>
                       ))}
                     </div>
-                    {d.moreItems>0?<p className="mt-2 text-[12px] text-[#6E6E73]">외 {d.moreItems}개 상품은 채널로 문의해 주세요.</p>:null}
+                    {d.moreItems>0?<p className="mt-2 text-[13px] text-[#6E6E73]">외 {d.moreItems}개 상품은 채널로 문의해 주세요.</p>:null}
                     {d.totalAmount!==null?<div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E5E5EA] pt-3 text-[14px]"><span className="font-medium text-[#6E6E73]">기록된 상품 금액 합계</span><strong className="tabular-nums text-[#1D1D1F]">{won(d.totalAmount)}</strong></div>:null}
                   </div>
-                ) : <p className="mt-3 text-[12px] leading-5 text-[#6E6E73]">상품과 금액의 상세 내역은 카카오톡 채널에서 확인해 드리겠습니다.</p>}
+                ) : <p className="mt-3 text-[13px] leading-5 text-[#6E6E73]">상품과 금액의 상세 내역은 카카오톡 채널에서 확인해 드리겠습니다.</p>}
               </div>
             ):null}
             {isDeal && d?.registeredDate ? (
-              <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E5E5EA] pt-3 text-[12px]">
+              <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E5E5EA] pt-3 text-[13px]">
                 <span className="text-[#86868B]">차단 등록일</span>
                 <span className="font-medium tabular-nums text-[#6E6E73]">{d.registeredDate}</span>
               </div>
@@ -140,7 +140,7 @@ export default function CustomerAccessBlockGuard(){
           <button type="button" onClick={()=>{clearLogin();window.location.href='/';}} className="mt-2 flex min-h-12 w-full items-center justify-center rounded-[13px] border border-[#D2D2D7] bg-white px-4 text-[14px] font-semibold text-[#3A3A3C] transition-colors hover:bg-[#F5F5F7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D1D1F]">
             다른 계정으로 로그인
           </button>
-          <p className="mt-5 text-center text-[11px] leading-4 text-[#86868B]">차단 해제 여부는 고객센터 확인 후 안내됩니다.</p>
+          <p className="mt-5 text-center text-[13px] leading-5 text-[#86868B]">차단 해제 여부는 고객센터 확인 후 안내됩니다.</p>
         </section>
       </div>
     </div>

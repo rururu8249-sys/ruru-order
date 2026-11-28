@@ -125,7 +125,6 @@ import OrderNicknameConflictNotice from "@/components/order/OrderNicknameConflic
 import CustomerBlockedNotice from "@/components/customer/CustomerBlockedNotice";
 import CustomerToastNotice from "@/components/customer/CustomerToastNotice";
 import CustomerMissingDetailAddressPanel from "@/components/customer/CustomerMissingDetailAddressPanel";
-import GroupBuyQuickSelect, { type GroupBuyQuickSelectProduct } from "@/components/order/GroupBuyQuickSelect";
 import OrderPurchaseConsentModal from "@/components/order/OrderPurchaseConsentModal";
 import { noticeBarLine, shouldShowNoticeBar } from "@/lib/noticeBar";
 import { CUSTOMER_NOTICE_ID_KEY, resolveCustomerNotice } from "@/lib/customerNoticeSource";
@@ -148,7 +147,7 @@ import { pickCardBadgesS6, cardBadgeTone, pickVisibleBadges, BADGE_INFO_KEYS, SO
 import ProductColorRowV2 from "@/components/customer/ProductColorRowV2";
 import { colorNameSwatch, isLightSwatch, resolveColorDisplay } from "@/lib/colorNameSwatch";
 import { restyleV2 } from "@/lib/customerUiV2Restyle";
-import { readCustomerUiPreview, resolveCustomerUiV2, UI_PREVIEW_DEFAULTS, UI_V2_DEFAULT, UI_V2_STORAGE_KEY } from "@/lib/customerUiSwitch";
+import { readCustomerUiPreview, readCustomerUiV2, UI_PREVIEW_DEFAULTS, UI_V2_DEFAULT } from "@/lib/customerUiSwitch";
 import { CUSTOMER_THEME_KEY, parseCustomerTheme, resolveCustomerThemeAttr, type CustomerTheme } from "@/lib/customerTheme";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { restyleClassV2, stripDecorativeEmojiV2 } from "@/lib/customerUiV2Restyle";
@@ -1607,11 +1606,7 @@ export default function OrderPage() {
     ? { ...style, left: "50%", right: "auto", transform: "translateX(-50%)", width: "min(560px, calc(100% - 32px))", bottom: "24px", borderRadius: "16px", border: "1px solid #E5E5E5", boxShadow: "0 8px 24px rgba(0,0,0,0.10)" }
     : style);
   useEffect(() => {
-    try {
-      const decision = resolveCustomerUiV2(new URLSearchParams(window.location.search).get("ui"), window.localStorage.getItem(UI_V2_STORAGE_KEY), UI_V2_DEFAULT);
-      if (decision.store) window.localStorage.setItem(UI_V2_STORAGE_KEY, decision.store);
-      setUiV2(decision.v2);
-    } catch { /* 저장소 못 쓰면 기본값 */ }
+    setUiV2(readCustomerUiV2()); // [2026-11-29] 예전 모양 폐지 — 늘 새 모양
     setPreviewS3(readCustomerUiPreview("s3"));
     setPreviewS5(readCustomerUiPreview("s5"));
     setPreviewS6(readCustomerUiPreview("s6"));

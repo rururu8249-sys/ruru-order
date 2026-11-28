@@ -1588,33 +1588,6 @@ export default function LiveOrderTable({
         {!isMobile && (filters.date !== "all" || filters.status !== "all" || filters.keyword || workFilter || filters.scope !== "all") ? (
           <button className="h-10 flex-none rounded-xl px-2 text-[13px] font-bold text-ink-soft underline underline-offset-2 hover:text-ink" type="button" onClick={resetFilters}>필터 초기화</button>
         ) : null}
-        <div className={`hidden w-full flex-nowrap items-center gap-2 sm:w-auto sm:flex-1`}>
-          <input className="h-10 min-w-[120px] flex-1 rounded-xl border border-line bg-surface px-3 text-[13px] font-semibold text-ink outline-none transition focus:border-ink"
-            value={pendingKeyword}
-            onChange={(event) => setPendingKeyword(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter") applyKeyword();
-            }}
-            placeholder="닉네임·상품·금액 검색"
-          />
-
-          <button className="h-10 flex-none rounded-xl bg-ink px-3 text-[13px] font-bold text-white hover:opacity-90 active:scale-[0.97] transition-all duration-75 w-[64px] sm:w-[72px]"
-            type="button"
-            onClick={applyKeyword}
-          >
-            검색
-          </button>
-
-          {/* [2026-11-26] 초기화는 필터·검색어를 바꿨을 때만(DESIGN-ADMIN §5) */}
-          {filters.date !== "all" || filters.scope !== "all" || filters.status !== "all" || filters.keyword || workFilter ? (
-          <button className="h-10 flex-none rounded-xl px-2 text-[13px] font-bold text-ink-soft underline underline-offset-2 hover:text-ink"
-            type="button"
-            onClick={resetFilters}
-          >
-            필터 초기화
-          </button>
-          ) : null}
-        </div>
         {isMobile ? (
           <button type="button" onClick={() => { resetFilters(); setMobileFiltersOpen(false); }} className="h-11 w-full rounded-xl border border-line bg-surface text-[13px] font-bold text-ink-soft">필터 초기화</button>
         ) : null}

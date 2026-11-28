@@ -25,7 +25,7 @@ async function saveWith(search){
 }
 const v1 = await saveWith('?preview=off');
 const v2 = await saveWith('?preview=a2');
-assert.equal(v1.isV2,false,'?preview=off renders the existing form');
+assert.equal(v1.isV2,true,'[2026-11-29] ?preview=off no longer brings back the old form — one layout for everyone');
 assert.equal(v2.isV2,true,'?preview=a2 renders the new layout for a single product');
 assert.deepEqual(v2.values, v1.values, 'same product must save exactly the same values from either layout (hidden fields kept)');
 console.log('PASS v2 layout renders and saves the same payload as the existing form');

@@ -16,12 +16,7 @@ export function resolveAdminUiPreview(want: string | null, saved: string | null,
 
 /** 브라우저에서 한 단계 미리보기 켜짐 여부(주소 읽고 저장까지). 저장소를 못 쓰면 기본값. */
 export function readAdminUiPreview(stage: AdminPreviewStage): boolean {
-  try {
-    const key = adminPreviewStorageKey(stage);
-    const d = resolveAdminUiPreview(new URLSearchParams(window.location.search).get("preview"), window.localStorage.getItem(key), stage, ADMIN_PREVIEW_DEFAULTS[stage]);
-    if (d.store) window.localStorage.setItem(key, d.store);
-    return d.on;
-  } catch {
-    return ADMIN_PREVIEW_DEFAULTS[stage];
-  }
+  // [2026-11-29 리뉴얼] 관리자 모양도 하나로 — ?preview=off·예전 저장값 무시하고 지움(모두 새 모양).
+  try { window.localStorage.removeItem(adminPreviewStorageKey(stage)); } catch { /* 무시 */ }
+  return ADMIN_PREVIEW_DEFAULTS[stage];
 }

@@ -12,6 +12,7 @@ const AI_SKIP=/^(NO_SUITABLE_MESSAGE|UNGROUNDED_DIALOGUE|AI_WAIT|ORDER_REPORT_RE
 const button='min-h-11 rounded-xl px-3 text-[13px] font-bold transition disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2';
 
 export default function AutoTestOrderSettings(){
+ const [open,setOpen]=useState(false); // [2026-11-29 리뉴얼] 사이드바에선 한 줄로 접어 둠
  const [state,setState]=useState<AutomationState|null>(null);
  const [usage,setUsage]=useState<Usage[]>([]),[orders,setOrders]=useState(0);
  const [details,setDetails]=useState(false),[usageOpen,setUsageOpen]=useState(false),[error,setError]=useState('');
@@ -109,13 +110,17 @@ export default function AutoTestOrderSettings(){
  };
 
  return <section className="mt-2 shrink-0 rounded-2xl border border-line bg-surface p-3" aria-label="자동 실행" data-ruru-automation-workspace="v2">
-   <div className="mb-3 flex items-center justify-between gap-2">
-     <div className="min-w-0">
-       <h2 className="text-[16px] font-black text-ink">자동 실행</h2>
-       <p className="mt-0.5 text-[12px] text-ink-mute">주문 · AI 채팅 · 시청자</p>
-     </div>
-     <span className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold ${active?'bg-ink text-white':'bg-surface-2 text-ink-soft'}`} role="status">{!state?'확인 중':error?'확인 필요':active?'실행 중':'중지됨'}</span>
-   </div>
+   <button type="button" className="flex min-h-10 w-full items-center justify-between gap-2 text-left" aria-expanded={open} aria-controls="ruru-automation-body" onClick={()=>setOpen(v=>!v)}>
+     <span className="min-w-0">
+       <span className="block text-[16px] font-black text-ink">자동 실행</span>
+       <span className="mt-0.5 block text-[12px] text-ink-mute">주문 · AI 채팅 · 시청자</span>
+     </span>
+     <span className="flex shrink-0 items-center gap-1.5">
+       <span className={`rounded-full px-2.5 py-1 text-[11px] font-bold ${active?'bg-ink text-white':'bg-surface-2 text-ink-soft'}`} role="status">{!state?'확인 중':error?'확인 필요':active?'실행 중':'중지됨'}</span>
+       <span aria-hidden="true" className="text-[12px] text-ink-mute">{open?'⌃':'⌄'}</span>
+     </span>
+   </button>
+   {open?<div id="ruru-automation-body" className="mt-3">
    <button type="button" className={`${button} min-h-10 w-full ${active?'bg-ink text-white':'border border-line bg-surface text-ink'}`} disabled={busy||(!error&&(!state||(!active&&(!state.ready||!state.broadcastId))))} onClick={()=>{if(error&&!active)void load();else void control('all',!active)}}>{busy?'변경 중…':active?'전체 중지':error?'다시 확인':'전체 시작'}</button>
    <div className="mt-3 space-y-1.5" role="group" aria-label="자동 실행 기능">
      {([['orders','자동 주문'],['chat','AI 채팅'],['viewers','시청자 입장·퇴장']] as const).map(([key,label])=><button key={key} type="button" role="switch" aria-checked={Boolean(state?.[key])} aria-label={label} disabled={!state||busy||!state.ready} onClick={()=>void control(key,!state?.[key])} className="flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-2.5 text-left text-[13px] font-semibold text-ink transition hover:bg-surface-2 disabled:opacity-50"><span>{label}</span><span className={`shrink-0 rounded-full px-3 py-1 text-[12px] font-bold ${state?.[key]?'bg-ink text-white':'border border-line bg-surface text-ink-soft'}`}>{state?.[key]?'켜짐':'꺼짐'}</span></button>)}
@@ -181,6 +186,7 @@ export default function AutoTestOrderSettings(){
      </div>
      <button type="button" className={`${button} w-full border border-line text-ink`} disabled={!state?.ready||busy||runningOnce||Boolean(state.manualAction)} onClick={()=>void run()}>{runningOnce?'주문 처리 중…':'테스트 주문 1회 실행'}</button>
      {orders>0?<button type="button" className={`${button} w-full border border-line text-danger-tx`} disabled={!state||busy||runningOnce} onClick={()=>void remove()}>테스트 주문 {orders}건 삭제</button>:null}
+   </div>:null}
    </div>:null}
  </section>;
 }

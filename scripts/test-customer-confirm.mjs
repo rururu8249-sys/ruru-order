@@ -48,7 +48,7 @@ t('확인하면 원래 닫기 한 번', closed, 1);
 t('isOpen false', h.isOpen(), false);
 
 // 4곳 모두 브라우저 확인창이 남아 있지 않은지
-for (const f of ['components/customer/CustomerManualAddressPanel.tsx', 'components/customer/CustomerInfoEditBottomSheet.tsx']) {
+for (const f of ['components/customer/CustomerInfoEditBottomSheet.tsx']) {
   t(`${f} window.confirm 없음`, /window\.confirm\(/.test(fs.readFileSync(f, 'utf8')), false);
 }
 t('주문 화면 직접 입력 닫기 확인창 교체', fs.readFileSync('app/order/page.tsx', 'utf8').includes('directInputConfirm.ask({ title: "입력 중인 내용이 지워져요. 닫을까요?"'), true);

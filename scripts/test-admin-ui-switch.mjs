@@ -12,13 +12,11 @@ assert.deepEqual(resolveAdminUiPreview(null, null, 'a1', false), { store: null, 
 assert.deepEqual(resolveAdminUiPreview(null, null, 'a1', true), { store: null, on: true }, 'no value → default on (after switch)');
 assert.deepEqual(resolveAdminUiPreview('s3', 'garbage', 'a1', false), { store: null, on: false }, 'customer stage / junk stored value ignored');
 
-// 브라우저 읽기: 주소 → 저장, 저장소 오류 → 기본값
-const store = new Map();
-globalThis.window = { location: { search: '?preview=a1' }, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
-assert.equal(readAdminUiPreview('a1'), true); assert.equal(store.get('ruru_admin_preview_a1'), '1');
-window.location.search = ''; assert.equal(readAdminUiPreview('a1'), true, 'reload without query keeps it on');
-window.location.search = '?preview=off'; assert.equal(readAdminUiPreview('a1'), false); assert.equal(store.get('ruru_admin_preview_a1'), '0');
-window.localStorage = { getItem() { throw new Error('blocked'); }, setItem() {} };
+// 브라우저 읽기 [2026-11-29 리뉴얼]: 모양 하나 — ?preview=off·예전 저장값 무시하고 지움, 저장소 오류여도 기본값
+const store = new Map([['ruru_admin_preview_a1', '0']]);
+globalThis.window = { location: { search: '?preview=off' }, localStorage: { getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, v), removeItem: k => store.delete(k) } };
+assert.equal(readAdminUiPreview('a1'), true, '?preview=off no longer turns it off'); assert.equal(store.has('ruru_admin_preview_a1'), false, 'old saved value cleared');
+window.localStorage = { getItem() { throw new Error('blocked'); }, setItem() {}, removeItem() { throw new Error('blocked'); } };
 assert.equal(readAdminUiPreview('a1'), true, 'storage blocked → default (on)');
 // [2026-10-21 a2-2] 상품 등록 폼 새 배치 — 기본 꺼짐, ?preview=a2 켬(a1 은 안 건드림)
 assert.equal(ADMIN_PREVIEW_DEFAULTS.a2, true, 'a2 is the default since 2026-10-21 a2-2b (?preview=off turns it off per browser)');

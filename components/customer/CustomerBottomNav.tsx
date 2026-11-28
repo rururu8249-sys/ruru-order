@@ -6,7 +6,6 @@
 //   문의·내정보 = /order?open=inquiry|me (주문서 화면이 열 때 그 창을 띄움). 로그아웃은 내정보 창 안.
 import Link from "next/link";
 import type { CSSProperties, ReactNode } from "react";
-import { useCustomerUiStage } from "@/lib/useCustomerUiStage";
 import CustomerNoteUnreadBadge, { useNoteUnread } from "@/components/customer/CustomerNoteUnreadBadge";
 
 type Props = { active?: "orders" | "notice" };
@@ -36,9 +35,7 @@ function TabIcon({ tab }: { tab: TabKey }) {
 }
 
 export default function CustomerBottomNav({ active }: Props) {
-  const v2 = useCustomerUiStage("s4");
   const noteUnread = useNoteUnread();
-  if (!v2) return null;
 
   const tabs: { key: TabKey; label: string; href?: string; badge?: number }[] = [
     { key: "home", label: "홈", href: "/order" },

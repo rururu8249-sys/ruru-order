@@ -32,3 +32,13 @@ assert.deepEqual(resolveCustomerUiPreview('off', '1', 's3', false), { store: '0'
 assert.equal(resolveCustomerUiPreview(null, null, 's3', true).v2, true, 'after switching default on');
 assert.equal(resolveCustomerUiPreview(null, '0', 's3', true).v2, false, 'off stays off');
 console.log('customer ui preview passed');
+// [2026-11-29 리뉴얼] 브라우저 읽기: 예전 모양(?ui=v1)·단계 끄기(?preview=off) 폐지 — 남은 저장값 지우고 늘 새 모양
+{
+  const { readCustomerUiV2, readCustomerUiPreview } = await import('../lib/customerUiSwitch.ts');
+  const st = new Map([['ruru_ui_v2', '0'], ['ruru_preview_s3', '0']]);
+  globalThis.window = { location: { search: '?ui=v1&preview=off' }, localStorage: { getItem: k => st.get(k) ?? null, setItem: (k, v) => st.set(k, v), removeItem: k => st.delete(k) } };
+  assert.equal(readCustomerUiV2(), true, '?ui=v1 ignored'); assert.equal(st.has('ruru_ui_v2'), false);
+  assert.equal(readCustomerUiPreview('s3'), true, '?preview=off ignored'); assert.equal(st.has('ruru_preview_s3'), false);
+  window.location.search = '?preview=tc'; assert.equal(readCustomerUiPreview('tc'), true, 'theme preview still selectable');
+  console.log('customer single look passed');
+}
