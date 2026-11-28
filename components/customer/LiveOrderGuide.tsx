@@ -1,6 +1,6 @@
 "use client";
 
-// [2026-11-29 사장님 01:53] 방송 보며 주문 — 「주문 방법」 = 실제 화면의 버튼을 하나씩 비추고 화살표로 가리키며 설명(1/N · 양옆 화살표 · 다음).
+// [2026-11-29 사장님 01:53] 방송 보며 주문 — 「주문 방법」 = 실제 화면의 버튼을 하나씩 비추고 화살표로 가리키며 설명(1/N · 양옆 화살표 · 닫기 X).
 //   방송 화면은 그대로 두고 어둡게 깐 뒤, 설명할 버튼 자리만 밝게 뚫고 노란 테두리 + 화살표 + 설명 카드.
 //   가리킬 버튼은 LiveWatchView 의 data-tour / data-live-catalog-button / data-featured-product-card / data-live-guide-open 표시로 찾는다.
 //   화면에 없는 버튼(채팅 꺼짐·소개 상품 없음 등)은 그 단계를 건너뛴다. 문구는 실제 화면 글자와 같게.
@@ -146,14 +146,18 @@ export default function LiveOrderGuide({ onClose, zIndex }: { onClose: () => voi
       <div style={{ position: "fixed", left: layout ? layout.cardLeft : 12, right: layout ? undefined : 12, top: layout ? layout.cardTop : "30%", bottom: layout ? layout.cardBottom : undefined, width: layout ? layout.cardW : undefined, boxSizing: "border-box", background: "#FFFFFF", color: "#111111", borderRadius: "16px", padding: "14px 16px 16px", boxShadow: "0 8px 32px rgba(0,0,0,0.4)" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "6px" }}>
           <span style={{ fontSize: "17px", fontWeight: 700, wordBreak: "keep-all" }}>{step.title}</span>
-          <button type="button" onClick={onClose} style={{ flexShrink: 0, height: "36px", padding: "0 4px", border: "none", background: "transparent", color: "#707072", fontSize: "13px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>건너뛰기</button>
+          <button type="button" aria-label="닫기" onClick={onClose} style={{ flexShrink: 0, width: "40px", height: "40px", marginRight: "-8px", border: "none", borderRadius: "9999px", background: "transparent", color: "#707072", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
+          </button>
         </div>
         <div aria-live="polite" style={{ fontSize: "15px", lineHeight: 1.6, wordBreak: "keep-all", marginBottom: "12px" }}>{step.body}</div>
         <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
           {navBtn(-1)}
           <span style={{ flex: 1, textAlign: "center", fontSize: "15px", fontWeight: 700 }}>{i + 1} / {n}</span>
-          {navBtn(1)}
-          <button type="button" onClick={last ? onClose : () => go(1)} style={{ flexShrink: 0, height: "44px", padding: "0 20px", border: "none", borderRadius: "9999px", background: "#111111", color: "#FFFFFF", fontSize: "15px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>{last ? "시작하기" : "다음"}</button>
+          {/* [2026-11-29 사장님 03:35] 「다음」 버튼은 › 와 같아 뺌 — 마지막 장만 › 자리에 「시작하기」 */}
+          {last ? (
+            <button type="button" onClick={onClose} style={{ flexShrink: 0, height: "44px", padding: "0 20px", border: "none", borderRadius: "9999px", background: "#111111", color: "#FFFFFF", fontSize: "15px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>시작하기</button>
+          ) : navBtn(1)}
         </div>
       </div>
     </div>
