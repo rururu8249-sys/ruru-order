@@ -58,6 +58,8 @@ import { useManualAutomationChat } from "@/lib/useManualAutomationChat";
 import type { ManualChatSelection } from "@/lib/liveAutomationManualChat";
 import { AutomationNicknamePicker } from "./AutomationNicknamePicker";
 import { WIDGET_HOTSPOT_DRAFT, hotspotOpensList, normalizeWidgetHotspot, type WidgetHotspot } from "@/lib/liveWidgetHotspot";
+import { WIDGET_DISPLAY_ENCODER_MS, displayAt, parseDisplayLog, type DisplayEntry } from "@/lib/widgetDisplayLog";
+import { featuredFromTargets } from "@/lib/liveFeaturedProducts";
 
 export type LiveWatchPinned = {
   productId: string;
@@ -903,6 +905,24 @@ export default function LiveWatchView(props: Props) {
   const [reloadKey, setReloadKey] = useState(0);
   const replayFeatured = useReplayProductCard({iframe: iframeRef, broadcastId: props.broadcastId || "", videoId, playerKey: reloadKey, paused, enabled: props.widgetEnabled !== false, items});
   const featured = replayFeatured.replay ? replayFeatured : liveFeatured;
+  // [2026-11-29 03:45 사장님 «다시보기도 위젯 누르면 그때 상품»] 방송 위젯이 남긴 «보인 상품 기록» + 유튜브 방송 시작 시각
+  const [replayDisplay, setReplayDisplay] = useState<{ key: string; start: number | null; log: DisplayEntry[] } | null>(null);
+  const replayDisplayKey = replayFeatured.replay && props.broadcastId && videoId ? `${props.broadcastId}:${videoId}` : "";
+  useEffect(() => {
+    if (!replayDisplayKey) return;
+    const [bc, v] = replayDisplayKey.split(":");
+    let alive = true;
+    const load = async () => {
+      try {
+        const r = await fetch(`/api/live-watch/widget-log?bc=${encodeURIComponent(bc)}&v=${encodeURIComponent(v)}`);
+        const j = await r.json();
+        if (alive && r.ok && j?.ok) setReplayDisplay({ key: replayDisplayKey, start: Number.isFinite(Number(j.start)) && Number(j.start) > 0 ? Number(j.start) : null, log: parseDisplayLog(j.log) });
+      } catch { /* 못 받으면 목록으로 */ }
+    };
+    void load();
+    const timer = window.setInterval(load, 60000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, [replayDisplayKey]);
   const featuredKey = featured.current ? `${featured.current.id}|${featured.current.detailName || ""}` : "";
   useEffect(() => { featuredChangedAt.current = featuredKey ? Date.now() : 0; }, [featuredKey]);
   const liveResume = useLiveResume(iframeRef, `${videoId}:${reloadKey}`);
@@ -1132,6 +1152,16 @@ export default function LiveWatchView(props: Props) {
   const hideCardForHotspot = Boolean(!isDesktop && widgetHotspot && !replayFeatured.replay && props.widgetEnabled !== false);
   const openHotspotProduct = () => {
     if (replayFeatured.replay) {
+      // ① 위젯이 남긴 기록: 영상 시각 → 실제 시각(유튜브 방송 시작 + 초) → 그때 위젯에 보인 상품
+      const rd = replayDisplay && replayDisplay.key === replayDisplayKey ? replayDisplay : null;
+      if (rd?.start && rd.log.length) {
+        const tick = lastTick.current;
+        const sec = tick.at ? tick.t + (tick.state === 1 ? (Date.now() - tick.at) / 1000 : 0) : null;
+        const hit = sec == null ? null : displayAt(rd.log, rd.start + sec * 1000 - WIDGET_DISPLAY_ENCODER_MS);
+        const item = hit ? featuredFromTargets(items, [hit])[0] : null;
+        if (item && !item.soldOut) { props.onOpenProduct(item.id, item.detailName); return; }
+      }
+      // ② 소개 기록(그 시각 «소개»로 고정돼 있던 상품) ③ 모르면 방송 상품 목록
       const r = replayFeatured.current;
       if (r && !r.soldOut) props.onOpenProduct(r.id, r.detailName);
       else openProductList("all");

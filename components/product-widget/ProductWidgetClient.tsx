@@ -446,6 +446,8 @@ const CONFETTI_PIECES = [
 
 export default function ProductWidgetClient() {
   const [pinned, setPinned] = useState<AnyProduct | null>(null);
+  // [2026-11-29 사장님 «다시보기도 위젯 누르면 그때 상품»] 지금 켜진 방송 id — 화면에 보인 상품 기록용
+  const displayBcRef = useRef("");
   const [rotation, setRotation] = useState<AnyProduct[]>([]);
   const [rotationConfig, setRotationConfig] = useState<WidgetRotationConfig>({ mode: "all", paused: false, targets: [] });
   const rotIndex = useWidgetRotationIndex(rotationConfig, rotation.length, Boolean(pinned));
@@ -537,6 +539,7 @@ export default function ProductWidgetClient() {
 
         const broadcasts = await loadAdminLiveBroadcasts();
         const active = getActiveBroadcast(broadcasts);
+        displayBcRef.current = active?.id ? String(active.id) : "";
         // [2026-07-12 사장님 지침] 관리자 "위젯 상품 ON/OFF" 토글 — OFF면 상품카드 숨김(위젯 완전 투명).
         //   widget_card_enabled가 null/undefined(컬럼 없던 옛 방송)면 ON 취급. 폴링(20초)마다 반영.
         if (active && (active as AnyProduct).widget_card_enabled === false) {
@@ -828,6 +831,29 @@ export default function ProductWidgetClient() {
   useEffect(() => {
     setImgRetry(0);
   }, [currentKey]);
+
+  // [2026-11-29 03:45 사장님 «다시보기도 위젯 누르면 그때 상품이 똑같이 열려야»]
+  //   화면에 실제로 보인 상품이 바뀔 때마다 [시각, 상품, 세부상품]을 모아 15초마다 서버에 남김(미리보기 제외).
+  //   알림 동안 붙잡은 상품·소개 고정까지 «보인 그대로» 기록 → 다시보기 손님 화면이 영상 시각으로 찾음. 표시 전용.
+  const displayBufRef = useRef<Array<[number, string, string]>>([]);
+  useEffect(() => {
+    if (typeof window === "undefined" || new URLSearchParams(window.location.search).get("preview") === "1") return;
+    const t = current ? widgetTargetFromProduct(current as Record<string, unknown>) : { productId: "", detailName: "" };
+    displayBufRef.current.push([Date.now(), String(t.productId || ""), String(t.detailName || "")]);
+  }, [currentKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const flush = () => {
+      const bc = displayBcRef.current;
+      const entries = displayBufRef.current;
+      if (!bc || entries.length === 0) return;
+      displayBufRef.current = [];
+      void fetch("/api/live-watch/widget-log", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ bc, entries }), keepalive: true })
+        .then((r) => { if (!r.ok && r.status !== 409 && r.status !== 400) displayBufRef.current.unshift(...entries); })
+        .catch(() => { displayBufRef.current.unshift(...entries); });
+    };
+    const timer = window.setInterval(flush, 15000);
+    return () => { window.clearInterval(timer); flush(); };
+  }, []);
   const imgSrc = imgRetry > 0 && img ? `${img}${img.includes("?") ? "&" : "?"}wr=${imgRetry}` : img;
 
   const colors = colorsOf(current);
