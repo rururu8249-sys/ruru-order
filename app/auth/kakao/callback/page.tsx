@@ -122,6 +122,10 @@ export default function KakaoCallbackPage() {
             // [2026-11-10] 전화번호로 찾은 회원의 카카오 번호가 다르면(같은 번호·다른 카카오 계정) 회원의 원래 번호로 맞춘다
             const serverKakao = String(syncData?.server_kakao_id || "").trim();
             if (serverKakao) localStorage.setItem("ruru_kakao_id", serverKakao);
+            // [2026-11-29] 새로 가입한 손님 → 주문서에서 배송 정보를 한 번 확인하게 함(다른 계정 깃발은 지움)
+            const myKakao = serverKakao || String(data.kakao_id || "").trim();
+            if (syncData?.mode === "inserted" && myKakao) localStorage.setItem("ruru_first_info_confirm", myKakao);
+            else if ((localStorage.getItem("ruru_first_info_confirm") || "") !== myKakao) localStorage.removeItem("ruru_first_info_confirm");
             const serverNick = String(syncData?.server_youtube_nickname || "").trim();
             if (serverNick) localStorage.setItem("ruru_youtube_nickname", serverNick);
           } catch { /* 무시 */ }

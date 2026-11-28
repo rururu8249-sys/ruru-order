@@ -102,6 +102,7 @@ import OrderPriceSummaryBox from "@/components/order/OrderPriceSummaryBox";
 import OrderBroadcastWatch from "@/components/order/OrderBroadcastWatch";
 import OrderCustomerInfoIntro from "@/components/order/OrderCustomerInfoIntro";
 import OrderCustomerInfoFormCard from "@/components/order/OrderCustomerInfoFormCard";
+import FirstInfoConfirmOverlay from "@/components/customer/FirstInfoConfirmOverlay";
 import ProductPhotoCarousel from "@/components/order/ProductPhotoCarousel";
 import CustomerPaymentGuideBottomSheet from "@/components/customer/CustomerPaymentGuideBottomSheet";
 import CustomerNoteUnreadBadge from "@/components/customer/CustomerNoteUnreadBadge";
@@ -6150,6 +6151,22 @@ export default function OrderPage() {
   // [2026-08-31 사장님 지시] 남남 닉네임 재확인 — 같은 닉네임을 서로 다른 두 사람이 쓰던 회원은
   //   재로그인 때 자동 통과 없이 유튜브 닉네임을 직접 확인·저장해야 한다(중복이면 저장 불가).
   //   깃발은 로그인 때 서버(customers.nickname_reconfirm)에서 내려와 localStorage 에 담긴다.
+  // [2026-11-29 사장님 04:52] 처음 가입한 손님(로그인 동기화가 새 회원으로 만든 경우)은 불러온 배송 정보를
+  //   한 번 직접 확인해야 쇼핑으로 들어간다. 깃발은 로그인 때 그 카카오 계정 번호로 남김(화면 표시 깃발만).
+  const [firstInfoConfirm, setFirstInfoConfirm] = useState(false);
+  useEffect(() => {
+    if (!hasSavedInfo) return;
+    try {
+      const flag = String(localStorage.getItem("ruru_first_info_confirm") || "").trim();
+      const kid = String(localStorage.getItem("ruru_kakao_id") || "").trim();
+      setFirstInfoConfirm(Boolean(flag && kid && flag === kid));
+    } catch { /* 무시 */ }
+  }, [hasSavedInfo]);
+  const confirmFirstInfo = () => {
+    try { localStorage.removeItem("ruru_first_info_confirm"); } catch { /* 무시 */ }
+    setFirstInfoConfirm(false);
+  };
+
   const nicknameReconfirmRequired = () => {
     try { return localStorage.getItem("ruru_nickname_reconfirm") === "1"; } catch { return false; }
   };
@@ -10695,6 +10712,18 @@ export default function OrderPage() {
           liveAlertSaving={liveAlertSaving}
           onLiveAlertRequest={() => { void saveLiveAlertOptin(true); }}
         />
+
+        {firstInfoConfirm && isAutoLoggedIn && !customerInfoEditSheetOpen && (
+          <FirstInfoConfirmOverlay
+            customerName={customerName}
+            customerPhone={formatPhone(customerPhone)}
+            zipcode={zipcode}
+            address={address}
+            detailAddress={detailAddress}
+            onConfirm={confirmFirstInfo}
+            onEdit={() => openCustomerInfoEditBottomSheet("info")}
+          />
+        )}
 
         <CustomerInfoEditBottomSheet
           open={customerInfoEditSheetOpen}
