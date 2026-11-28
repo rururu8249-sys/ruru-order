@@ -133,7 +133,7 @@ export default function OrderPriceSummaryBox({
               </button>
             </div>
 
-            <div style={t({ marginTop: "6px", fontSize: "11.5px", fontWeight: 700, color: "#888", lineHeight: 1.5 })}>
+            <div style={t({ marginTop: "6px", fontSize: "11.5px", fontWeight: 700, color: "#888", lineHeight: 1.5, wordBreak: "keep-all" })}>
               포인트는 1,000P부터 쓸 수 있고, 주문금액까지만 써져요.
             </div>
           </div>

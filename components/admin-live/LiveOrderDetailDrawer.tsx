@@ -1886,7 +1886,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                   {pulledDay ? (
                     <div className="mb-1 flex flex-wrap items-center gap-1.5 px-1">
                       <span className="inline-flex items-center rounded-full bg-surface-2 px-2 py-0.5 text-[12px] font-semibold text-ink" title="이 상품은 넘긴 곳의 주문서·송장·물건챙기기에 「지난 주문」으로 들어가 있어요">{pickPullAwayText(pulledDay, item.pickPulledTarget)}{item.pickPulledReason ? ` · ${item.pickPulledReason}` : ""}</span>
-                      <button type="button" disabled={unpullingId === String(item.id)} onClick={() => void unpullItem(item)} className="h-7 rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink-soft hover:bg-surface-2 disabled:opacity-40">{unpullingId === String(item.id) ? "취소 중…" : "넘기기 취소"}</button>
+                      <button type="button" disabled={unpullingId === String(item.id)} onClick={() => void unpullItem(item)} className="h-9 rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink-soft hover:bg-surface-2 disabled:opacity-40">{unpullingId === String(item.id) ? "취소 중…" : "넘기기 취소"}</button>
                     </div>
                   ) : null}
                 <LiveOrderItemEditCard
@@ -2033,7 +2033,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                 <button
                   type="button"
                   onClick={() => { setShipEditText(String(shippingFee)); setShipEditOpen((v) => !v); }}
-                  className="h-7 rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink hover:bg-surface-2"
+                  className="h-9 rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink hover:bg-surface-2"
                 >
                   수정
                 </button>
@@ -2051,7 +2051,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                 placeholder="0"
               />
               <span className="text-[12px] text-ink-soft">원 (0원 가능)</span>
-              <button type="button" disabled={savingShipping} onClick={() => void handleSaveShippingFee()} className="ml-auto h-7 rounded-lg bg-ink px-2.5 text-[12px] font-bold text-white disabled:opacity-50">{savingShipping ? "저장중…" : "저장"}</button>
+              <button type="button" disabled={savingShipping} onClick={() => void handleSaveShippingFee()} className="ml-auto h-9 rounded-lg bg-ink px-2.5 text-[12px] font-bold text-white disabled:opacity-50">{savingShipping ? "저장중…" : "저장"}</button>
               <button type="button" disabled={savingShipping} onClick={() => setShipEditOpen(false)} className="rounded-lg border border-line bg-surface px-2 py-1 text-[12px] font-bold text-ink-soft">취소</button>
             </div>
           ) : null}
@@ -2065,7 +2065,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                   disabled={savingSubscribeMark || savingShipping}
                   onClick={() => void handleSubscribeMark(subscribeMarked ? "undo" : "redeem")}
                   title={subscribeMarked ? "기록만 지움(배송비는 안 바뀜) · 손님이 직접 인증해 받은 건 못 지움" : "카톡으로 캡처 받았을 때 — 배송비 0원 + 1회 사용 기록을 한 번에"}
-                  className={subscribeMarked ? "h-7 rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink-soft hover:bg-surface-2 disabled:opacity-50" : "h-7 rounded-lg bg-ink px-2.5 text-[12px] font-bold text-white disabled:opacity-50"}
+                  className={subscribeMarked ? "h-9 rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink-soft hover:bg-surface-2 disabled:opacity-50" : "h-9 rounded-lg bg-ink px-2.5 text-[12px] font-bold text-white disabled:opacity-50"}
                 >
                   {savingSubscribeMark ? "처리중…" : subscribeMarked ? "기록 지우기" : "구독 무배 적용"}
                 </button>

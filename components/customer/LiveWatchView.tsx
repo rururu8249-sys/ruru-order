@@ -1673,8 +1673,9 @@ export default function LiveWatchView(props: Props) {
               </div>
             ) : <span style={{ flex: 1 }} />}
             <button type="button" data-live-catalog-button onClick={() => openProductList("all")} aria-label={`방송 상품 목록 보기 (${totalCount}개)`} style={{ flexShrink: 0, height: "44px", padding: "0 14px", border: "none", borderRadius: "9999px", background: xmas ? "rgba(255,255,255,0.14)" : "#272727", color: "#FFFFFF", fontSize: "14px", fontWeight: 700, fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer", whiteSpace: "nowrap" }}>
-              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M6 7h12l-1 13H7z" /><path d="M9 7a3 3 0 0 1 6 0" /></svg>
-              {totalCount > 999 ? "999+" : totalCount}
+              <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M5 8h14l-1.2 12H6.2z" /><path d="M9 10V7a3 3 0 0 1 6 0v3" /></svg>
+              {/* [2026-11-29 리뉴얼 9차] 그림만 있을 땐 작은 화면에서 휴지통처럼 보였음(390 렌더 실측) → 「상품」 글자 함께 */}
+              상품 {totalCount > 999 ? "999+" : totalCount}
             </button>
             <button type="button" onClick={props.onOpenCart} aria-label={cartCount > 0 ? `주문서 ${cartCount}개` : "주문서"} style={{ flexShrink: 0, height: "44px", padding: "0 16px", border: "none", borderRadius: "9999px", background: xmas ? "#C0262D" : "#FFFFFF", color: xmas ? "#FFFFFF" : "#111111", fontSize: "14px", fontWeight: 800, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
               주문서{cartCount > 0 ? ` ${cartCount > 99 ? "99+" : cartCount}` : ""}
