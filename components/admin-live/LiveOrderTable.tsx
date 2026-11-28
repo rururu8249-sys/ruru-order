@@ -217,7 +217,7 @@ function statusBadge(order: LiveOrder, actions?: { onMatch?: () => void; onCardP
     if (actions?.onMatch) {
       return (
         <button type="button" title="누르면 입금매칭이 열립니다" onClick={(e) => { e.stopPropagation(); actions.onMatch?.(); }}
-          style={{ ...base, ...amber, border: "1px solid var(--color-warn-tx)", cursor: "pointer" }}>
+          style={{ ...base, ...amber, border: "1px solid var(--color-warn-tx)", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: "32px" }}>
           매칭필요
         </button>
       );
@@ -228,7 +228,7 @@ function statusBadge(order: LiveOrder, actions?: { onMatch?: () => void; onCardP
     if (actions?.onCardPay) {
       return (
         <button type="button" title="누르면 카드결제 창이 열립니다" onClick={(e) => { e.stopPropagation(); actions.onCardPay?.(); }}
-          style={{ ...base, ...red, border: "1px solid var(--color-danger-tx)", cursor: "pointer" }}>
+          style={{ ...base, ...red, border: "1px solid var(--color-danger-tx)", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: "32px" }}>
           카드미결제
         </button>
       );
@@ -486,7 +486,7 @@ function PickChip({ order }: { order: LiveOrder }) {
     return <span className="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-ok-bg px-1.5 py-0.5 text-[11px] font-black leading-none text-ok-tx">✓ 챙김</span>;
   }
   if (got > 0) {
-    return <span className="inline-flex items-center justify-center whitespace-nowrap rounded-lg px-1.5 py-0.5 text-[11px] font-black leading-none text-rose-deep">안 챙김 · {got}/{total}개 확인</span>;
+    return <span className="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-rose-soft px-1.5 py-0.5 text-[11px] font-black leading-none text-rose-deep">안 챙김 · {got}/{total}개 확인</span>;
   }
   return <span className="inline-flex items-center justify-center whitespace-nowrap rounded-lg bg-surface-2 px-1.5 py-0.5 text-[11px] font-black leading-none text-ink-mute">안 챙김</span>;
 }

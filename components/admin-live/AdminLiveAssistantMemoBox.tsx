@@ -251,12 +251,12 @@ function MemoLine({ row, onToggle, onDelete, onFindCustomer, onSuggestIssue }: {
         {row.who || row.product || suggestion ? (
           <span className="mt-0.5 flex flex-wrap items-center gap-1.5">
             {suggestion ? (
-              <button type="button" onClick={() => onSuggestIssue?.(suggestion.issueType)} className="inline-flex h-7 items-center rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink hover:bg-surface-2">
+              <button type="button" onClick={() => onSuggestIssue?.(suggestion.issueType)} className="inline-flex h-9 items-center rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2">
                 고객이슈 등록 · {suggestion.label}
               </button>
             ) : null}
             {row.who ? (
-              <button type="button" onClick={() => onFindCustomer(row.who!)} className="text-[12px] font-semibold text-ink-soft underline-offset-2 hover:underline">
+              <button type="button" onClick={() => onFindCustomer(row.who!)} className="inline-flex min-h-9 items-center text-[12px] font-semibold text-ink-soft underline-offset-2 hover:underline">
                 손님 {row.who} 찾기
               </button>
             ) : null}
@@ -266,7 +266,7 @@ function MemoLine({ row, onToggle, onDelete, onFindCustomer, onSuggestIssue }: {
       </span>
       <span className="flex flex-col items-end gap-1 pt-1.5">
         {due ? <span className={`text-[12px] font-semibold tabular-nums ${due.tone}`}>{due.text}</span> : null}
-        <button type="button" onClick={onDelete} className="text-[12px] text-ink-mute hover:text-danger-tx">삭제</button>
+        <button type="button" onClick={onDelete} className="inline-flex min-h-9 items-center px-1 text-[12px] text-ink-mute hover:text-danger-tx">삭제</button>
       </span>
     </li>
   );

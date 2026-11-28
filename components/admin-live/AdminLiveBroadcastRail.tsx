@@ -73,7 +73,7 @@ export default function AdminLiveBroadcastRail({
             {broadcastOn ? "방송 중" : "방송 대기"}
           </div>
           <span className="flex items-center gap-1">
-            <button type="button" onClick={onToggle} className="rounded-lg px-2 py-0.5 text-[12px] font-black text-ink-mute hover:bg-surface-2 hover:text-ink">
+            <button type="button" onClick={onToggle} className="inline-flex min-h-9 items-center rounded-lg px-3 text-[12px] font-bold text-ink-mute hover:bg-surface-2 hover:text-ink">
               접기
             </button>
           </span>
