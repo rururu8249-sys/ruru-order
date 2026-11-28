@@ -1387,14 +1387,14 @@ export default function LiveWatchView(props: Props) {
             강아지: 불투명, 아래 가장자리에서 빼꼼(가슴은 칸 밖) → 공유 버튼 완전히 덮음.
             RURU: 유튜브 로고와 같은 크기·자리, 얇은 글씨 반투명 워터마크(yt-cover-ruru-v3, 06:18). 06:28 로고 실측(폰 77×20·오른쪽 38·아래 23)과 같은 크기·자리, 진하게 앞에 + 그 자리만 부드러운 흐림. */}
         {/* [2026-11-29 사장님 06:23·06:32 연한 쪽] 아래 붓 막대 — 강아지 쪽은 거의 투명, 오른쪽(RURU·유튜브 로고 자리)으로 갈수록 진해짐. 채팅은 그대로 위에 스며듦(채팅보다 뒤). */}
-        <img aria-hidden="true" src="/live-brush-band.png" alt="" draggable={false} style={{ position: "absolute", left: 0, bottom: 0, width: "100%", height: isDesktop ? 84 : 72, pointerEvents: "none" }} />
+        <img aria-hidden="true" src="/live-brush-band.png" alt="" draggable={false} style={{ position: "absolute", left: 0, bottom: 0, width: "100%", height: isDesktop ? 56 : 46, pointerEvents: "none" }} />
         <img aria-hidden="true" src="/yt-cover-dog-v2.png" alt="" draggable={false} style={{ position: "absolute", left: isDesktop ? 18 : 14, bottom: isDesktop ? -16 : -12, width: isDesktop ? 124 : 106, height: "auto", pointerEvents: "none" }} />
         {/* 06:51 폰 캡처 실측: 로고(재생 상자+YouTube) 폭 약 85·높이 약 19px — RURU 글자도 같은 폭·높이·자리(전엔 15px 오른쪽으로 쏠리고 더 컸음), 그 자리만 흐림 판 */}
         <div aria-hidden="true" style={{ position: "absolute", right: "calc(min(57px, 12cqw) - 20px)", bottom: 11, width: 150, height: 44, backdropFilter: "blur(10px)", WebkitBackdropFilter: "blur(10px)", WebkitMaskImage: "radial-gradient(closest-side, #000 70%, transparent)", maskImage: "radial-gradient(closest-side, #000 70%, transparent)", pointerEvents: "none" }} />
         {/* 07:15 사장님: 유튜브 로고와 같은 크기·자리에 우리 로고(R + RURU#2)를 늘 표시 — 유튜브 로고가 사라져도 유지 */}
         {/* [2026-11-29 06:38] RURU 글자 틈으로 유튜브 재생 상자가 비치지 않게 — 그 자리만 붓과 같은 색으로 진하게(가장자리 흐리게) */}
         {/* [2026-11-29 06:43] 유튜브 로고 전체(오른쪽 끝까지)를 덮는 흐린 어두운 판 */}
-        <div aria-hidden="true" style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) - 6px)" : "calc(min(57px, 12cqw) - 22px)", bottom: isDesktop ? 18 : 14, width: 124, height: 40, borderRadius: 9999, background: "rgba(20,17,16,0.92)", filter: "blur(6px)", pointerEvents: "none" }} />
+        <div aria-hidden="true" style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) - 6px)" : "calc(min(57px, 12cqw) - 22px)", bottom: isDesktop ? 16 : 12, width: 124, height: 34, borderRadius: 9999, background: "rgba(20,17,16,0.92)", filter: "blur(6px)", pointerEvents: "none" }} />
         {/* [2026-11-29 06:43] RURU 작게·반투명(방송 화면과 하나로), 겨울 테마면 마지막 U 에 산타 모자 */}
         <img aria-hidden="true" src="/yt-cover-ruru-stitch-v2.png" alt="" draggable={false} style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) + 31px)" : "calc(min(57px, 12cqw) + 15px)", bottom: isDesktop ? 31 : 27, width: 64, height: 16, opacity: 0.72, pointerEvents: "none" }} />
         {xmas ? <img aria-hidden="true" src="/yt-cover-ruru-santa-hat.png" alt="" draggable={false} style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) + 22px)" : "calc(min(57px, 12cqw) + 6px)", bottom: isDesktop ? 41 : 37, width: 20, height: 17, opacity: 0.9, transform: "rotate(14deg)", pointerEvents: "none" }} /> : null}
