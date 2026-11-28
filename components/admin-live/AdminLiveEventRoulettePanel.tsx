@@ -6,6 +6,7 @@ import { formatEventWinnerLabel, type EventWinnerCustomerRef } from "@/lib/event
 import { showAdminToast } from "@/lib/adminToast";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { supabase } from "@/lib/supabase";
+import { pickChatParticipants } from "@/lib/eventChatRoster";
 import { resolveOwnerPhoneBySteps, type PhoneResolveResult, type PhoneRow } from "@/lib/nicknameOwnerPhone";
 import { useEffect, useMemo, useRef, useState, type ClipboardEvent } from "react";
 import AdminLiveMissionPanel from "./AdminLiveMissionPanel";
@@ -344,6 +345,9 @@ export default function AdminLiveEventRoulettePanel({
   const [eventTab, setEventTab] = useState<"roulette" | "claw" | "mission" | "survival" | "race">("survival");
   const [participantSource, setParticipantSource] = useState<"auto" | "paid" | "manual">("auto");
   const [manualParticipantText, setManualParticipantText] = useState("");
+  // [2026-11-29] 채팅 붙여넣기 «참가 조건 글자»(예: 저요) + 회원 확인 결과(읽기만)
+  const [chatCondition, setChatCondition] = useState("");
+  const [rosterMatch, setRosterMatch] = useState<Record<string, { level: "exact" | "similar" | "none"; members: { nickname: string; name: string; phoneTail: string }[] }>>({});
   const [fixedWinnerNickname, setFixedWinnerNickname] = useState("");
   const [clawResultType, setClawResultType] = useState<"capsule" | "doll">("capsule");
   const [showParticipantList, setShowParticipantList] = useState(false);
@@ -423,6 +427,24 @@ export default function AdminLiveEventRoulettePanel({
   }, [manualParticipantText]);
 
   const finalParticipants = participantSource === "manual" ? manualParticipants : participants;
+
+  // [2026-11-29] 직접 적은 명단이 회원인지 확인(읽기만·0.6초 뒤 한 번). 추첨 순서·지급과 무관.
+  const manualNamesKey = participantSource === "manual" ? manualParticipants.map((p) => p.nickname).join("\n") : "";
+  useEffect(() => {
+    if (!manualNamesKey) { setRosterMatch({}); return; }
+    let alive = true;
+    const timer = window.setTimeout(async () => {
+      try {
+        const res = await fetch("/api/admin-live/event-roster-match", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nicknames: manualNamesKey.split("\n") }),
+        });
+        const json = await res.json().catch(() => null);
+        if (alive && json?.ok) setRosterMatch(json.results || {});
+      } catch { /* 확인 못 하면 표시만 생략 */ }
+    }, 600);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [manualNamesKey]);
   // [2026-09-08] 전체 응모권 장수 — 칩의 확률 표시용
   // [2026-09-08 사장님 지적] 「명단이 ㄱㄴㄷ 순도 아니고 닉네임 확인도 어렵다」
   //   ⚠ finalParticipants 는 추첨 API 본문(participants)으로 그대로 나간다 → 순서를 바꾸면 안 된다.
@@ -860,7 +882,10 @@ export default function AdminLiveEventRoulettePanel({
     if (!pasted.includes("@")) return; // 일반 붙여넣기는 그대로
     event.preventDefault();
     const existing = manualParticipantText.split(/\r?\n|,/).map((s) => s.trim()).filter(Boolean);
-    const merged = parseChatNicknames([...existing, ...parseChatNicknames(pasted)].join("\n"));
+    // [2026-11-29] 줄마다 닉네임·글을 나누고, 조건 글자가 있으면 그 글자를 쓴 사람만
+    const picked = pickChatParticipants(pasted, chatCondition);
+    if (chatCondition.trim()) showAdminToast(`「${chatCondition.trim()}」 쓴 사람 ${picked.length}명을 넣었어요`, "success");
+    const merged = parseChatNicknames([...existing, ...picked].join("\n"));
     setManualParticipantText(merged.join("\n"));
   };
 
@@ -1633,9 +1658,36 @@ export default function AdminLiveEventRoulettePanel({
                       })}
                     </div>
                     {participantSource === "manual" ? (
+                      <>
+                      <input value={chatCondition} onChange={(e) => setChatCondition(e.target.value)}
+                        placeholder="참가 조건 글자 (예: 저요) — 비우면 붙여넣은 사람 전부"
+                        style={{ width: "100%", height: "40px", fontSize: "16px", border: "1px solid #CACACB", borderRadius: "8px", padding: "0 8px", background: "#FFFFFF", boxSizing: "border-box" }} />
                       <textarea value={manualParticipantText} onChange={(e) => setManualParticipantText(e.target.value)} onPaste={handleManualPaste}
                         placeholder={"닉네임을 쉼표로 나눠 적어 주세요. 채팅을 붙여넣으면 @닉네임만 골라요."}
                         style={{ width: "100%", height: "80px", resize: "none", fontSize: "16px", border: "1px solid #CACACB", borderRadius: "8px", padding: "8px", background: "#FFFFFF", boxSizing: "border-box" }} />
+                      {manualParticipants.length > 0 ? (() => {
+                        const tone = { exact: { bg: "#E6F4EA", fg: "#0F6E56", label: "회원" }, similar: { bg: "#FFF1E0", fg: "#9A4B00", label: "비슷" }, none: { bg: "#F5F5F5", fg: "#707072", label: "회원 아님" } } as const;
+                        const counts = { exact: 0, similar: 0, none: 0 };
+                        manualParticipants.forEach((p) => { const lv = rosterMatch[p.nickname]?.level; if (lv) counts[lv] += 1; });
+                        return (
+                          <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                            <div style={{ fontSize: "12px", color: "#707072" }}>회원 {counts.exact} · 비슷 {counts.similar} · 회원 아님 {counts.none} · 비슷·회원 아님은 당첨돼도 포인트가 자동으로 안 나가요(직접 확인)</div>
+                            <div style={{ display: "flex", flexWrap: "wrap", gap: "4px", maxHeight: "160px", overflowY: "auto" }}>
+                              {manualParticipants.map((p) => {
+                                const m = rosterMatch[p.nickname];
+                                const t = m ? tone[m.level] : tone.none;
+                                const hint = m && m.members.length > 0 ? m.members.map((x) => `${x.nickname}${x.name ? ` · ${x.name}` : ""}${x.phoneTail ? ` · ${x.phoneTail}` : ""}`).join("\n") : "";
+                                return (
+                                  <span key={p.nickname} title={hint || undefined} style={{ display: "inline-flex", alignItems: "center", gap: "4px", height: "28px", padding: "0 8px", borderRadius: "999px", background: t.bg, color: t.fg, fontSize: "12px", fontWeight: 600 }}>
+                                    {p.nickname}{m ? ` · ${m.level === "similar" && m.members[0] ? `${m.members[0].nickname}?` : t.label}` : ""}
+                                  </span>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        );
+                      })() : null}
+                      </>
                     ) : (
                       <div style={{ fontSize: "12px", color: "#707072" }}>{rosterScope ? "고른 방송 시간의 주문 기준 · 같은 손님은 한 명" : "주문서 화면 필터 기준 · 같은 손님은 한 명"}</div>
                     )}

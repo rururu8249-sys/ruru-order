@@ -1,0 +1,14 @@
+import assert from "node:assert/strict";
+import { parseChatLines, pickChatParticipants, matchLevel } from "../lib/eventChatRoster.ts";
+const chat = "@하늘맘 저요!\n@별빛 예쁘다\n@바다\n저 요\n@하늘맘 저요저요\n@초코 ㅋㅋ";
+assert.equal(parseChatLines(chat).length, 5);
+assert.deepEqual(pickChatParticipants(chat, "저요"), ["하늘맘", "바다"]);
+assert.deepEqual(pickChatParticipants(chat, ""), ["하늘맘", "별빛", "바다", "초코"]);
+assert.deepEqual(pickChatParticipants("가나, 다라\n마바"), ["가나", "다라", "마바"]);
+assert.equal(matchLevel("@하늘맘", "하늘맘"), "exact");
+assert.equal(matchLevel("하늘 맘", "하늘맘"), "similar");
+assert.equal(matchLevel("하늘맘12", "하늘맘"), "similar");
+assert.equal(matchLevel("하늘만", "하늘맘"), "similar");
+assert.equal(matchLevel("별", "별빛"), "none");
+assert.equal(matchLevel("초코", "바나나"), "none");
+console.log("test-event-chat-roster ok");
