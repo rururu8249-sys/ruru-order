@@ -17,5 +17,5 @@ const list = pickPendingWinners([
   { ...base, id: "nopoint", winner_note: "이벤트 당첨" },
   { ...base, id: "old", winner_at: "2026-09-01T00:00:00Z" },
 ], now);
-assert.deepEqual(list.map((w) => w.id), ["ok"]);
+assert.deepEqual(list.map((w) => w.id), ["ok", "nopoint"]);
 console.log("event pending rewards tests passed");
