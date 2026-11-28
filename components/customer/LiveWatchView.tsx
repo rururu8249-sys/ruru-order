@@ -1449,7 +1449,7 @@ export default function LiveWatchView(props: Props) {
               </span>
             ) : null}
           </span>
-          <button type="button" aria-label="주문 방법" onClick={() => setGuideOpen(true)} data-live-guide-open style={{ height: "32px", padding: "0 12px", border: "none", borderRadius: "9999px", background: "#FFD400", color: "#111111", fontSize: "13px", fontWeight: 700, fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", pointerEvents: seekMode ? "none" : "auto", flexShrink: 0, position: "relative" }}>
+          <button type="button" aria-label="주문 방법" onClick={() => setGuideOpen(true)} data-live-guide-open style={{ height: "36px", padding: "0 12px", border: "none", borderRadius: "9999px", background: "#FFD400", color: "#111111", fontSize: "13px", fontWeight: 700, fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", pointerEvents: seekMode ? "none" : "auto", flexShrink: 0, position: "relative" }}>
             <span aria-hidden="true" style={{ position: "absolute", inset: "-8px -4px" }} />
             <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#111111" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .6-1.5 1.2-1.5 2.3" /><path d="M12 17h.01" /></svg><span data-guide-label>주문 방법</span>
             <style>{"@media (max-width: 359px){[data-guide-label]{display:none}}"}</style>
