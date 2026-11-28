@@ -1,5 +1,6 @@
 "use client";
 
+import { showAdminToast } from "@/lib/adminToast";
 import { useEffect, useState, useRef } from "react";
 import QuickProductFastForm from "./quick-product/QuickProductFastForm";
 
@@ -48,7 +49,7 @@ export default function AdminLiveQuickProductDrawer({
         setEditingDetailName(detailName);
         setIsOpen(true);
       } catch(error) {
-        if(request===editRequest.current) window.alert(error instanceof Error?error.message:'최신 상품을 불러오지 못했습니다. 다시 열어주세요.');
+        if(request===editRequest.current) showAdminToast(error instanceof Error?error.message:'최신 상품을 불러오지 못했어요. 다시 열어 주세요.','error');
       }
     };
     const editDrawer = (event: Event) => {

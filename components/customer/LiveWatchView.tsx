@@ -1,4 +1,5 @@
 "use client";
+import { showAdminConfirm } from "@/lib/adminConfirm";
 import {ChatProfileAvatar} from "@/components/chat/ChatProfileAvatar";
 import {notificationPresentation,staffAvatarFrame} from "@/lib/chatPresentation";
 // [2026-11-09] 「방송 보며 주문」 ②단계 화면 — 주문서 위에 덮는 방송 화면(손님용).
@@ -1512,7 +1513,7 @@ export default function LiveWatchView(props: Props) {
           <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>루루동이 실시간 채팅</span>
           {chat?.canManage ? <button type="button" onClick={() => { setOperatorMode(v => !v); setQuickOpen(false); setWatchersOpen(false); setModTarget(null); setChatMenu(null); }} aria-label={operatorMode ? "시청자 모드로 보기" : "관리자 모드로 돌아가기"} style={{ fontSize: 12, padding: "6px 9px", border: "1px solid #555", borderRadius: 8, background: operatorMode ? "#303030" : "#fff", color: operatorMode ? "#fff" : "#111", cursor: "pointer", whiteSpace: "nowrap" }}>{operatorMode ? "시청자 모드" : "관리자 복귀"}</button> : null}
           {viewCanManage ? <button type="button" disabled={clearingChatScreen} onClick={async () => {
-            if (!props.broadcastId || !window.confirm('현재 방송의 모든 기존 채팅을 고객·관리자 화면에서 숨길까요?\n\n메시지 기록은 삭제되지 않고 이후 새 채팅은 정상적으로 표시됩니다.')) return;
+            if (!props.broadcastId || !(await showAdminConfirm('채팅 기록은 지워지지 않고, 새 채팅은 그대로 보여요.', { title: '지금까지 채팅을 모든 화면에서 숨길까요?', confirmText: '숨기기', tone: 'warning' }))) return;
             setClearingChatScreen(true);
             try {
               const r = await fetch('/api/live-chat/clear-screen', {

@@ -11,6 +11,7 @@ import { isOrderablePhone, isMobileOrderPhone } from "@/lib/order/phone";
 import CustomerBottomSheet, { csPrimaryButtonStyle } from "@/components/customer/CustomerBottomSheet";
 import { clearSavedCustomerInfo, clearCartOnLogout } from "@/lib/customer/customerSession";
 import { useCustomerStageRestyle } from "@/lib/useCustomerUiStage";
+import { useCustomerConfirm } from "@/components/customer/useCustomerConfirm";
 
 type ShippingAddress = {
   name: string;
@@ -93,6 +94,7 @@ export default function CustomerInfoEditBottomSheet({
   // [㉜ 5단계] ?preview=s5 에서만 새 모양(로즈→흑백·13px 미만→13px·그림자 정리). 꺼지면 원래 스타일 그대로.
   const { on: v5, s: s5, c: c5 } = useCustomerStageRestyle("s5");
   const [screen, setScreen] = useState<Screen>(initialScreen ?? "info");
+  const confirm = useCustomerConfirm();
   const [editingAddrIndex, setEditingAddrIndex] = useState<number | null>(null);
   const [savingShipping, setSavingShipping] = useState(false);
   // [2026-11-29] 브라우저 기본 알림창(window.alert) 대신 저장 버튼 위 빨간 한 줄 — 카톡 안 브라우저는 주소창 이름이 같이 떠 헷갈림.
@@ -234,7 +236,7 @@ export default function CustomerInfoEditBottomSheet({
     if (screen !== "shipping_form") return true;
     const typed = Boolean(addrForm.address || addrForm.detailAddress || addrForm.zipcode);
     if (!typed) return true;
-    return window.confirm("작성 중인 배송지가 저장되지 않아요. 닫을까요?");
+    return confirm.ask({ title: "작성 중인 배송지가 저장되지 않아요. 닫을까요?", confirmLabel: "닫기", run: handleClose });
   };
 
   const sheetTitle =
@@ -260,6 +262,7 @@ export default function CustomerInfoEditBottomSheet({
     );
 
   return (
+    <>
     <CustomerBottomSheet tone={v5 ? "v2" : undefined}
       open
       onClose={handleClose}
@@ -437,10 +440,16 @@ export default function CustomerInfoEditBottomSheet({
             <button
               type="button"
               onClick={() => {
-                if (!window.confirm("로그아웃할까요?\n다시 접속하면 카카오 로그인을 새로 하게 됩니다.")) return;
-                try { clearSavedCustomerInfo(); } catch { /* 저장소 접근 불가 환경 */ }
-                try { clearCartOnLogout(); } catch { /* 담긴 상품·선점도 함께 정리 */ }
-                window.location.href = "/";
+                confirm.ask({
+                  title: "로그아웃할까요?",
+                  body: "다시 접속하면 카카오 로그인을 새로 하게 됩니다.",
+                  confirmLabel: "로그아웃",
+                  run: () => {
+                    try { clearSavedCustomerInfo(); } catch { /* 저장소 접근 불가 환경 */ }
+                    try { clearCartOnLogout(); } catch { /* 담긴 상품·선점도 함께 정리 */ }
+                    window.location.href = "/";
+                  },
+                });
               }}
               style={s5({ margin: "4px auto 0", display: "block", background: "none", border: "none", fontSize: "12px", fontWeight: 700, color: "#9A8F95", textDecoration: "underline", cursor: "pointer", padding: "8px" })}
             >
@@ -451,5 +460,7 @@ export default function CustomerInfoEditBottomSheet({
         </>
       )}
     </CustomerBottomSheet>
+    {confirm.dialog}
+    </>
   );
 }

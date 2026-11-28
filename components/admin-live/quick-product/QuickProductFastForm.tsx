@@ -1957,7 +1957,7 @@ export default function QuickProductFastForm({
         ? resolvedVariantRows.reduce((sum, row) => sum + Number(row.stock || 0), 0)
         : moneyNumber(totalStockText);
       if (enteredStock > 0) {
-        const go = typeof window !== "undefined" && window.confirm(`재고 숫자(${enteredStock.toLocaleString()}개)가 남아 있는데 '옵션별 재고 관리'가 꺼져 있어요.\n이대로 저장하면 재고와 상관없이 무제한으로 팔려요(숫자는 그대로 보관돼 다시 켜면 그대로 써요).\n\n이대로 저장할까요?`);
+        const go = await showAdminConfirm(`재고 숫자 ${enteredStock.toLocaleString()}개가 남아 있는데 「옵션별 재고 관리」가 꺼져 있어요.\n이대로 저장하면 재고와 상관없이 무제한으로 팔려요. 숫자는 그대로 보관돼 다시 켜면 그대로 써요.`, { title: "재고 관리 없이 저장할까요?", confirmText: "이대로 저장", tone: "warning" });
         if (!go) return;
       }
     }

@@ -1,4 +1,5 @@
 "use client";
+import { showAdminConfirm } from "@/lib/adminConfirm";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { createPortal } from "react-dom";
 import type { BotCandidate } from "@/lib/liveChatBot";
@@ -76,7 +77,7 @@ export function ProductIntroManager({ broadcastId, initialQuery = "", initialCho
   }
   async function apply(action: "register" | "change" | "rotate" | "append" | "clear") {
     if (!catalog || saving.current || !selected.length) return;
-    if (action === "clear" && !window.confirm(`선택한 상품 ${selected.length}개의 소개영상 위치를 지울까요? 지운 뒤 다시 소개하면 그 위치로 새로 등록돼요.`)) return;
+    if (action === "clear" && !(await showAdminConfirm("지운 뒤 다시 소개하면 그 위치로 새로 등록돼요.", { title: `상품 ${selected.length}개 소개영상 위치를 지울까요?`, confirmText: "지우기", tone: "danger" }))) return;
     saving.current = true; setBusy(true); setStatus(""); setError(false);
     try {
       const introAction = action === "register" || action === "change";

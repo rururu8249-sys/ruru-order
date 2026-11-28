@@ -8,7 +8,8 @@ const store = new Map();
 globalThis.window = {innerWidth:1200,addEventListener(){},removeEventListener(){},dispatchEvent(){},location:{search:''},localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v)}};
 globalThis.document = {addEventListener(){},removeEventListener(){}};
 let saved;
-const {default:Form} = createUiLoader({'@/lib/supabase':{supabase:{}},'@/lib/adminCatalogWrite':{adminCatalogWrite:async payload=>{saved=payload;return {data:{id:9100},error:null};}},'@/lib/adminToast':{showAdminToast(){}},'@/lib/adminConfirm':{showAdminConfirm:async()=>true}})('components/admin-live/quick-product/QuickProductFastForm.tsx');
+let confirmImpl = async()=>true;
+const {default:Form} = createUiLoader({'@/lib/supabase':{supabase:{}},'@/lib/adminCatalogWrite':{adminCatalogWrite:async payload=>{saved=payload;return {data:{id:9100},error:null};}},'@/lib/adminToast':{showAdminToast(){}},'@/lib/adminConfirm':{showAdminConfirm:(...a)=>confirmImpl(...a)}})('components/admin-live/quick-product/QuickProductFastForm.tsx');
 const text=node=>node.children.map(child=>typeof child==='string'?child:typeof child==='object'?text(child):'').join('');
 const product = {id:9100,__catalog_edit_version:'b'.repeat(32),product_name:'스웨이드 로퍼',price:59000,stock:3,color_options:['블랙','베이지'],size_options:['240','250'],
   product_note:JSON.stringify({stock_management_enabled:true,stock_mode:'option',category:'신발',spec_chips:['소가죽'],color_swatches:{'블랙':'#111111'},suggestion_keywords:['로퍼'],purchase_limit_enabled:true,purchase_limit_qty:2,order_notice_mode:'instant',
@@ -58,13 +59,13 @@ console.log('PASS brand group product keeps the existing form under ?preview=a2'
   window.location.search='?preview=a2';
   for (const answer of [false, true]) {
     saved = undefined; let asked = '';
-    window.confirm = (msg) => { asked = String(msg); return answer; };
+    confirmImpl = async (msg) => { asked = String(msg); return answer; };
     let r2; await act(async()=>{r2=TestRenderer.create(React.createElement(Form,{activeBroadcastId:null,initialProduct:product}));});
     const sw = r2.root.findAllByType('button').find(b=>b.props.role==='switch' && b.props['aria-label']==='옵션별 재고 관리');
     assert.equal(sw.props['aria-checked'], true, 'starts ON for a stock-managed product');
     await act(async()=>sw.props.onClick());
     await act(async()=>r2.root.findAllByType('button').find(b=>text(b)==='저장').props.onClick());
-    assert.match(asked, /재고 숫자\(3개\)/, 'confirm names the remaining stock count');
+    assert.match(asked, /재고 숫자 3개/, 'confirm names the remaining stock count');
     if (!answer) { assert.equal(saved, undefined, 'cancel → nothing saved'); }
     else {
       const note = JSON.parse(saved.values.product_note);
@@ -73,7 +74,7 @@ console.log('PASS brand group product keeps the existing form under ?preview=a2'
     }
     await act(async()=>r2.unmount());
   }
-  delete window.confirm;
+  confirmImpl = async()=>true;
   console.log('PASS stock toggle OFF with numbers: confirm cancel=no save / ok=saved with numbers kept');
 }
 

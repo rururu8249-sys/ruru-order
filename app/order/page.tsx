@@ -112,6 +112,7 @@ import CustomerInfoEditBottomSheet from "@/components/customer/CustomerInfoEditB
 import CustomerBottomSheet, { csPrimaryButtonStyle, csCancelButtonStyle, useCustomerOverlayClose } from "@/components/customer/CustomerBottomSheet";
 import CustomerManualField from "@/components/customer/CustomerManualField";
 import CustomerDialog from "@/components/customer/CustomerDialog";
+import { useCustomerConfirm } from "@/components/customer/useCustomerConfirm";
 import { KakaoPostcodeEmbed } from "react-daum-postcode";
 import CustomerOrderLookupBottomSheet, {
   type CustomerOrderLookupFilter,
@@ -1949,6 +1950,8 @@ export default function OrderPage() {
   // [2026-11-29 리뉴얼] 선물 배송지 확인 — 브라우저 확인창(window.confirm) 대신 화면 안 확인창. 결과만 돌려줌(데이터 무변경).
   const [giftConfirm, setGiftConfirm] = useState<{ recipient: string; phone: string; address: string } | null>(null);
   const giftConfirmResolveRef = useRef<((ok: boolean) => void) | null>(null);
+  // [2026-11-29] 직접 입력 창 닫기 확인 — 브라우저 확인창 대신 사이트 안 창.
+  const directInputConfirm = useCustomerConfirm();
   const askGiftConfirm = (info: { recipient: string; phone: string; address: string }) =>
     new Promise<boolean>((resolve) => { giftConfirmResolveRef.current = resolve; setGiftConfirm(info); });
   const finishGiftConfirm = (ok: boolean) => { const r = giftConfirmResolveRef.current; giftConfirmResolveRef.current = null; setGiftConfirm(null); r?.(ok); };
@@ -10162,7 +10165,7 @@ export default function OrderPage() {
             closeGuard={() => {
               // [2026-09-20] 입력 중이면 한 번 묻는다(✕·배경·뒤로가기 어느 쪽이든). 빈 칸이면 바로 닫힘.
               const typed = Boolean(String(directInputItem.product_name || "").trim() || Number(directInputItem.product_price) > 0);
-              return !typed || window.confirm("입력 중인 내용이 지워져요. 닫을까요?");
+              return !typed || directInputConfirm.ask({ title: "입력 중인 내용이 지워져요. 닫을까요?", confirmLabel: "닫기", run: closeDirectInputSheet });
             }}
             footer={(
               <CustomerPressButton type="button" onClick={confirmDirectInputSheet} style={s5s(csPrimaryButtonStyle(true))}>
@@ -10334,6 +10337,7 @@ export default function OrderPage() {
                   </div>
           </CustomerBottomSheet>
           )}
+          {directInputConfirm.dialog}
 
           {/* [2026-08-12 리뉴얼 3단계] 하단 = 제출 바 + 탭 5개.
               · 제출 바: 담은 게 없으면 반투명 얇은 바, 담기면 불투명 보라 바(개수·금액·제출).

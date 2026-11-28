@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';import React from 'react';import Renderer,{act} from 'react-test-renderer';import {createUiLoader} from './admin-ui-test-loader.mjs';
 globalThis.IS_REACT_ACT_ENVIRONMENT=true;let confirmEnd=false;globalThis.window={confirm:()=>confirmEnd};
-const {RpsWidget}=createUiLoader({'./rps.css':{},'./useRpsAudio':{useRpsAudio:()=>({sound:false,toggle(){}})}})('components/rps/RpsWidget.tsx');
+const {RpsWidget}=createUiLoader({'./rps.css':{},'@/lib/adminConfirm':{showAdminConfirm:async()=>confirmEnd},'./useRpsAudio':{useRpsAudio:()=>({sound:false,toggle(){}})}})('components/rps/RpsWidget.tsx');
 const calls=[];let verifiedCalls=0,tree;
 const s={id:'room',title:'가위·바위·보 루루를 이겨라!',status:'lobby',revision:1,round:0,deadline:new Date(Date.now()+300000).toISOString(),joinSeconds:300,pickSeconds:5,target:10,auto:true,pvp:false,test:false,rewardKind:'points',points:1000,gift:'',total:100,alive:100,winners:[],finals:[],stats:{},note:''};
 const config={title:s.title,winners:10,points:1000,rewardKind:'points',gift:'',joinSeconds:300,pickSeconds:5,auto:true};

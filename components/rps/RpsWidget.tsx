@@ -1,4 +1,5 @@
 'use client';
+import { showAdminConfirm } from "@/lib/adminConfirm";
 import {useEffect,useRef,useState} from 'react';
 import {RPS_HANDS,RPS_ICON,RPS_LABEL,RPS_RESULT,rpsRemaining,type RpsHand} from '@/lib/rps';
 import type {RpsController} from './useRpsGame';
@@ -22,7 +23,7 @@ export function RpsWidget({game,publicOnly=false,onAdmin,broadcastId,showSetup=f
  const visibleWinners=publicOnly?s.winners.slice(page*10,page*10+10):s.winners;
  return <section ref={cardRef} className={`rps-card ${publicOnly?'rps-public':game.admin?'rps-admin-game':''}`} aria-label="가위바위보 게임">
   <header className="rps-heading"><div><span className="rps-kicker">{s.test?'연습 · 실제 지급 없음':s.status==='finished'?'🎊 당첨 발표':s.round?`${s.round}라운드 · ${s.pvp?'손님끼리 결승':'루루와 대결'}`:'🎁 참가 모집'}</span><strong>{s.title}</strong></div>
-  {!publicOnly&&<div className="rps-tools"><button onClick={toggle} aria-label={sound?'게임 소리 끄기':'게임 소리 켜기'}>{sound?'🔊':'🔇'}</button>{game.admin&&<button className="rps-end-game" disabled={busy} onClick={()=>{if(window.confirm('게임을 종료할까요? 모집과 진행이 즉시 중단되고 모든 화면에서 게임이 사라집니다.'))void action('close');}}>게임 종료</button>}</div>}</header>
+  {!publicOnly&&<div className="rps-tools"><button onClick={toggle} aria-label={sound?'게임 소리 끄기':'게임 소리 켜기'}>{sound?'🔊':'🔇'}</button>{game.admin&&<button className="rps-end-game" disabled={busy} onClick={()=>{void showAdminConfirm('모집과 진행이 바로 멈추고 모든 화면에서 게임이 사라져요.',{title:'게임을 종료할까요?',confirmText:'게임 종료',tone:'danger'}).then(ok=>{if(ok)void action('close');});}}>게임 종료</button>}</div>}</header>
   <div className="rps-prize">{s.rewardKind==='none'?prize:<><b>{prize}</b> · 당첨 {s.target.toLocaleString()}명</>}{s.rewardKind==='gift'&&' · 무료 선물'}</div>
   <div className="rps-content-surface">
   {s.status==='finished'?<div className="rps-winner-box">

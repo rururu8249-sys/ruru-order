@@ -3,6 +3,7 @@
 // [2026-11-01 사장님] 설정 › 결제·배송 › 「구독 인증 무료배송」 — 자체 저장(settings subscribe_free_ship_v1 한 칸).
 //   켜기 · 시작/끝 시각 · 무료로 할 배송 갈래(여러 개) · 제주/산간 추가금도 무료 · 채널 이름 · 예시 사진 · 인증 목록(캡처 보기·취소·통과).
 //   배송비 계산은 여기서 안 한다(손님 화면·서버가 lib/subscribeFreeShip 로).
+import { showAdminConfirm } from "@/lib/adminConfirm";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { showAdminToast } from "@/lib/adminToast";
@@ -129,7 +130,7 @@ export default function SubscribeFreeShipSettingsCard() {
   };
 
   const act = async (id: number, action: "cancel" | "approve") => {
-    if (action === "cancel" && !window.confirm("이 손님 구독 인증을 취소할까요? 다음 주문부터 배송비가 붙어요.")) return;
+    if (action === "cancel" && !(await showAdminConfirm("다음 주문부터 배송비가 붙어요.", { title: "구독 인증을 취소할까요?", confirmText: "인증 취소", tone: "danger" }))) return;
     const res = await fetch("/api/admin-live/subscribe-verify", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, action }) });
     const json = await res.json().catch(() => null);
     if (!json?.ok) return showAdminToast(json?.message || "저장 실패", "error");
