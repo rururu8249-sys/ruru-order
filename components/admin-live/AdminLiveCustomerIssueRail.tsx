@@ -518,7 +518,7 @@ export function IssueCard({
             <button
               type="button"
               onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(phone).then(() => showAdminToast("전화번호를 복사했어요.", "success")).catch(() => {}); }}
-              className="hover:text-ink hover:underline"
+              className="-my-2 py-2 hover:text-ink hover:underline"
               title="눌러서 복사"
             >
               {phone}
@@ -535,7 +535,7 @@ export function IssueCard({
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(orderNo).then(() => showAdminToast("주문번호를 복사했어요.", "success")).catch(() => {}); }}
-                className="hover:text-ink hover:underline"
+                className="-my-2 py-2 hover:text-ink hover:underline"
                 title="눌러서 복사"
               >
                 {orderNo}

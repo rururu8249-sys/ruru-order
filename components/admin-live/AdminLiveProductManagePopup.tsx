@@ -1976,7 +1976,7 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
 
   if (typeof document === "undefined") return null;
 
-  const chipBase: React.CSSProperties = { padding: "4px 12px", borderRadius: "16px", fontSize: "12px", fontWeight: 800, cursor: "pointer", border: "1px solid var(--color-rose-line)" };
+  const chipBase: React.CSSProperties = { minHeight: "36px", padding: "0 16px", borderRadius: "9999px", fontSize: "13px", fontWeight: 600, cursor: "pointer", border: "1px solid var(--color-rose-line)" };
 
   const popupTree = (
     <div
@@ -2539,7 +2539,8 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
                   key={c.key}
                   type="button"
                   onClick={() => setCategory(c.key)}
-                  style={{ ...chipBase, background: category === c.key ? "var(--color-rose-soft)" : "var(--color-surface)", color: category === c.key ? "var(--color-rose-deep)" : "var(--color-ink-soft)", borderColor: category === c.key ? "var(--color-rose-line)" : "var(--color-line)" }}
+                  aria-pressed={category === c.key}
+                  style={{ ...chipBase, background: category === c.key ? "var(--color-ink)" : "var(--color-surface)", color: category === c.key ? "#fff" : "var(--color-ink-soft)", borderColor: category === c.key ? "var(--color-ink)" : "var(--color-line)" }}
                 >
                   {c.label}
                 </button>

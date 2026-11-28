@@ -189,7 +189,7 @@ export default function AdminLiveLoyaltyReport({ onOpenCustomer }: { onOpenCusto
               <div className="text-[13px] font-bold text-ink-soft">{m.label}</div>
               <div className={`mt-1 text-[24px] font-bold ${m.hot || active ? "text-ink" : "text-ink"}`}>{(stats?.segments[k] ?? 0).toLocaleString()}<span className="ml-1 text-sm font-bold text-ink-mute">명</span></div>
               <div className="mt-1 text-[12px] font-bold leading-4 text-ink-mute">{m.desc(days)}</div>
-              <div className={`mt-2 text-[11px] font-bold ${active ? "text-ink" : "text-ink-mute"}`}>{active ? "아래 명단 보는 중" : "누르면 명단 보기"}</div>
+              <div className={`mt-2 text-[12px] font-semibold ${active ? "text-ink" : "text-ink-mute"}`}>{active ? "아래 명단 보는 중" : "누르면 명단 보기"}</div>
             </button>
           );
         })}
@@ -205,13 +205,13 @@ export default function AdminLiveLoyaltyReport({ onOpenCustomer }: { onOpenCusto
               if (allChecked) setChecked(new Set());
               else setChecked(new Set(rows.filter((c) => !lockSet.has(c.phone)).map((c) => c.phone)));
             }}
-            className="rounded-lg border border-line bg-surface px-2.5 py-1 text-[12px] font-bold text-ink-soft"
+            className="h-9 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-ink-soft"
           >{allChecked ? "전체 해제" : "전체 선택"}</button>
           <button
             type="button"
             disabled={loading || checked.size === 0}
             onClick={() => { setNoteText(""); setSendOpen(true); }}
-            className="ml-auto rounded-xl bg-ink px-4 py-2 text-[13px] font-bold text-white disabled:opacity-40"
+            className="ml-auto h-10 rounded-lg bg-ink px-4 text-[13px] font-bold text-white disabled:opacity-40"
           >선택 {checked.size}명에게 포인트+쪽지 보내기</button>
         </div>
         <div className="mb-2 text-[12px] font-bold text-ink-mute">체크된 분들에게만 갑니다 · 최근 30일 안에 받은 분은 자동 제외(이미 보냄)</div>

@@ -399,7 +399,7 @@ export default function CustomerInfoEditBottomSheet({
               <div style={s5({ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "10px" })}>
                 <label style={s5({ ...labelStyle, marginBottom: 0 })}>{v5 ? "기본 배송지" : "🚚 기본 배송지"}</label>
                 <button type="button" onClick={() => setScreen("shipping_list")}
-                  style={s5({ background: "none", border: "none", fontSize: "13px", fontWeight: 700, color: "#7A1E47", cursor: "pointer", padding: "0", display: "flex", alignItems: "center", gap: "2px" })}>
+                  style={s5({ background: "none", border: "none", fontSize: "13px", fontWeight: 700, color: "#7A1E47", cursor: "pointer", padding: "0 0 0 12px", minHeight: "40px", margin: "-8px 0", display: "flex", alignItems: "center", gap: "2px" })}>
                   배송지 관리 <span style={s5({ fontSize: "16px" })}>›</span>
                 </button>
               </div>
