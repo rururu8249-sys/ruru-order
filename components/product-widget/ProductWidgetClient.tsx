@@ -480,13 +480,14 @@ export default function ProductWidgetClient() {
   //   세로 방송(1080×1920) 권장 네모 = 폭 280 × 높이 542 (화면 폭의 26% — 사장님이 «잘 나온다»고 한 실방송 캡처 실측).
   const [fitScale, setFitScale] = useState(1);
   // [2026-11-29 사장님 «상품 위젯 + 카톡채널 주문방법 배너 한 몸으로, 원본 그림 그대로»] 주소 뒤 ?banner=1 이면
-  //   배너(위, 가로 BANNER_W)와 상품 카드(배너 오른쪽 끝 아래)를 ㄱ자 한 덩어리로 그린다. 네모 크기 = 그 덩어리 전체.
+  //   [07:33 사장님 «가로 한 줄, 상품 카드만 아래로 살짝 튀어나오게»] 배너(왼쪽)와 상품 카드(오른쪽)를 위쪽 맞춰 가로로 붙인다.
+  //   네모 크기 = 배너 폭 + 카드 폭 × 카드 높이.
   const [bannerMode, setBannerMode] = useState(false);
   useEffect(() => {
     let banner = false;
     try { banner = new URLSearchParams(window.location.search).get("banner") === "1"; } catch {}
     setBannerMode(banner);
-    const CARD_W = banner ? BANNER_W : 200, CARD_H = CARD_FIXED_H + (banner ? BANNER_H : 0);
+    const CARD_W = banner ? BANNER_W + 200 : 200, CARD_H = CARD_FIXED_H;
     const calc = () => {
       const s = Math.min(window.innerWidth / CARD_W, window.innerHeight / CARD_H);
       setFitScale(Number.isFinite(s) && s > 0 ? Math.min(4, s) : 1);
@@ -934,10 +935,10 @@ export default function ProductWidgetClient() {
           style={{
             position: "absolute",
             left: 0,
-            bottom: `${CARD_FIXED_H * fitScale}px`,
+            bottom: `${(CARD_FIXED_H - BANNER_H) * fitScale}px`,
             width: `${BANNER_W * fitScale}px`,
             height: `${BANNER_H * fitScale}px`,
-            borderRadius: `${10 * fitScale}px ${10 * fitScale}px 0 ${10 * fitScale}px`,
+            borderRadius: `${10 * fitScale}px 0 0 ${10 * fitScale}px`,
             pointerEvents: "none",
           }}
         />
@@ -945,7 +946,7 @@ export default function ProductWidgetClient() {
       <div
         style={{
           position: "absolute",
-          left: bannerMode ? `${(BANNER_W - CARD) * fitScale}px` : 0,
+          left: bannerMode ? `${BANNER_W * fitScale}px` : 0,
           bottom: 0,
           transform: fitScale !== 1 ? `scale(${fitScale})` : undefined,
           transformOrigin: "bottom left",
@@ -966,7 +967,7 @@ export default function ProductWidgetClient() {
               height: `${CARD_FIXED_H}px`,
               display: "flex", flexDirection: "column",
               pointerEvents: "none",
-              borderRadius: bannerMode ? "0 0 10px 10px" : "10px",
+              borderRadius: bannerMode ? "0 10px 10px 10px" : "10px",
               overflow: "hidden",
               // [2026-09-13 사장님 «반투명이 반투명스럽지 않다»] 카드 전체 배경(55%) 위에 띠(50%)가 겹쳐 실제론 약 78% 였다.
               //   → 카드 배경 없앰. 반투명은 사진칸·띠에 «한 겹(50%)»만.
