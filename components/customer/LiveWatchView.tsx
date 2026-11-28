@@ -1148,8 +1148,8 @@ export default function LiveWatchView(props: Props) {
   const widgetHotspot = hotspotLocal ? hotspotLocal.v : liveFeatured.hotspot;
   // [2026-11-29 03:42 사장님 「다시보기도 되게」] 다시보기: 그 시각에 «소개»로 고정돼 있던 상품을 알면 그 상품, 모르면(위젯이 돌던 구간) 방송 상품 목록 — 엉뚱한 상품을 바로 열지 않음
   const hotspotShown = Boolean(widgetHotspot && pausedFrame && (replayFeatured.replay ? items.length > 0 : featured.current && !behindLive) && !showIntroBanner && !seekMode && !rpsActive && !hotspotEdit && props.widgetEnabled !== false);
-  // 폰에서 누름 칸을 쓰는 동안엔 채팅 위 상품 카드를 뺌(같은 상품이 두 번 보이지 않게). PC·다시보기는 카드 그대로.
-  const hideCardForHotspot = Boolean(!isDesktop && widgetHotspot && !replayFeatured.replay && props.widgetEnabled !== false);
+  // [2026-11-29 04:06 사장님] 위젯 누름 칸이 있으면 채팅 위 상품 카드는 폰·PC·다시보기 모두 뺌(영상 속 위젯을 누르면 됨)
+  const hideCardForHotspot = Boolean(widgetHotspot && props.widgetEnabled !== false);
   const openHotspotProduct = () => {
     if (replayFeatured.replay) {
       // ① 위젯이 남긴 기록: 영상 시각 → 실제 시각(유튜브 방송 시작 + 초) → 그때 위젯에 보인 상품

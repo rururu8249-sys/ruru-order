@@ -2,7 +2,7 @@
 
 // [2026-11-29 사장님 01:53] 방송 보며 주문 — 「주문 방법」 = 실제 화면의 버튼을 하나씩 비추고 화살표로 가리키며 설명(1/N · 양옆 화살표 · 닫기 X).
 //   방송 화면은 그대로 두고 어둡게 깐 뒤, 설명할 버튼 자리만 밝게 뚫고 노란 테두리 + 화살표 + 설명 카드.
-//   가리킬 버튼은 LiveWatchView 의 data-tour / data-live-catalog-button / data-featured-product-card / data-live-guide-open 표시로 찾는다.
+//   가리킬 버튼은 LiveWatchView 의 data-tour / data-live-catalog-button / data-live-widget-hotspot / data-featured-product-card / data-live-guide-open 표시로 찾는다.
 //   화면에 없는 버튼(채팅 꺼짐·소개 상품 없음 등)은 그 단계를 건너뛴다. 문구는 실제 화면 글자와 같게.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -13,6 +13,11 @@ const STEPS: Step[] = [
     sel: '[data-tour="chat"]',
     title: "채팅으로 먼저 접수해요",
     body: <>여기에 <b>상품번호·색상·사이즈 + 「저요!」</b>를 써 주세요. 루루언니가 접수해 드리면 그다음 담아요. <span style={{ color: "#707072" }}>(재고가 실시간이라 접수가 먼저예요)</span></>,
+  },
+  {
+    sel: "[data-live-widget-hotspot]",
+    title: "영상 속 상품을 눌러요",
+    body: <>방송 화면에 뜬 <b>상품 사진</b>을 누르면 지금 소개하는 상품이 바로 열려요. 색상·사이즈·수량 고르고 <b>「장바구니 담기」</b>.</>,
   },
   {
     sel: "[data-featured-product-card]",

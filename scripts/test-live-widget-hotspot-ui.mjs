@@ -65,7 +65,7 @@ await click(tree.root.findByProps({'aria-label':'닫기'}));
 replay={replay:true,products:[products[0]],current:products[0]};
 await act(async()=>tree.update(React.createElement(View,props)));
 assert.equal(spot().length,1,'다시보기에도 누름 칸');
-assert.equal(card().length,1,'다시보기엔 카드 그대로');
+assert.equal(card().length,0,'다시보기도 카드 뺌(11/29 04:06 사장님)');
 calls.length=0; await click(spot()[0]);
 assert.deepEqual(calls[0]?.slice(0,1),[products[0].id],'다시보기: 그 시각 소개 상품 바로 열림');
 replay={replay:true,products:[],current:null};
@@ -82,7 +82,7 @@ assert.equal(spot().length,0,'소개 상품 없으면 누름 칸 없음');
 // PC — 누름 칸은 있고 카드도 그대로
 current=products[0];featured=[products[0]];desktop=true;
 await act(async()=>tree.update(React.createElement(View,props)));
-assert.equal(card().length,1,'PC는 카드 그대로');
+assert.equal(card().length,0,'PC도 카드 뺌(11/29 04:06 사장님)');
 desktop=false;
 await act(async()=>tree.update(React.createElement(View,props)));
 
