@@ -1,120 +1,160 @@
 "use client";
 
-// [2026-11-29 사장님 01:43] 방송 보며 주문 — 「주문 방법」 단계 설명(1/5 · 양옆 화살표).
-//   방송 화면 위에 반투명으로 깔려 뒤 방송이 비쳐 보인다. 그림 파일 없이 실제 버튼 모양을 작게 그려서 «어디를 누르는지» 보여준다.
-//   문구는 실제 화면 글자(상품·상품 선택·장바구니 담기·주문서·주문서 제출·입금자명)와 같게.
-import { useEffect, useRef, useState, type ReactNode } from "react";
+// [2026-11-29 사장님 01:53] 방송 보며 주문 — 「주문 방법」 = 실제 화면의 버튼을 하나씩 비추고 화살표로 가리키며 설명(1/N · 양옆 화살표 · 다음).
+//   방송 화면은 그대로 두고 어둡게 깐 뒤, 설명할 버튼 자리만 밝게 뚫고 노란 테두리 + 화살표 + 설명 카드.
+//   가리킬 버튼은 LiveWatchView 의 data-tour / data-live-catalog-button / data-featured-product-card / data-live-guide-open 표시로 찾는다.
+//   화면에 없는 버튼(채팅 꺼짐·소개 상품 없음 등)은 그 단계를 건너뛴다. 문구는 실제 화면 글자와 같게.
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-type Spot = "chat" | "catalog" | "cart";
+type Step = { sel: string; title: string; body: ReactNode };
 
-function MiniBar({ spot }: { spot: Spot }) {
-  const ring = (on: boolean) => (on ? { outline: "3px solid #FFD400", outlineOffset: "2px" } : { opacity: 0.45 });
-  return (
-    <div aria-hidden="true" style={{ display: "flex", alignItems: "center", gap: "6px", padding: "8px", borderRadius: "12px", background: "#1F1F1F" }}>
-      <span style={{ flex: 1, minWidth: 0, height: "36px", borderRadius: "9999px", background: "rgba(255,255,255,0.14)", color: "#DDDDDD", fontSize: "13px", display: "inline-flex", alignItems: "center", padding: "0 12px", ...ring(spot === "chat") }}>채팅하기…</span>
-      <span style={{ height: "36px", padding: "0 12px", borderRadius: "9999px", background: "rgba(255,255,255,0.14)", color: "#FFFFFF", fontSize: "13px", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: "4px", ...ring(spot === "catalog") }}>
-        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2"><path d="M5 8h14l-1.2 12H6.2z" /><path d="M9 10V7a3 3 0 0 1 6 0v3" /></svg>상품
-      </span>
-      <span style={{ height: "36px", padding: "0 14px", borderRadius: "9999px", background: "#D30005", color: "#FFFFFF", fontSize: "13px", fontWeight: 700, display: "inline-flex", alignItems: "center", ...ring(spot === "cart") }}>주문서</span>
-    </div>
-  );
-}
-
-function Chip({ children, dark }: { children: ReactNode; dark?: boolean }) {
-  return (
-    <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", height: "36px", padding: "0 16px", borderRadius: "9999px", background: dark ? "#111111" : "#FFFFFF", color: dark ? "#FFFFFF" : "#111111", border: dark ? "none" : "1px solid #CACACB", fontSize: "13px", fontWeight: 700, outline: "3px solid #FFD400", outlineOffset: "2px" }}>{children}</span>
-  );
-}
-
-const STEPS: { title: string; body: ReactNode; note?: ReactNode; demo: ReactNode }[] = [
+const STEPS: Step[] = [
   {
-    title: "방송에서 먼저 접수해요",
-    body: <>채팅에 <b>상품번호·색상·사이즈</b>와 함께 <b>「저요!」</b>를 남겨 주세요. 루루언니가 접수해 드리면 그다음 담아요.</>,
-    note: <>재고가 실시간이라 접수가 먼저예요. 「방송 접수 없이 바로 구매 가능」 표시가 있는 상품은 바로 담아도 돼요.</>,
-    demo: <><div style={{ marginBottom: "8px", padding: "8px 12px", borderRadius: "12px", background: "#F5F5F5", fontSize: "14px", color: "#111111" }}><b>나</b> PD-509 블랙 M 저요!</div><MiniBar spot="chat" /></>,
+    sel: '[data-tour="chat"]',
+    title: "채팅으로 먼저 접수해요",
+    body: <>여기에 <b>상품번호·색상·사이즈 + 「저요!」</b>를 써 주세요. 루루언니가 접수해 드리면 그다음 담아요. <span style={{ color: "#707072" }}>(재고가 실시간이라 접수가 먼저예요)</span></>,
   },
   {
-    title: "아래 「상품」을 눌러요",
-    body: <>화면 아래 가방 그림 <b>「상품」</b>을 누르면 이 방송 상품이 나와요. 위 검색칸에 <b>상품번호</b>를 넣으면 바로 찾아요.</>,
-    demo: <MiniBar spot="catalog" />,
+    sel: "[data-featured-product-card]",
+    title: "지금 소개하는 상품",
+    body: <>방송에서 지금 소개 중인 상품이에요. 오른쪽 <b>「상품 선택」</b>을 누르면 바로 담을 수 있어요.</>,
   },
   {
-    title: "옵션 고르고 담아요",
-    body: <>그 상품의 <b>「상품 선택」</b>을 누르고 색상·사이즈·수량을 고른 뒤 <b>「장바구니 담기」</b>를 눌러요. 여러 개 담아도 돼요.</>,
-    demo: <div style={{ display: "flex", gap: "12px", flexWrap: "wrap", alignItems: "center" }}><Chip>상품 선택</Chip><span aria-hidden="true" style={{ color: "#707072" }}>→</span><Chip dark>장바구니 담기</Chip></div>,
+    sel: "[data-live-catalog-button]",
+    title: "「상품」에서 골라 담아요",
+    body: <>접수되면 여기를 눌러요 → 상품번호로 찾고 <b>「상품 선택」</b> → 색상·사이즈·수량 고르고 <b>「장바구니 담기」</b>.</>,
   },
   {
-    title: "주문서에서 확인해요",
-    body: <>오른쪽 아래 빨간 <b>「주문서」</b>를 눌러요. <b>받는 분 이름·연락처·주소</b>와 담은 <b>상품·옵션·수량</b>이 맞는지 꼭 확인해요.</>,
-    note: <>주소가 바뀌었으면 ⋮ 더보기의 「내정보」에서 먼저 고쳐 주세요.</>,
-    demo: <MiniBar spot="cart" />,
+    sel: '[data-tour="cart"]',
+    title: "「주문서」에서 확인·제출",
+    body: <>다 담았으면 여기 → <b>주소·상품</b> 확인 → 결제 고르기 → <b>「주문서 제출」</b>. 무통장은 <b>입금자명 = 내 닉네임</b>, 카드는 카톡으로 결제 링크가 와요.<br /><b style={{ color: "#D30005" }}>주소는 꼭 제출 전에 확인!</b> 제출한 뒤 내정보에서 바꾸면 이미 낸 주문서엔 안 바뀌어요.</>,
   },
   {
-    title: "결제 고르고 제출하면 끝",
-    body: <><b>무통장</b>은 안내된 계좌로 <b>입금자명 = 내 닉네임</b>, 금액 그대로 입금하면 자동으로 확인돼요. <b>카드</b>는 제출하면 카카오톡으로 결제 링크가 와요.</>,
-    note: <>마지막에 <b>「주문서 제출」</b>을 눌러야 주문이 접수돼요.</>,
-    demo: <Chip dark>63,000원 · 주문서 제출</Chip>,
+    sel: '[data-tour="more"]',
+    title: "주소 바꾸기·주문 확인",
+    body: <>주소는 <b>주문서 제출 전에</b> 여기 ⋮ → <b>「내정보」</b>에서 바꿔요. 이미 낸 주문서 주소는 <b>카톡채널</b>로 알려 주세요. 주문한 내역은 <b>「주문내역」</b>에서 봐요.</>,
+  },
+  {
+    sel: "[data-live-guide-open]",
+    title: "다시 보고 싶으면",
+    body: <>언제든 여기 <b>「주문 방법」</b>을 누르면 이 설명이 다시 나와요.</>,
   },
 ];
 
-export const LIVE_ORDER_GUIDE_STEPS = STEPS.length;
+type Box = { x: number; y: number; w: number; h: number };
 
-export default function LiveOrderGuide({ onClose, zIndex, initialStep = 0 }: { onClose: () => void; zIndex: number; initialStep?: number }) {
-  const [i, setI] = useState(initialStep);
-  const n = STEPS.length;
-  const go = (d: number) => setI((v) => (v + d + n) % n);
+function findVisible(sel: string): HTMLElement | null {
+  const list = Array.from(document.querySelectorAll<HTMLElement>(sel));
+  for (const el of list) {
+    if (el.closest("[data-live-order-guide]")) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width > 4 && r.height > 4 && r.bottom > 0 && r.top < window.innerHeight) return el;
+  }
+  return null;
+}
+
+export default function LiveOrderGuide({ onClose, zIndex }: { onClose: () => void; zIndex: number }) {
+  const [steps, setSteps] = useState<Step[]>([]);
+  const [i, setI] = useState(0);
+  const [box, setBox] = useState<Box | null>(null);
+  const [vw, setVw] = useState(390);
+  const [vh, setVh] = useState(800);
   const touchX = useRef<number | null>(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+
+  // 지금 화면에 있는 버튼만 단계로(열 때 한 번 정함)
+  useEffect(() => {
+    const t = window.setTimeout(() => {
+      const found = STEPS.filter((st) => findVisible(st.sel));
+      if (found.length === 0) { closeRef.current(); return; }
+      setSteps(found);
+    }, 60);
+    return () => window.clearTimeout(t);
+  }, []);
+
+  const n = steps.length;
+  const step = steps[i];
+  useEffect(() => {
+    if (!step) return;
+    const measure = () => {
+      setVw(window.innerWidth); setVh(window.innerHeight);
+      const el = findVisible(step.sel);
+      if (!el) { setBox(null); return; }
+      const r = el.getBoundingClientRect();
+      setBox((b) => (b && Math.abs(b.x - r.left) < 1 && Math.abs(b.y - r.top) < 1 && Math.abs(b.w - r.width) < 1 && Math.abs(b.h - r.height) < 1 ? b : { x: r.left, y: r.top, w: r.width, h: r.height }));
+    };
+    measure();
+    const iv = window.setInterval(measure, 400);
+    window.addEventListener("resize", measure);
+    return () => { window.clearInterval(iv); window.removeEventListener("resize", measure); };
+  }, [step]);
+
+  const go = (d: number) => { if (n > 0) setI((v) => (v + d + n) % n); };
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (n === 0) return;
       if (e.key === "ArrowRight") setI((v) => (v + 1) % n);
       else if (e.key === "ArrowLeft") setI((v) => (v - 1 + n) % n);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [n]);
-  const step = STEPS[i];
+
+  // 카드 자리 — 가리킬 버튼이 화면 아래쪽이면 위에, 위쪽이면 아래에
+  const layout = useMemo(() => {
+    if (!box) return null;
+    const pad = 6;
+    const hole = { x: box.x - pad, y: box.y - pad, w: box.w + pad * 2, h: box.h + pad * 2 };
+    const cx = box.x + box.w / 2;
+    const below = box.y + box.h / 2 < vh / 2;
+    const cardW = Math.min(360, vw - 24);
+    const cardLeft = Math.max(12, Math.min(vw - cardW - 12, cx - cardW / 2));
+    const ARROW = 44;
+    return {
+      hole, cx, below, cardW, cardLeft,
+      arrowTop: below ? hole.y + hole.h + 4 : hole.y - ARROW - 4,
+      cardTop: below ? hole.y + hole.h + ARROW + 8 : undefined,
+      cardBottom: below ? undefined : vh - (hole.y - ARROW - 8),
+    };
+  }, [box, vw, vh]);
+
+  if (!step) return <div data-live-order-guide style={{ position: "fixed", inset: 0, zIndex, background: "rgba(0,0,0,0.62)" }} />;
   const last = i === n - 1;
-  const arrow = (dir: -1 | 1) => (
-    <button type="button" aria-label={dir < 0 ? "이전 단계" : "다음 단계"} onClick={() => go(dir)}
-      style={{ width: "44px", height: "44px", flexShrink: 0, border: "none", borderRadius: "9999px", background: "#111111", color: "#FFFFFF", outline: "2px solid #FFFFFF", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-      <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={dir < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} /></svg>
+  const navBtn = (dir: -1 | 1) => (
+    <button type="button" aria-label={dir < 0 ? "이전 설명" : "다음 설명"} onClick={() => go(dir)}
+      style={{ width: "44px", height: "44px", flexShrink: 0, border: "none", borderRadius: "9999px", background: "#F5F5F5", color: "#111111", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+      <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d={dir < 0 ? "M15 5l-7 7 7 7" : "M9 5l7 7-7 7"} /></svg>
     </button>
   );
+
   return (
     <div role="dialog" aria-modal="true" aria-label="주문 방법" data-live-order-guide
       onTouchStart={(e) => { touchX.current = e.touches[0]?.clientX ?? null; }}
       onTouchEnd={(e) => { const s = touchX.current; touchX.current = null; const x = e.changedTouches[0]?.clientX; if (s == null || x == null) return; if (Math.abs(x - s) > 50) go(x < s ? 1 : -1); }}
-      style={{ position: "fixed", inset: 0, zIndex, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px 20px" }}>
-      <div style={{ position: "relative", width: "100%", maxWidth: "360px", minWidth: 0 }}>
-      <div style={{ width: "100%", maxHeight: "calc(100dvh - 32px)", overflowY: "auto", boxSizing: "border-box", background: "#FFFFFF", color: "#111111", borderRadius: "16px", padding: "16px 20px 20px", boxShadow: "0 8px 32px rgba(0,0,0,0.35)" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "12px" }}>
-          <span style={{ fontSize: "13px", fontWeight: 700, color: "#707072" }}>주문 방법</span>
-          <button type="button" aria-label="주문 방법 닫기" onClick={onClose} style={{ width: "40px", height: "40px", margin: "-8px -10px -8px 0", border: "none", background: "transparent", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
-            <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#111111" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-          </button>
+      style={{ position: "fixed", inset: 0, zIndex }}>
+      <style>{"@keyframes ruruTourBob{0%,100%{transform:translateY(0)}50%{transform:translateY(6px)}}@keyframes ruruTourBobUp{0%,100%{transform:translateY(0) rotate(180deg)}50%{transform:translateY(-6px) rotate(180deg)}}@media (prefers-reduced-motion: reduce){[data-tour-arrow]{animation:none!important}}"}</style>
+      {/* 어둡게 + 가리키는 버튼 자리만 밝게 뚫음(설명 중엔 누르지 않게 판이 위에 있음) */}
+      {layout ? (
+        <div aria-hidden="true" style={{ position: "fixed", left: layout.hole.x, top: layout.hole.y, width: layout.hole.w, height: layout.hole.h, borderRadius: "14px", boxShadow: "0 0 0 9999px rgba(0,0,0,0.62)", outline: "3px solid #FFD400", transition: "left 0.25s, top 0.25s, width 0.25s, height 0.25s" }} />
+      ) : <div aria-hidden="true" style={{ position: "fixed", inset: 0, background: "rgba(0,0,0,0.62)" }} />}
+      {layout ? (
+        <svg data-tour-arrow aria-hidden="true" width="44" height="44" viewBox="0 0 44 44" style={{ position: "fixed", left: layout.cx - 22, top: layout.arrowTop, filter: "drop-shadow(0 2px 4px rgba(0,0,0,0.5))", animation: `${layout.below ? "ruruTourBobUp" : "ruruTourBob"} 1.2s ease-in-out infinite` }}>
+          <path d="M16 2h12v20h10L22 42 6 22h10z" fill="#FFD400" stroke="#111111" strokeWidth="2" strokeLinejoin="round" />
+        </svg>
+      ) : null}
+      <div style={{ position: "fixed", left: layout ? layout.cardLeft : 12, right: layout ? undefined : 12, top: layout ? layout.cardTop : "30%", bottom: layout ? layout.cardBottom : undefined, width: layout ? layout.cardW : undefined, boxSizing: "border-box", background: "#FFFFFF", color: "#111111", borderRadius: "16px", padding: "14px 16px 16px", boxShadow: "0 8px 32px rgba(0,0,0,0.4)" }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", marginBottom: "6px" }}>
+          <span style={{ fontSize: "17px", fontWeight: 700, wordBreak: "keep-all" }}>{step.title}</span>
+          <button type="button" onClick={onClose} style={{ flexShrink: 0, height: "36px", padding: "0 4px", border: "none", background: "transparent", color: "#707072", fontSize: "13px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>건너뛰기</button>
         </div>
-        <div aria-live="polite" style={{ minHeight: "260px", display: "flex", flexDirection: "column" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", marginBottom: "10px" }}>
-            <span aria-hidden="true" style={{ width: "32px", height: "32px", flexShrink: 0, borderRadius: "9999px", background: "#111111", color: "#FFFFFF", fontSize: "16px", fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{i + 1}</span>
-            <span style={{ fontSize: "20px", fontWeight: 700, wordBreak: "keep-all", lineHeight: 1.3 }}>{step.title}</span>
-          </div>
-          <div style={{ fontSize: "16px", lineHeight: 1.6, wordBreak: "keep-all", marginBottom: "16px" }}>{step.body}</div>
-          <div style={{ marginBottom: step.note ? "12px" : 0 }}>{step.demo}</div>
-          {step.note ? <div style={{ fontSize: "13px", lineHeight: 1.5, color: "#707072", wordBreak: "keep-all" }}>{step.note}</div> : null}
+        <div aria-live="polite" style={{ fontSize: "15px", lineHeight: 1.6, wordBreak: "keep-all", marginBottom: "12px" }}>{step.body}</div>
+        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+          {navBtn(-1)}
+          <span style={{ flex: 1, textAlign: "center", fontSize: "15px", fontWeight: 700 }}>{i + 1} / {n}</span>
+          {navBtn(1)}
+          <button type="button" onClick={last ? onClose : () => go(1)} style={{ flexShrink: 0, height: "44px", padding: "0 20px", border: "none", borderRadius: "9999px", background: "#111111", color: "#FFFFFF", fontSize: "15px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>{last ? "시작하기" : "다음"}</button>
         </div>
-        {/* [사장님 01:43] 양옆 화살표 · 가운데 n/N */}
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", margin: "16px 0" }}>
-          {arrow(-1)}
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px" }}>
-            <span style={{ fontSize: "15px", fontWeight: 700 }}>{i + 1} / {n}</span>
-            <span aria-hidden="true" style={{ display: "flex", gap: "6px" }}>
-              {STEPS.map((_, k) => <span key={k} style={{ width: k === i ? "18px" : "6px", height: "6px", borderRadius: "9999px", background: k === i ? "#111111" : "#CACACB", transition: "width 0.2s" }} />)}
-            </span>
-          </div>
-          {arrow(1)}
-        </div>
-        <button type="button" onClick={last ? onClose : () => go(1)} style={{ width: "100%", height: "52px", border: "none", borderRadius: "9999px", background: "#111111", color: "#FFFFFF", fontSize: "16px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>{last ? "시작하기" : "다음"}</button>
-      </div>
       </div>
     </div>
   );

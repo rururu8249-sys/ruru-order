@@ -1473,6 +1473,8 @@ export default function OrderPage() {
   const [liveViewOn, setLiveViewOn] = useState<boolean | null>(null);
   // [2026-11-10] 방송 화면 «쓰는 법» 창이 떠 있는 동안 다른 안내 팝업은 기다린다
   const [liveGuideOpen, setLiveGuideOpen] = useState(false);
+  // [2026-11-29 사장님 01:56] 주문 이력이 한 번도 없는 손님 = 방송 화면 들어올 때마다 「주문 방법」 안내(건너뛰기 가능). 읽기만(개수만 셈).
+  const [liveNeverOrdered, setLiveNeverOrdered] = useState(false);
   // First paint (including server HTML) stays covered until the initial view is decided.
   const [liveBootCover, setLiveBootCover] = useState(true);
   const [liveBootSlow, setLiveBootSlow] = useState(false);
@@ -6838,6 +6840,16 @@ export default function OrderPage() {
     viewerPhone: customerPhone,
   });
   const liveWatchShown = liveWatchUsable && liveViewOn === true;
+  useEffect(() => {
+    if (!liveWatchShown) return;
+    let alive = true;
+    const kakao = (() => { try { return (localStorage.getItem("ruru_kakao_id") || "").trim(); } catch { return ""; } })();
+    const orFilter = buildOrderLookupOrFilter(kakao, customerPhone);
+    if (!orFilter) return;
+    void supabase.from("orders").select("id", { count: "exact", head: true }).or(orFilter).neq("is_deleted", true)
+      .then(({ count, error }) => { if (alive && !error) setLiveNeverOrdered((count ?? 1) === 0); });
+    return () => { alive = false; };
+  }, [liveWatchShown, customerPhone]);
   const privateChat = useLiveChatPrivate(String(broadcast?.id || ""), liveWatchShown && liveChatEnabled, liveChatMessages);
   useEffect(() => {
     if (!liveWatchShown || (introReplay && introReplay.videoId !== liveWatchVideoId)) { setIntroReplay(null); setIntroOptionsSuspended(false); introProductReturnRef.current = null; }
@@ -8613,6 +8625,7 @@ export default function OrderPage() {
           {/* [2026-11-09] 「방송 보며 주문」 화면 — 옵션 창·주문서 창(z 100)은 이 위로 올라온다 */}
           {liveWatchShown ? (
             <LiveWatchView
+              showGuideOnEnter={liveNeverOrdered}
               videoId={liveWatchVideoId}
               introReplay={introReplay}
               onReturnToProduct={returnToIntroProduct}

@@ -71,6 +71,7 @@ export type LiveWatchPinned = {
 export type LiveWatchOrderToast = { key: string; nickname: string };
 
 type Props = {
+  showGuideOnEnter?: boolean;
   videoId: string;
   title: string;
   introReplay?: IntroReplayRequest | null;
@@ -355,7 +356,7 @@ function readChatView(): ChatView {
 function BarBtn(props: { label: string; badge?: number; badgeRed?: boolean; onClick: () => void; children: ReactNode }) {
   const n = props.badge || 0;
   return (
-    <button type="button" onClick={props.onClick} aria-label={n > 0 ? `${props.label} ${n}개` : props.label} style={{ flexShrink: 0, width: "44px", padding: 0, border: "none", background: "transparent", color: "#FFFFFF", fontFamily: "inherit", display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", cursor: "pointer" }}>
+    <button type="button" data-tour={props.label === "주문서" ? "cart" : undefined} onClick={props.onClick} aria-label={n > 0 ? `${props.label} ${n}개` : props.label} style={{ flexShrink: 0, width: "44px", padding: 0, border: "none", background: "transparent", color: "#FFFFFF", fontFamily: "inherit", display: "flex", flexDirection: "column", alignItems: "center", gap: "4px", cursor: "pointer" }}>
       <span style={{ position: "relative", width: "40px", height: "40px", borderRadius: "9999px", background: "rgba(255,255,255,0.14)", display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
         {props.children}
         {n > 0 ? (
@@ -419,6 +420,11 @@ export default function LiveWatchView(props: Props) {
   const embedSrc = useMemo(() => youtubeEmbedUrl(videoId, typeof window !== "undefined" ? window.location.origin : undefined, { controls: false }), [videoId]);
 
   useEffect(() => { setGuideOpen(!readGuideSeen()); }, []);
+  // [2026-11-29 사장님 01:56] 주문 이력이 없는 손님은 방송 화면에 들어올 때마다 한 번 자동으로(건너뛰기 가능)
+  const guideAutoShown = useRef(false);
+  useEffect(() => {
+    if (props.showGuideOnEnter && !guideAutoShown.current) { guideAutoShown.current = true; setGuideOpen(true); }
+  }, [props.showGuideOnEnter]);
   const onGuideOpenChange = props.onGuideOpenChange;
   useEffect(() => { onGuideOpenChange?.(guideOpen); }, [guideOpen, onGuideOpenChange]);
   // 방송 화면이 떠 있는 동안 뒤 쇼핑몰 화면이 밀려 올라오지 않게(폰에서 꾹 눌러 올리면 아래 메뉴가 튀어나오던 것)
@@ -1192,7 +1198,7 @@ export default function LiveWatchView(props: Props) {
               </div>
             ) : null}
             <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-              <div style={{ flex: 1, minWidth: 0, height: "48px", boxSizing: "border-box", border: isDesktop ? "1px solid #555555" : "1px solid #E5E5E5", borderRadius: "9999px", display: "flex", alignItems: "center", background: isDesktop ? "#272727" : "#FFFFFF" }}>
+              <div data-tour={isDesktop ? "chat" : undefined} style={{ flex: 1, minWidth: 0, height: "48px", boxSizing: "border-box", border: isDesktop ? "1px solid #555555" : "1px solid #E5E5E5", borderRadius: "9999px", display: "flex", alignItems: "center", background: isDesktop ? "#272727" : "#FFFFFF" }}>
                 <ChatRichInput
                   ref={inputRef}
                   autoFocus={!isDesktop && !emojiOpen}
@@ -1355,9 +1361,9 @@ export default function LiveWatchView(props: Props) {
               </span>
             ) : null}
           </span>
-          <button type="button" aria-label="주문 방법" onClick={() => setGuideOpen(true)} data-live-guide-open style={{ height: "28px", padding: "0 10px", border: "1px solid rgba(255,255,255,0.6)", borderRadius: "9999px", background: "rgba(0,0,0,0.45)", color: "#FFFFFF", fontSize: "13px", fontWeight: 700, fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", pointerEvents: seekMode ? "none" : "auto", flexShrink: 0, position: "relative" }}>
+          <button type="button" aria-label="주문 방법" onClick={() => setGuideOpen(true)} data-live-guide-open style={{ height: "28px", padding: "0 10px", border: "none", borderRadius: "9999px", background: "#FFD400", color: "#111111", fontSize: "13px", fontWeight: 700, fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: "4px", cursor: "pointer", pointerEvents: seekMode ? "none" : "auto", flexShrink: 0, position: "relative" }}>
             <span aria-hidden="true" style={{ position: "absolute", inset: "-8px -4px" }} />
-            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .6-1.5 1.2-1.5 2.3" /><path d="M12 17h.01" /></svg><span data-guide-label>주문 방법</span>
+            <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#111111" strokeWidth="2.2" strokeLinecap="round"><circle cx="12" cy="12" r="9" /><path d="M9.5 9.5a2.5 2.5 0 114 2c-1 .6-1.5 1.2-1.5 2.3" /><path d="M12 17h.01" /></svg><span data-guide-label>주문 방법</span>
             <style>{"@media (max-width: 359px){[data-guide-label]{display:none}}"}</style>
           </button>
           </span>
@@ -1374,7 +1380,7 @@ export default function LiveWatchView(props: Props) {
             <button type="button" onClick={muted ? turnSoundOn : () => { sendToPlayer(youtubeCommand("mute")); setMuted(true); }} aria-label={muted ? "소리 켜기" : "소리 끄기"} aria-pressed={!muted} style={TOP_ROUND_BTN}>
               {muted ? <IconSoundOff /> : <IconSoundOn />}
             </button>
-            <button type="button" onClick={() => setMoreOpen(true)} aria-label={noticeBadge ? `더보기 · 새 글 ${noticeBadge}개` : "더보기"} style={TOP_ROUND_BTN}>
+            <button type="button" data-tour="more" onClick={() => setMoreOpen(true)} aria-label={noticeBadge ? `더보기 · 새 글 ${noticeBadge}개` : "더보기"} style={TOP_ROUND_BTN}>
               <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="#FFFFFF"><circle cx="12" cy="5" r="1.9" /><circle cx="12" cy="12" r="1.9" /><circle cx="12" cy="19" r="1.9" /></svg>
               {noticeBadge ? <span aria-hidden="true" style={{ position: "absolute", top: "-2px", right: "-2px", minWidth: "18px", height: "18px", padding: "0 4px", boxSizing: "border-box", borderRadius: "9999px", background: "#D30005", color: "#FFFFFF", fontSize: "11px", fontWeight: 700, lineHeight: "18px", textAlign: "center" }}>{noticeBadge > 99 ? "99+" : noticeBadge}</span> : null}
             </button>
@@ -1673,7 +1679,7 @@ export default function LiveWatchView(props: Props) {
         ) : (
           <>
             {chat && chat.canWrite && !focus ? (
-              <div style={{ flex: 1, minWidth: 0, height: "44px", borderRadius: "9999px", background: xmas ? "rgba(255,255,255,0.14)" : "#272727", display: "flex", alignItems: "center", overflow: "hidden" }}>
+              <div data-tour="chat" style={{ flex: 1, minWidth: 0, height: "44px", borderRadius: "9999px", background: xmas ? "rgba(255,255,255,0.14)" : "#272727", display: "flex", alignItems: "center", overflow: "hidden" }}>
                 <button type="button" onClick={() => openCompose(false)} style={{ flex: 1, minWidth: 0, height: "100%", border: "none", background: "transparent", color: "#AAAAAA", fontSize: "14px", fontWeight: 500, fontFamily: "inherit", cursor: "pointer", display: "inline-flex", alignItems: "center", padding: canEmoji ? "0 0 0 16px" : "0 16px", textAlign: "left", whiteSpace: "nowrap", overflow: "hidden" }}>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>채팅하기…</span>
                 </button>
@@ -1689,7 +1695,7 @@ export default function LiveWatchView(props: Props) {
               {/* [2026-11-29 리뉴얼 9차] 그림만 있을 땐 작은 화면에서 휴지통처럼 보였음(390 렌더 실측) → 「상품」 글자 함께 */}
               상품 {totalCount > 999 ? "999+" : totalCount}
             </button>
-            <button type="button" onClick={props.onOpenCart} aria-label={cartCount > 0 ? `주문서 ${cartCount}개` : "주문서"} style={{ flexShrink: 0, height: "44px", padding: "0 16px", border: "none", borderRadius: "9999px", background: xmas ? "#C0262D" : "#FFFFFF", color: xmas ? "#FFFFFF" : "#111111", fontSize: "14px", fontWeight: 800, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
+            <button type="button" data-tour="cart" onClick={props.onOpenCart} aria-label={cartCount > 0 ? `주문서 ${cartCount}개` : "주문서"} style={{ flexShrink: 0, height: "44px", padding: "0 16px", border: "none", borderRadius: "9999px", background: xmas ? "#C0262D" : "#FFFFFF", color: xmas ? "#FFFFFF" : "#111111", fontSize: "14px", fontWeight: 800, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
               주문서{cartCount > 0 ? ` ${cartCount > 99 ? "99+" : cartCount}` : ""}
             </button>
           </>
