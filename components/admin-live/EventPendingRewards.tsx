@@ -25,7 +25,7 @@ export type PendingWinner = {
 };
 
 type Member = { nickname: string; name: string; phone: string };
-type Check = { paid: boolean; sameGrantAt: string | null };
+type Check = { paid: boolean; sameGrantAt: string | null; grantAmount?: number };
 
 const digits = (v: unknown) => String(v ?? "").replace(/\D/g, "");
 const dash = (p: string) => (p.length === 11 ? `${p.slice(0, 3)}-${p.slice(3, 7)}-${p.slice(7)}` : p);
@@ -80,7 +80,7 @@ export default function EventPendingRewards({ winners, defaultAmount, onChanged 
   }, [unlinkedKey]);
 
   // 지급 전 이력 확인(이미 나갔는지·손으로 준 기록)
-  const checkKey = pending.map((w) => `${w.id}:${memberOf(w)?.phone || ""}:${amountOf(w)}`).join(",");
+  const checkKey = pending.map((w) => `${w.id}:${memberOf(w)?.phone || ""}`).join(",");
   useEffect(() => {
     const items = pending.map((w) => ({ winnerId: w.id, eventId: w.event_id, phone: memberOf(w)?.phone || "", amount: amountOf(w), winnerAt: w.winner_at }));
     if (items.length === 0) return;
@@ -147,7 +147,7 @@ export default function EventPendingRewards({ winners, defaultAmount, onChanged 
       try { if (await markDone(w.id)) showAdminToast(`${w.nickname} 지급완료로 표시했어요.`, "success"); await onChanged(); } finally { setBusy(false); }
       return;
     }
-    const warn = c?.sameGrantAt ? `\n\n⚠ 당첨 뒤 ${dayLabel(c.sameGrantAt)}에 이 회원에게 같은 금액 ${won(amount)} 지급 기록이 있어요. 손으로 이미 준 거라면 「취소」 후 지급완료만 눌러 주세요.` : "";
+    const warn = c?.sameGrantAt ? `\n\n⚠ 당첨 뒤 ${dayLabel(c.sameGrantAt)}에 이 회원에게 ${won(c.grantAmount || 0)} 손으로 준 기록이 있어요. 그게 이 당첨 포인트라면 「취소」 후 「지급 안 함」을 눌러 주세요.` : "";
     const ok = await showAdminConfirm(`${m.nickname || "닉네임 없음"} · ${m.name || "이름 없음"} · ${dash(m.phone)}\n이 회원에게 ${won(amount)} 지급할까요?${warn}`, { title: `${w.nickname} 포인트 지급`, confirmText: `${won(amount)} 지급`, cancelText: "취소", tone: c?.sameGrantAt ? "warning" : "info" });
     if (!ok) return;
     setBusy(true);
@@ -193,7 +193,12 @@ export default function EventPendingRewards({ winners, defaultAmount, onChanged 
 
   const status = (w: PendingWinner, m: Member | null) => {
     if (w.customer_ref && m && !(w.id in chosen)) return { text: "회원 연결됨", bg: "#E6F4EA", fg: "#0F6E56" };
-    if (!w.customer_ref && !(w.id in chosen) && (joined[w.nickname]?.length || 0) > 0) return { text: joined[w.nickname].length === 1 ? "가입했어요" : `같은 닉네임 회원 ${joined[w.nickname].length}명`, bg: "#E6F4EA", fg: "#0F6E56" };
+    if (!w.customer_ref && !(w.id in chosen) && (joined[w.nickname]?.length || 0) > 0) {
+      const n = joined[w.nickname].length;
+      // 주문 기록으로 못 찾던 손님(회원 아니었음)이 지금 회원 = 가입했어요. 같은 닉네임 주문이 여럿이라 멈췄던 건 회원 닉네임으로 찾음
+      if (n > 1) return { text: `같은 닉네임 회원 ${n}명`, bg: "#FFF1E0", fg: "#9A4B00" };
+      return w.identity_status === "not_found" ? { text: "가입했어요", bg: "#E6F4EA", fg: "#0F6E56" } : { text: "회원 닉네임으로 찾음", bg: "#E6F4EA", fg: "#0F6E56" };
+    }
     if (m) return { text: "직접 고름", bg: "#F5F5F5", fg: "#39393B" };
     if (w.identity_status === "ambiguous") return { text: "같은 닉네임 여러 명", bg: "#FFF1E0", fg: "#9A4B00" };
     return { text: "회원 못 찾음", bg: "#F5F5F5", fg: "#707072" };
@@ -235,7 +240,7 @@ export default function EventPendingRewards({ winners, defaultAmount, onChanged 
               </span>
             </div>
             {c?.paid ? <div style={{ fontSize: "12px", color: "#0F6E56", marginTop: "4px" }}>이 당첨 포인트는 이미 나간 기록이 있어요 — 「완료로 표시」만 누르면 돼요.</div> : null}
-            {c?.sameGrantAt ? <div style={{ fontSize: "12px", color: "#9A4B00", marginTop: "4px" }}>당첨 뒤 {dayLabel(c.sameGrantAt)}에 이 회원에게 같은 금액 지급 기록이 있어요. 손으로 이미 줬는지 확인해 주세요.</div> : null}
+            {c?.sameGrantAt ? <div style={{ fontSize: "12px", color: "#9A4B00", marginTop: "4px" }}>당첨 뒤 {dayLabel(c.sameGrantAt)}에 이 회원에게 {won(c.grantAmount || 0)} 손으로 준 기록이 있어요. 이 당첨 포인트라면 「지급 안 함」을 눌러 주세요.</div> : null}
             {multi ? (
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
                 {joined[w.nickname].map((jm) => (

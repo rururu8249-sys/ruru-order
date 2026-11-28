@@ -87,17 +87,23 @@ export async function POST(request: NextRequest) {
       if (error) return NextResponse.json({ ok: false, message: "지급 이력 확인 실패" }, { status: 500 });
       for (const r of data || []) paidKeys.add(clean((r as { source_key?: string }).source_key));
     }
-    const results: Record<string, { paid: boolean; sameGrantAt: string | null }> = {};
+    // 당첨 뒤 2일 안에 이 회원에게 들어간 포인트 지급(금액 무관) — 손으로 이미 준 흔적. 당첨 줄엔 금액이 안 남아 금액으로 못 맞춤.
+    const results: Record<string, { paid: boolean; sameGrantAt: string | null; grantAmount: number }> = {};
     for (const it of items) {
       const paid = paidKeys.has(`event_winner:${it.winnerId}`) || (!!it.eventId && paidKeys.has(`event_pick:${it.eventId}`));
       let sameGrantAt: string | null = null;
-      if (!paid && it.phone.length >= 10 && it.amount > 0 && it.winnerAt) {
-        const { data } = await supabase.from("customer_point_ledger").select("created_at")
-          .in("customer_phone", [it.phone, dash(it.phone)]).eq("change_type", "grant").eq("amount", it.amount)
-          .gte("created_at", it.winnerAt).order("created_at", { ascending: true }).limit(1);
-        sameGrantAt = clean((data?.[0] as { created_at?: string } | undefined)?.created_at) || null;
+      let grantAmount = 0;
+      const from = Date.parse(it.winnerAt);
+      if (!paid && it.phone.length >= 10 && Number.isFinite(from)) {
+        const { data } = await supabase.from("customer_point_ledger").select("created_at,amount,source_key")
+          .in("customer_phone", [it.phone, dash(it.phone)]).eq("change_type", "grant")
+          .gte("created_at", new Date(from).toISOString()).lt("created_at", new Date(from + 2 * 86400000).toISOString())
+          .order("created_at", { ascending: true }).limit(10);
+        // 시청 선물·적립 같은 자동 지급(키 있는 것)은 빼고, 손으로 준 것(키 없음)만
+        const manual = ((data || []) as { created_at?: string; amount?: number; source_key?: string | null }[]).find((r) => !clean(r.source_key));
+        if (manual) { sameGrantAt = clean(manual.created_at) || null; grantAmount = Number(manual.amount) || 0; }
       }
-      results[it.winnerId] = { paid, sameGrantAt };
+      results[it.winnerId] = { paid, sameGrantAt, grantAmount };
     }
     return NextResponse.json({ ok: true, results });
   }
