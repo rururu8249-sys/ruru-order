@@ -6,7 +6,7 @@
 //   화면에 없는 버튼(채팅 꺼짐·소개 상품 없음 등)은 그 단계를 건너뛴다. 문구는 실제 화면 글자와 같게.
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
-type Step = { sel: string; title: string; body: ReactNode };
+type Step = { sel: string; also?: string; title: string; body: ReactNode };
 
 const STEPS: Step[] = [
   {
@@ -16,8 +16,9 @@ const STEPS: Step[] = [
   },
   {
     sel: "[data-live-widget-hotspot]",
+    also: "[data-live-widget-hotspot-label]",
     title: "영상 속 상품을 눌러요",
-    body: <>방송 화면에 뜬 <b>상품 사진</b>을 누르면 지금 소개하는 상품이 바로 열려요. 색상·사이즈·수량 고르고 <b>「장바구니 담기」</b>.</>,
+    body: <>방송 화면에 뜬 <b>상품 사진</b>이나 아래 <b>「상품 보기」</b>를 누르면 지금 소개하는 상품이 바로 열려요. 색상·사이즈·수량 고르고 <b>「장바구니 담기」</b>.</>,
   },
   {
     sel: "[data-featured-product-card]",
@@ -86,7 +87,13 @@ export default function LiveOrderGuide({ onClose, zIndex }: { onClose: () => voi
       setVw(window.innerWidth); setVh(window.innerHeight);
       const el = findVisible(step.sel);
       if (!el) { setBox(null); return; }
-      const r = el.getBoundingClientRect();
+      let r: { left: number; top: number; width: number; height: number } = el.getBoundingClientRect();
+      const extra = step.also ? findVisible(step.also) : null;
+      if (extra) {
+        const e = extra.getBoundingClientRect();
+        const left = Math.min(r.left, e.left), top = Math.min(r.top, e.top);
+        r = { left, top, width: Math.max(r.left + r.width, e.right) - left, height: Math.max(r.top + r.height, e.bottom) - top };
+      }
       setBox((b) => (b && Math.abs(b.x - r.left) < 1 && Math.abs(b.y - r.top) < 1 && Math.abs(b.w - r.width) < 1 && Math.abs(b.h - r.height) < 1 ? b : { x: r.left, y: r.top, w: r.width, h: r.height }));
     };
     measure();
