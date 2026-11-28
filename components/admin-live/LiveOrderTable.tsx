@@ -1671,7 +1671,7 @@ export default function LiveOrderTable({
               {loading ? (
                 <div className="px-3 py-10 text-center text-sm font-black text-ink-mute">실제 주문 데이터를 불러오는 중입니다.</div>
               ) : visibleOrders.length === 0 ? (
-                <div className="ru-empty"><div className="ru-empty-title">이 조건에 맞는 주문이 없습니다.</div><div className="ru-empty-hint">위 기간·방송·상태 필터를 「전체」로 바꾸면 다른 주문도 보입니다.</div></div>
+                <div className="ru-empty"><div className="ru-empty-title">이 조건의 주문이 없어요</div><div className="ru-empty-hint">위 기간·방송·상태를 「전체」로 바꾸면 다른 주문도 보여요.</div></div>
               ) : (
                 visibleOrders.map((order) => {
                   const selected = order.id === selectedOrderId;
@@ -1841,6 +1841,7 @@ export default function LiveOrderTable({
       </div>
 
       {/* [2026-10-21 a5-6] 페이지 넘김 = 상품 목록과 같은 부품(ProductPagination). 페이지 계산(totalPages·safePage·visibleOrders)은 그대로. */}
+      {workFilteredOrders.length > 0 ? (
       <div className="mt-1 flex-shrink-0">
         <ProductPagination
           page={safePage}
@@ -1851,12 +1852,13 @@ export default function LiveOrderTable({
           size={pageSize}
           sizes={[10, 20, 50, 100]}
           unit="건"
-          extra={`주문서 취소 ${counts.canceled.toLocaleString("ko-KR")}건은 정상 주문서 수에서 제외`}
+          extra={counts.canceled > 0 ? `취소 ${counts.canceled.toLocaleString("ko-KR")}건은 빼고 셌어요` : undefined}
           label="주문 목록 페이지 이동"
           onPage={setPage}
           onSize={setPageSize}
         />
       </div>
+      ) : null}
     </section>
     </>
   );

@@ -199,7 +199,7 @@ function PeopleDrawer({ b, onClose }: { b: Bucket; onClose: () => void }) {
                         </div>
                         {ip ? (
                           <div className={`truncate text-[12px] ${same.length ? "text-warn-tx" : "text-ink-mute"}`} title={same.length ? `같은 IP: ${same.join(", ")}` : ip}>
-                            {ip}{same.length ? ` · ${same[0]}${same.length > 1 ? ` 외 ${same.length - 1}명` : ""}과 같은 인터넷 주소` : ""}
+                            {ip}{same.length ? ` · 같은 인터넷 주소: ${same[0]}${same.length > 1 ? ` 외 ${same.length - 1}명` : ""}` : ""}
                           </div>
                         ) : null}
                       </td>

@@ -1577,7 +1577,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
               disabled={methodChanging}
               className="h-10 w-full rounded-lg border border-line bg-surface text-[13px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50"
             >
-              {methodChanging ? "계산중..." : `${nextPaymentMethod}으로 변경`}
+              {methodChanging ? "계산 중…" : `${nextPaymentMethod}${nextPaymentMethod === "카드결제" ? "로" : "으로"} 변경`}
             </button>
           ) : null}
 
@@ -1699,14 +1699,14 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                 {balanceInfo.depositCount > 1 ? <ExtraDepositLinker groupId={balanceGroupId} nickname={String(orderForView.nickname || "")} mode="extras" onChanged={loadBalanceInfo} /> : null}
                 <div className="text-[12px] font-bold text-warn-tx">받은 돈 {money(balanceInfo.depositSum)} − 주문 금액 {money(balanceOrderTotal)} = {money(diff)}</div>
                 {refundDone && balanceInfo.lastRefund ? (
-                  <div className="rounded-lg bg-ok-bg px-2.5 py-1.5 text-[12px] font-bold text-ok-tx">이미 {money(balanceInfo.lastRefund.amount)}를 포인트로 돌려줬어요.</div>
+                  <div className="rounded-lg bg-ok-bg px-2.5 py-1.5 text-[12px] font-bold text-ok-tx">이미 {money(balanceInfo.lastRefund.amount)}을 포인트로 돌려줬어요.</div>
                 ) : (
                   <>
                     <button type="button" disabled={balanceWorking} onClick={() => void handleRefundDiffAsPoints(diff)} className="h-10 w-full rounded-lg bg-ink text-[14px] font-bold text-white disabled:bg-surface-3 disabled:text-ink-mute">
                       {balanceWorking ? "처리 중…" : `${money(diff)} 포인트로 돌려주기`}
                     </button>
                     {balanceInfo.lastRefund ? (
-                      <div className="text-[12px] font-bold text-warn-tx">참고: 전에 이 주문으로 {money(balanceInfo.lastRefund.amount)}를 돌려준 기록이 있어요. 그 뒤 금액이 또 바뀐 경우에만 다시 누르세요.</div>
+                      <div className="text-[12px] font-bold text-warn-tx">참고: 전에 이 주문으로 {money(balanceInfo.lastRefund.amount)}을 돌려준 기록이 있어요. 그 뒤 금액이 또 바뀐 경우에만 다시 누르세요.</div>
                     ) : null}
                     <div className="text-[12px] font-bold text-warn-tx">계좌로 돌려주실 땐 이 버튼 대신 아래 「고객이슈」 › 「+ 등록」에서 환불로 등록하세요.</div>
                   </>
@@ -2052,14 +2052,14 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
               />
               <span className="text-[12px] text-ink-soft">원 (0원 가능)</span>
               <button type="button" disabled={savingShipping} onClick={() => void handleSaveShippingFee()} className="ml-auto h-9 rounded-lg bg-ink px-2.5 text-[12px] font-bold text-white disabled:opacity-50">{savingShipping ? "저장중…" : "저장"}</button>
-              <button type="button" disabled={savingShipping} onClick={() => setShipEditOpen(false)} className="rounded-lg border border-line bg-surface px-2 py-1 text-[12px] font-bold text-ink-soft">취소</button>
+              <button type="button" disabled={savingShipping} onClick={() => setShipEditOpen(false)} className="h-9 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-bold text-ink-soft">취소</button>
             </div>
           ) : null}
           {!isCanceled && !orderForView.isTestOrder ? (
             <div className="flex items-center justify-between py-1 text-[13px]">
               <span className="text-ink-soft">구독 무배</span>
               <span className="flex items-center gap-1.5">
-                <span className={subscribeMarked ? "font-black text-ink" : "text-ink-mute"}>{subscribeMarked ? "적용됨 (1회)" : "안 받음"}</span>
+                <span className={subscribeMarked ? "font-black text-ink" : "text-ink-mute"}>{subscribeMarked ? "적용됨" : "안 받음"}</span>
                 <button
                   type="button"
                   disabled={savingSubscribeMark || savingShipping}
@@ -2295,7 +2295,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
             await requestAdminCustomerBlock({ phone: clean(orderForView.phone), blocked: true, reason });
             setBlockOpen(false);
             setBlockCheckTick((v) => v + 1);   // 차단 직후 버튼이 «차단 해제»로 바뀌게
-            showAdminToast(`${clean(orderForView.nickname) || clean(orderForView.name) || "이 손님"}을 차단했습니다.`, "success");
+            showAdminToast(`차단했어요 · ${clean(orderForView.nickname) || clean(orderForView.name) || "이 손님"}`, "success");
           } catch (error) {
             setBlockError(error instanceof Error ? error.message : "차단 처리 실패");
           } finally {

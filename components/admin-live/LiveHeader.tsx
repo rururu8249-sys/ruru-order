@@ -647,7 +647,7 @@ export default function LiveHeader({
               <button type="button" disabled={secondSaving || !activeBroadcast} onClick={() => void saveSecondUrl()} className={primaryCls}>{secondSaving ? "적용 중…" : "적용"}</button>
             </FormRow>
           ) : (
-            <button type="button" disabled={!activeBroadcast} onClick={() => setSecondOpen(true)} className="text-[13px] font-bold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">+ 두 번째 채널 동시 방송</button>
+            <button type="button" disabled={!activeBroadcast} onClick={() => setSecondOpen(true)} className="min-h-[36px] text-[13px] font-bold text-ink-soft underline-offset-2 hover:underline disabled:opacity-40">+ 두 번째 채널 동시 방송</button>
           )}
         </div>
       </section>

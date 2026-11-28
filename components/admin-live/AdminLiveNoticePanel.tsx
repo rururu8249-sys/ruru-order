@@ -726,7 +726,7 @@ export default function AdminLiveNoticePanel({ mode = "all" }: Props = {}) {
                       <button type="button" onClick={() => moveNotice(n, "down")} disabled={i === notices.length - 1 || listBusy} aria-label="아래로" className="h-8 rounded-lg border border-line bg-surface px-2 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-30">아래</button>
                     </div>
                     <div className="ml-auto flex justify-end gap-1 md:ml-0">
-                      {n.is_visible && mode === "all" && <button type="button" aria-label={`${n.title}를 상단 공지로 선택`} disabled={!settingsReady} onClick={() => { setLinkedNoticeId(String(n.id)); setTab("customer"); }} className="h-8 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink disabled:opacity-30">상단 공지로</button>}
+                      {n.is_visible && mode === "all" && <button type="button" aria-label={`「${n.title}」 상단 공지로 선택`} disabled={!settingsReady} onClick={() => { setLinkedNoticeId(String(n.id)); setTab("customer"); }} className="h-8 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink disabled:opacity-30">상단 공지로</button>}
                       <button type="button" onClick={() => { setForm(n); setFormOpen(true); }} className="h-8 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2">수정</button>
                       <button type="button" onClick={() => deleteNotice(n)} className="h-8 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-danger-tx hover:bg-surface-2">삭제</button>
                     </div>

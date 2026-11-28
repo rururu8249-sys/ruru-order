@@ -54,7 +54,8 @@ export function fmtDate(v: unknown) {
 function rowAmount(r: Row) { return lifetimeLineAmount(r); }
 
 export function rowItemLabel(r: Row) {
-  const opt = [clean(r.color), clean(r.size)].filter(Boolean).join("/");
+  // [2026-11-29] 옵션 「없음」은 빼고 보여 줌(「(없음/36)」 → 「(36)」)
+  const opt = [clean(r.color), clean(r.size)].filter((v) => v && v !== "없음").join("/");
   const qty = num(r.qty) || 1;
   return `${clean(r.product_name) || clean(r.memo) || "상품"}${opt ? ` (${opt})` : ""} ×${qty}`;
 }
@@ -246,7 +247,7 @@ export default function CustomerFullOrderHistory({ kakaoId, phone, onStats, onLo
                     <span className="mt-1 flex flex-wrap items-center gap-2 text-xs tabular-nums text-ink-mute">
                       <time>{fmtDate(group.createdAt)}</time>
                       <span>상품 {group.rows.length}줄</span>
-                      {!group.kakaoLinked ? <span title="카카오 ID가 없는 과거 주문을 전화번호로 연결했습니다." className="text-warn-tx">전화 연결</span> : null}
+                      {!group.kakaoLinked ? <span title="카카오 ID가 없는 과거 주문을 전화번호로 연결했습니다." className="text-warn-tx">전화번호로 찾은 옛 주문</span> : null}
                     </span>
                   </span>
                   <span className="shrink-0 rounded-lg px-2 py-1 text-right text-xs font-semibold" style={badgeStyle(group.kind)}>{group.statusLabel}</span>

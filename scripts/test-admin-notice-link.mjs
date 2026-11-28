@@ -28,7 +28,7 @@ assert.equal(writes[0].some(r=>r.key==='notice_text'),false,'settings save must 
 await act(async()=>select.props.onChange({target:{value:''}}));
 assert.ok(ui.root.findAllByType('textarea').some(n=>n.props.value==='기존 본문'));
 await act(async()=>ui.root.findByProps({title:'등록 · 고정 · 순서'}).props.onClick());
-const choose=ui.root.findAllByType('button').find(n=>n.props['aria-label']==='배송 공지를 상단 공지로 선택');
+const choose=ui.root.findAllByType('button').find(n=>n.props['aria-label']==='「배송 공지」 상단 공지로 선택');
 assert.ok(choose,'public notice list must offer direct banner selection');
 await act(async()=>choose.props.onClick());
 assert.equal(ui.root.findByProps({'aria-label':'상단에 표시할 공지'}).props.value,'17');
