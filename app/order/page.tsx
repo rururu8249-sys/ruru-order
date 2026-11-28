@@ -1946,6 +1946,12 @@ export default function OrderPage() {
   const [checkingPurchaseConsent, setCheckingPurchaseConsent] = useState(false);
   const [pendingPurchaseConsentSubmit, setPendingPurchaseConsentSubmit] = useState<{ allowMissingDetailAddress?: boolean } | null>(null);
   const purchaseConsentDecisionRef = useRef(false);
+  // [2026-11-29 리뉴얼] 선물 배송지 확인 — 브라우저 확인창(window.confirm) 대신 화면 안 확인창. 결과만 돌려줌(데이터 무변경).
+  const [giftConfirm, setGiftConfirm] = useState<{ recipient: string; phone: string; address: string } | null>(null);
+  const giftConfirmResolveRef = useRef<((ok: boolean) => void) | null>(null);
+  const askGiftConfirm = (info: { recipient: string; phone: string; address: string }) =>
+    new Promise<boolean>((resolve) => { giftConfirmResolveRef.current = resolve; setGiftConfirm(info); });
+  const finishGiftConfirm = (ok: boolean) => { const r = giftConfirmResolveRef.current; giftConfirmResolveRef.current = null; setGiftConfirm(null); r?.(ok); };
   // [2026-08-30 사장님 지적] 앱설치 배너가 뜨면 밴드 띠를 접게 했더니 밴드가 아예 안 보였다.
   //   밴드 노출은 사장님이 실제로 효과를 보신 부분이라 접지 않는다. 대신 띠 높이를 줄였다.
   // [2026-08-11 사고분석] 기본값을 false 로 둔다.
@@ -5507,7 +5513,7 @@ export default function OrderPage() {
 
   const saveLiveAlertOptin = async (next: boolean) => {
     const key = onlyNumber(customerPhone || "");
-    if (!key || key.length < 9) { alert("로그인 후 신청할 수 있어요."); return; }
+    if (!key || key.length < 9) { showCustomerNotice("로그인 후 신청할 수 있어요.", "warning"); return; }
     setLiveAlertSaving(true);
     try {
       const patch = {
@@ -6444,9 +6450,7 @@ export default function OrderPage() {
       const ordererName = customerName.trim();
       if (giftRecipient && ordererName && giftRecipient.replace(/\s+/g, "") !== ordererName.replace(/\s+/g, "")) {
         const giftAddress = [address.trim(), detailAddress.trim()].filter(Boolean).join(" ");
-        const proceed = window.confirm(
-          `받는 분이 주문자와 달라요.\n\n받는 분: ${giftRecipient}${recipientPhone.trim() ? ` (${formatPhone(recipientPhone)})` : ""}\n주소: ${giftAddress}\n\n선물 등 이분께 보내는 주문이 맞으면 [확인],\n내가 받을 주문이면 [취소]를 눌러 배송지를 바꿔주세요.`,
-        );
+        const proceed = await askGiftConfirm({ recipient: giftRecipient, phone: recipientPhone.trim() ? formatPhone(recipientPhone) : "", address: giftAddress });
         if (!proceed) {
           openCustomerInfoEditBottomSheet("shipping_list");
           return;
@@ -9369,6 +9373,22 @@ export default function OrderPage() {
               primary={{ label: "똑같이 바꾸기", onClick: () => { void applyChatNameChange(); } }}
             >
               유튜브 이름이 <b style={s5s({ color: "#7A1E47" })}>{chatNameChanged}</b>(으)로 확인됐어요.<br />사이트 닉네임도 똑같이 바꿀까요?<br /><span style={s5s({ fontSize: "12.5px", color: "#999" })}>똑같아야 주문 확인과 입금 확인이 정확해요.</span>
+            </CustomerDialog>
+          ) : null}
+
+          {giftConfirm ? (
+            <CustomerDialog
+              open
+              onClose={() => finishGiftConfirm(false)}
+              title="받는 분이 주문자와 달라요"
+              cancelLabel="배송지 바꾸기"
+              primary={{ label: "이분께 보내요", onClick: () => finishGiftConfirm(true) }}
+            >
+              <div style={s5s({ background: "#F5F5F5", borderRadius: "12px", padding: "10px 12px", fontSize: "14px", lineHeight: 1.5, color: "#111" })}>
+                <div><b>받는 분</b> {giftConfirm.recipient}{giftConfirm.phone ? ` (${giftConfirm.phone})` : ""}</div>
+                <div style={s5s({ marginTop: "4px", wordBreak: "keep-all" })}><b>주소</b> {giftConfirm.address || "-"}</div>
+              </div>
+              <div style={s5s({ marginTop: "10px" })}>선물처럼 이분께 보내는 주문이면 [이분께 보내요], 내가 받을 주문이면 [배송지 바꾸기]를 눌러 주세요.</div>
             </CustomerDialog>
           ) : null}
 
