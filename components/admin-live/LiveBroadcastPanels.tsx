@@ -826,7 +826,7 @@ export default function LiveBroadcastPanels({ videoRatio, youtubeUrl, activeBroa
             방송화면
             <span
               className={[
-                "rounded-lg px-2 py-0.5 text-[11px] font-black",
+                "rounded-lg px-2 py-0.5 text-[12px] font-semibold",
                 videoEmbedUrl ? "bg-[var(--color-ok-tx)] text-white" : "bg-warn-bg text-warn-tx",
               ].join(" ")}
             >

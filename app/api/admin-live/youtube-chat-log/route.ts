@@ -3,11 +3,13 @@
 //   GET ?mode=chat&bc=&q=    → 채팅(닉네임 q 로 그 사람 말만 / q 없으면 그 방송 전체) + 그 닉네임 주문서
 //   GET ?mode=around&bc=&at= → 그 글 앞뒤 3분 전체 채팅(대화 흐름)
 //   GET ?mode=suspects&bc=   → 주문 같은 말 했는데 그 방송 주문서에 같은 닉네임이 없는 사람
+//   [2026-11-29] src=site → 사이트 채팅(live_chat_messages). k=카카오번호면 «그 계정» 글·주문서만(닉네임 바뀌어도 같은 사람).
 //   읽기만(쓰기 0) · 관리자만(middleware + verifyAdminSession) · 돈·주문 무접촉.
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
 import { findSuspects, similarAuthors, YOUTUBE_CHAT_LOG_TABLE } from "@/lib/youtubeChatLog";
+import { SITE_CHAT_COLS, SITE_CHAT_TABLE, siteRowsToMsgs } from "@/lib/siteChatLog";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -44,10 +46,11 @@ async function broadcastWindow(sb: any, bc: string) {
 }
 
 /** 그 방송 주문서(주문에 적힌 방송 또는 방송 시간 안) */
-async function ordersOfBroadcast(sb: any, w: { id: string; start: string; end: string }, nick?: string) {
+async function ordersOfBroadcast(sb: any, w: { id: string; start: string; end: string }, nick?: string, kakao?: string) {
   const base = () => {
     let q = sb.from("orders").select(ORDER_COLS).neq("is_deleted", true);
-    if (nick) q = q.ilike("youtube_nickname", `%${likeSafe(nick)}%`);
+    if (kakao) q = q.eq("kakao_id", kakao);
+    else if (nick) q = q.ilike("youtube_nickname", `%${likeSafe(nick)}%`);
     return q;
   };
   const [a, b] = await Promise.all([
@@ -71,6 +74,77 @@ function groupOrders(rows: any[]) {
   return [...g.values()];
 }
 
+async function bcNameMap(sb: any, ids: string[]) {
+  const broadcasts: Record<string, { title: string; startedAt: string | null }> = {};
+  const list = [...new Set(ids.filter(Boolean))].slice(0, 200);
+  if (list.length) {
+    const { data: bs } = await sb.from("broadcasts").select("id,public_title,started_at").in("id", list);
+    for (const b of bs || []) broadcasts[String(b.id)] = { title: String(b.public_title || ""), startedAt: b.started_at || null };
+  }
+  return broadcasts;
+}
+
+/** 사이트 채팅(live_chat_messages) — 응답 모양은 유튜브와 같다 */
+async function siteMode(sb: any, mode: string, bc: string, kakao: string, sp: URLSearchParams) {
+  if (mode === "chat") {
+    const q = String(sp.get("q") || "").trim().replace(/^@+/, "").slice(0, 40);
+    if (!bc && !q && !kakao) return NextResponse.json({ ok: false, message: "방송이나 닉네임을 골라 주세요." }, { status: 400 });
+    const raw = await fetchAll(() => {
+      let x = sb.from(SITE_CHAT_TABLE).select(SITE_CHAT_COLS);
+      if (bc) x = x.eq("broadcast_id", bc);
+      if (kakao) x = x.eq("kakao_id", kakao);
+      else if (q) x = x.ilike("nickname", `%${likeSafe(q)}%`);
+      return x.order("id", { ascending: true });
+    }, kakao || q ? 3000 : 6000);
+    const messages = siteRowsToMsgs(raw);
+    let orders: any[] = [];
+    const oq = String(sp.get("oq") || "").trim().replace(/^@+/, "").slice(0, 40) || q;
+    if (kakao || oq) {
+      if (bc) {
+        const w = await broadcastWindow(sb, bc);
+        orders = w ? groupOrders(await ordersOfBroadcast(sb, w, oq, kakao || undefined)) : [];
+      } else {
+        let x = sb.from("orders").select(ORDER_COLS).neq("is_deleted", true);
+        x = kakao ? x.eq("kakao_id", kakao) : x.ilike("youtube_nickname", `%${likeSafe(oq)}%`);
+        const { data } = await x.order("created_at", { ascending: false }).limit(300);
+        orders = groupOrders(data || []).reverse();
+      }
+    }
+    let similar: ReturnType<typeof similarAuthors> = [];
+    if (bc && q && !kakao) {
+      const all = siteRowsToMsgs(await fetchAll(() => sb.from(SITE_CHAT_TABLE).select(SITE_CHAT_COLS).eq("broadcast_id", bc).order("id", { ascending: true }), 6000));
+      const cnt = new Map<string, number>();
+      for (const r of all) if (!r.is_owner && !r.is_bot && r.author_name) cnt.set(r.author_name, (cnt.get(r.author_name) || 0) + 1);
+      similar = similarAuthors(q, [...cnt].map(([author, count]) => ({ author, count })));
+    }
+    const broadcasts = await bcNameMap(sb, messages.map((m) => String(m.broadcast_id || "")));
+    return NextResponse.json({ ok: true, messages, orders, broadcasts, similar, truncated: raw.length >= (kakao || q ? 3000 : 6000) });
+  }
+  if (mode === "around") {
+    const at = Date.parse(String(sp.get("at") || ""));
+    if (!bc || !Number.isFinite(at)) return NextResponse.json({ ok: false, message: "방송·시각이 필요해요." }, { status: 400 });
+    const { data, error } = await sb.from(SITE_CHAT_TABLE).select(SITE_CHAT_COLS).eq("broadcast_id", bc)
+      .gte("created_at", new Date(at - 180_000).toISOString()).lte("created_at", new Date(at + 180_000).toISOString())
+      .order("id", { ascending: true }).limit(500);
+    if (error) throw new Error(error.message);
+    return NextResponse.json({ ok: true, messages: siteRowsToMsgs(data || []) });
+  }
+  if (mode === "suspects") {
+    if (!bc) return NextResponse.json({ ok: false, message: "방송을 골라 주세요." }, { status: 400 });
+    const w = await broadcastWindow(sb, bc);
+    if (!w) return NextResponse.json({ ok: false, message: "방송을 못 찾았어요." }, { status: 404 });
+    const msgs = siteRowsToMsgs(await fetchAll(() => sb.from(SITE_CHAT_TABLE).select(SITE_CHAT_COLS).eq("broadcast_id", bc).order("id", { ascending: true }))).filter((m) => m.order_like);
+    const orderRows = await ordersOfBroadcast(sb, w);
+    const orderNicks = [...new Set(orderRows.map((r: any) => String(r.youtube_nickname || "")).filter(Boolean))];
+    // 사이트 채팅은 카카오 계정이 붙어 있어 «그 계정 주문서가 있는지»로 정확히 본다
+    const orderChannelIds = [...new Set(orderRows.map((r: any) => String(r.kakao_id || "")).filter(Boolean))].map((k) => `k:${k}`);
+    const suspects = findSuspects({ messages: msgs, orderNicks, orderChannelIds })
+      .map((s) => ({ ...s, kakaoId: s.channelId?.startsWith("k:") ? s.channelId.slice(2) : null }));
+    return NextResponse.json({ ok: true, suspects, orderLikeCount: msgs.length, orderCount: groupOrders(orderRows).length });
+  }
+  return NextResponse.json({ ok: false, message: "알 수 없는 요청" }, { status: 400 });
+}
+
 export async function GET(request: NextRequest) {
   const session = await verifyAdminSessionFromRequest(request);
   if (!session) return NextResponse.json({ ok: false, message: "관리자 로그인이 필요합니다." }, { status: 401 });
@@ -78,6 +152,8 @@ export async function GET(request: NextRequest) {
     const sp = new URL(request.url).searchParams;
     const mode = String(sp.get("mode") || "broadcasts");
     const bc = String(sp.get("bc") || "").trim();
+    const site = sp.get("src") === "site";
+    const kakao = String(sp.get("k") || "").trim().slice(0, 40);
     const sb = admin();
 
     if (mode === "broadcasts") {
@@ -88,13 +164,18 @@ export async function GET(request: NextRequest) {
         const { count } = await sb.from(YOUTUBE_CHAT_LOG_TABLE).select("id", { count: "exact", head: true }).eq("broadcast_id", b.id);
         return Number(count) || 0;
       }));
+      const siteCounts = await Promise.all(list.map(async (b: any) => {
+        const { count } = await sb.from(SITE_CHAT_TABLE).select("id", { count: "exact", head: true }).eq("broadcast_id", b.id);
+        return Number(count) || 0;
+      }));
       return NextResponse.json({
         ok: true,
-        broadcasts: list.map((b: any, i: number) => ({ id: b.id, title: String(b.public_title || ""), startedAt: b.started_at, endedAt: b.ended_at, live: b.status === "ON", chatCount: counts[i] })),
+        broadcasts: list.map((b: any, i: number) => ({ id: b.id, title: String(b.public_title || ""), startedAt: b.started_at, endedAt: b.ended_at, live: b.status === "ON", chatCount: counts[i], siteCount: siteCounts[i] })),
       });
     }
 
     if (bc && !isUuid(bc)) return NextResponse.json({ ok: false, message: "방송 번호가 이상해요." }, { status: 400 });
+    if (site) return await siteMode(sb, mode, bc, kakao, sp);
 
     if (mode === "chat") {
       const q = String(sp.get("q") || "").trim().replace(/^@+/, "").slice(0, 40);
@@ -133,7 +214,15 @@ export async function GET(request: NextRequest) {
         const { data: bs } = await sb.from("broadcasts").select("id,public_title,started_at").in("id", bcIds);
         for (const b of bs || []) broadcasts[String(b.id)] = { title: String(b.public_title || ""), startedAt: b.started_at || null };
       }
-      return NextResponse.json({ ok: true, messages: rows, orders, broadcasts, similar, truncated: rows.length >= (q ? 3000 : 6000) });
+      // 주문상세에서 열었으면(k) 그 카카오 계정의 사이트 채팅 수도 같이 — 칸 이름에 숫자 표시용
+      let siteCount: number | null = null;
+      if (kakao) {
+        let c = sb.from(SITE_CHAT_TABLE).select("id", { count: "exact", head: true }).eq("kakao_id", kakao);
+        if (bc) c = c.eq("broadcast_id", bc);
+        const { count } = await c;
+        siteCount = Number(count) || 0;
+      }
+      return NextResponse.json({ ok: true, messages: rows, orders, broadcasts, similar, siteCount, truncated: rows.length >= (q ? 3000 : 6000) });
     }
 
     if (mode === "around") {

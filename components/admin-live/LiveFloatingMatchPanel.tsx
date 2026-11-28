@@ -143,7 +143,7 @@ export default function LiveFloatingMatchPanel({
       setMatchSaving(false);
       void Promise.all([onMatched(), loadShortages()]);
     } catch (e: any) {
-      showAdminToast(`추가 입금 연결 실패: ${e?.message ?? e}`, "error");
+      showAdminToast(`추가 입금 연결 실패\n${e?.message ?? e}`, "error");
     } finally {
       setMatchSaving(false);
     }
@@ -303,7 +303,7 @@ export default function LiveFloatingMatchPanel({
       setSelectedDepIds(new Set());
       await onMatched();
     } catch (e: any) {
-      showAdminToast(`오류: ${e?.message ?? e}`, "error");
+      showAdminToast(`입금확인 실패\n${e?.message ?? e}`, "error");
     } finally {
       setMatchSaving(false);
     }
@@ -325,7 +325,7 @@ export default function LiveFloatingMatchPanel({
       setSelectedDepIds(new Set());
       await onMatched();
     } catch (e: any) {
-      showAdminToast(`오류: ${e?.message ?? e}`, "error");
+      showAdminToast(`수동 입금확인 실패\n${e?.message ?? e}`, "error");
     } finally {
       setMatchSaving(false);
     }
@@ -351,7 +351,7 @@ export default function LiveFloatingMatchPanel({
       setSettleOpenId(null);
       await onMatched();
     } catch (e: any) {
-      showAdminToast(`정리 실패: ${e?.message ?? e}`, "error");
+      showAdminToast(`정리 실패\n${e?.message ?? e}`, "error");
     } finally {
       setMatchSaving(false);
     }
@@ -394,7 +394,7 @@ export default function LiveFloatingMatchPanel({
       setBulkSettleOpen(false);
       await onMatched();
     } catch (e: any) {
-      showAdminToast(`정리 실패: ${e?.message ?? e}`, "error");
+      showAdminToast(`정리 실패\n${e?.message ?? e}`, "error");
     } finally {
       setMatchSaving(false);
     }
@@ -419,7 +419,7 @@ export default function LiveFloatingMatchPanel({
       showAdminToast("입금 확인 완료 ", "success");
       await onMatched();
     } catch (e: any) {
-      showAdminToast(`오류: ${e?.message ?? e}`, "error");
+      showAdminToast(`입금확인 실패\n${e?.message ?? e}`, "error");
     } finally {
       setMatchSaving(false);
     }

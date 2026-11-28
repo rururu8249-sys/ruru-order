@@ -8,17 +8,17 @@ import YoutubeChatLogPanel from "./YoutubeChatLogPanel";
 
 export const OPEN_CHAT_LOG_EVENT = "ruru-open-chat-log";
 
-export function openChatLog(nickname: string, broadcastId?: string | null) {
+export function openChatLog(nickname: string, broadcastId?: string | null, kakaoId?: string | null) {
   if (typeof window === "undefined") return;
-  window.dispatchEvent(new CustomEvent(OPEN_CHAT_LOG_EVENT, { detail: { nickname, broadcastId: broadcastId || "" } }));
+  window.dispatchEvent(new CustomEvent(OPEN_CHAT_LOG_EVENT, { detail: { nickname, broadcastId: broadcastId || "", kakaoId: kakaoId || "" } }));
 }
 
 export default function YoutubeChatLogDrawer() {
-  const [open, setOpen] = useState<{ nick: string; bc: string; key: number } | null>(null);
+  const [open, setOpen] = useState<{ nick: string; bc: string; kakao: string; key: number } | null>(null);
   useEffect(() => {
     const on = (e: Event) => {
       const d = (e as CustomEvent).detail || {};
-      setOpen({ nick: String(d.nickname || ""), bc: String(d.broadcastId || ""), key: Date.now() });
+      setOpen({ nick: String(d.nickname || ""), bc: String(d.broadcastId || ""), kakao: String(d.kakaoId || ""), key: Date.now() });
     };
     window.addEventListener(OPEN_CHAT_LOG_EVENT, on);
     return () => window.removeEventListener(OPEN_CHAT_LOG_EVENT, on);
@@ -27,7 +27,7 @@ export default function YoutubeChatLogDrawer() {
   return (
     <AdminLiveSideDrawer title="채팅 기록" width={560} onClose={() => setOpen(null)}>
       <div className="p-4">
-        <YoutubeChatLogPanel key={open.key} initialNick={open.nick} initialBroadcastId={open.bc} />
+        <YoutubeChatLogPanel key={open.key} initialNick={open.nick} initialBroadcastId={open.bc} initialKakaoId={open.kakao} />
       </div>
     </AdminLiveSideDrawer>
   );

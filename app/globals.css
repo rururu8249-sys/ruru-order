@@ -241,9 +241,10 @@ body {
 /* 예전 9~10px은 작아서 안 읽힌다 → 공통 최소 11px */
 .ruru-event-sian .note, .ruru-product-sian .note { font-size: 12px; font-weight: 700; color: var(--mut2); }
 
-.ruru-event-sian .nick { font-size: 11px; font-weight: 700; background: var(--rose-bg); color: var(--rose); padding: 3px 10px; border-radius: 999px; cursor: pointer; transition: opacity .15s; }
+/* 당첨 고정 이름 칩 — DESIGN-ADMIN 칩(13px·36px·회색 바탕, 고른 것 검정) 2026-11-29 */
+.ruru-event-sian .nick { display: inline-flex; align-items: center; min-height: 36px; font-size: 13px; font-weight: 600; background: var(--color-surface-2); color: var(--color-ink); padding: 0 12px; border-radius: 999px; cursor: pointer; transition: opacity .15s; }
 .ruru-event-sian .nick:hover { opacity: .85; }
-.ruru-event-sian .nick.win { background: var(--rose); color: #fff; }
+.ruru-event-sian .nick.win { background: var(--color-ink); color: #fff; }
 .ruru-event-sian .nick.out { background: var(--color-surface-2); color: var(--color-ink-mute); text-decoration: line-through; }
 
 .ruru-event-sian .tog, .ruru-product-sian .tog { width: 28px; height: 16px; border-radius: 999px; position: relative; display: inline-block; flex-shrink: 0; transition: background-color .15s; }

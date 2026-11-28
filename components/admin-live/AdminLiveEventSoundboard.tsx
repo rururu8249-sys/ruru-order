@@ -74,7 +74,7 @@ export default function AdminLiveEventSoundboard({ kind }: { kind: "survival" | 
         <span style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: "4px" }}>
           <span className="note" style={{ fontSize: "12px" }}>볼륨 {volume}%</span>
           <input type="range" min={0} max={100} value={volume} onChange={(e) => setVolume(Number(e.target.value))} style={{ width: "90px" }} />
-          <button className="btn" style={{ height: "auto", padding: "4px 8px", fontSize: "12px" }} onClick={stopAll} disabled={!playingKey}>⏹ 정지</button>
+          <button className="btn" style={{ height: "36px", padding: "0 12px", fontSize: "13px" }} onClick={stopAll} disabled={!playingKey}>소리 멈춤</button>
         </span>
       </div>
       <div style={{ display: "flex", flexWrap: "wrap", gap: "6px" }}>

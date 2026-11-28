@@ -15,6 +15,12 @@ const T = {
     { id: 11, order_lookup_code: "RURU-2", youtube_nickname: "다른이름", customer_name: "박", kakao_id: "k9", customer_phone: "01099998888", product_name: "MX-101", color: "", size: "", qty: 1, created_at: "2026-11-27T12:40:00Z", admin_order_status_v2: "미입금", payment_method: "무통장입금", broadcast_id: null, is_deleted: false },
   ],
   customers: [{ youtube_channel_id: "UC4", kakao_id: "k9", customer_phone: "01099998888" }],
+  // [2026-11-29] 사이트 채팅 — k1 은 닉네임을 바꿔 썼지만 같은 카카오 계정(주문 있음)
+  live_chat_messages: [
+    { id: 101, broadcast_id: "11111111-1111-1111-1111-111111111111", kakao_id: "k1", nickname: "새닉네임", body: "509 블랙 M 저요", created_at: "2026-11-27T12:00:30Z", hidden_at: null, hidden_by: null, badge: null, avatar_url: null, bot_ref: null },
+    { id: 102, broadcast_id: "11111111-1111-1111-1111-111111111111", kakao_id: "k5", nickname: "사이트손님", body: "MX-102 주세요", created_at: "2026-11-27T12:01:30Z", hidden_at: "2026-11-27T12:02:00Z", hidden_by: "author", badge: null, avatar_url: null, bot_ref: null },
+    { id: 103, broadcast_id: "11111111-1111-1111-1111-111111111111", kakao_id: "k7", nickname: "루루동이", body: "/509", created_at: "2026-11-27T12:01:40Z", hidden_at: "2026-11-27T12:01:40Z", hidden_by: "command", badge: "crown", avatar_url: null, bot_ref: null },
+  ],
 };
 let writes = 0;
 function qb(table) {
@@ -73,6 +79,27 @@ assert.deepEqual(r.body.messages.map((m) => m.message_id), ["a", "b", "c"], "앞
 
 r = await call(`?mode=suspects&bc=${BC}`);
 assert.deepEqual(r.body.suspects.map((s) => s.author), ["@꽃님"], "루루맘=주문 있음, 채널손님=채널로 이어진 주문 있음, 수다=주문 같은 말 아님");
+
+// 사이트 채팅 — 카카오 계정으로 그 사람 글 + 주문서(닉네임 달라도)
+r = await call("");
+assert.equal(r.body.broadcasts[0].siteCount, 3);
+r = await call(`?mode=chat&src=site&bc=${BC}&k=k1&q=루루맘`);
+assert.deepEqual(r.body.messages.map((m) => m.message_id), ["s101"], "카카오 계정 글만");
+assert.equal(r.body.messages[0].author_name, "새닉네임");
+assert.equal(r.body.orders.length, 1); assert.equal(r.body.orders[0].code, "RURU-1", "닉네임 달라도 같은 계정 주문서");
+r = await call(`?mode=chat&src=site&bc=${BC}`);
+assert.deepEqual(r.body.messages.map((m) => m.message_id), ["s101", "s102"], "관리자 명령 글은 안 보임");
+assert.equal(r.body.messages[1].deleted, "손님이 지운 글", "지운 글도 표시");
+assert.equal(JSON.stringify(r.body).includes("k5"), true, "같은 사람 묶음 키(k:)는 있음");
+r = await call(`?mode=chat&src=site&q=사이트`);
+assert.deepEqual(r.body.messages.map((m) => m.message_id), ["s102"], "닉네임으로도 찾음");
+r = await call(`?mode=around&src=site&bc=${BC}&at=2026-11-27T12:01:00Z`);
+assert.deepEqual(r.body.messages.map((m) => m.message_id), ["s101", "s102"], "사이트 앞뒤 3분");
+r = await call(`?mode=suspects&src=site&bc=${BC}`);
+assert.deepEqual(r.body.suspects.map((s) => s.author), ["사이트손님"], "k1=계정 주문 있음 → 빠짐, k5=주문서 없음");
+assert.equal(r.body.suspects[0].kakaoId, "k5");
+r = await call(`?mode=chat&bc=${BC}&q=루루맘&k=k1`);
+assert.equal(r.body.siteCount, 1, "유튜브 칸에서도 그 계정 사이트 채팅 수");
 
 assert.equal((await call(`?mode=chat&bc=nope`)).status, 400);
 assert.equal(writes, 0, "읽기만");

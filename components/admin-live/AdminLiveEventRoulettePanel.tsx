@@ -1689,7 +1689,7 @@ export default function AdminLiveEventRoulettePanel({
                       </label>
                       {/* [2026-09-08] 구매 응모권 — 실제로 서버에 전달되어 추첨 확률이 된다 */}
                       <div style={{ background: "#F5F5F5", borderRadius: "8px", padding: "12px" }}>
-                        <button type="button" role="switch" aria-checked={ticketEnabled} onClick={() => { ticketTouchedRef.current = true; setTicketEnabled((v) => !v); }} style={{ display: "flex", width: "100%", alignItems: "center", gap: "8px", border: 0, background: "transparent", padding: 0, fontSize: "14px", fontWeight: 700, color: "#111111", textAlign: "left" }}>
+                        <button type="button" role="switch" aria-checked={ticketEnabled} onClick={() => { ticketTouchedRef.current = true; setTicketEnabled((v) => !v); }} style={{ display: "flex", width: "100%", minHeight: "40px", alignItems: "center", gap: "8px", border: 0, background: "transparent", padding: 0, fontSize: "14px", fontWeight: 700, color: "#111111", textAlign: "left" }}>
                           <span style={{ flex: 1 }}>많이 산 손님 · 단골 당첨 확률 올리기</span>
                           <span style={{ width: "40px", height: "24px", borderRadius: "999px", background: ticketEnabled ? "#007D48" : "#CACACB", position: "relative", display: "inline-block", flexShrink: 0 }}><span style={{ position: "absolute", left: ticketEnabled ? "19px" : "3px", top: "3px", width: "18px", height: "18px", borderRadius: "50%", background: "#FFFFFF" }} /></span>
                         </button>
@@ -1763,18 +1763,18 @@ export default function AdminLiveEventRoulettePanel({
                 <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap", marginBottom: "8px" }}>
                   <span className="seclabel" style={{ margin: 0 }}>이벤트 목록 <span className="note">지난 기록</span></span>
                   {periodChips.map((chip) => (
-                    <span key={chip.key} className="badge" style={{ cursor: "pointer", padding: "4px 8px", border: "1px solid var(--bd)", background: listPeriod === chip.key ? "var(--rose)" : "var(--color-surface)", color: listPeriod === chip.key ? "#fff" : "var(--mut)" }} onClick={() => setListPeriod(chip.key)}>{chip.label}</span>
+                    <button type="button" key={chip.key} aria-pressed={listPeriod === chip.key} style={{ height: "36px", padding: "0 16px", borderRadius: "999px", border: listPeriod === chip.key ? "1px solid #111111" : "1px solid #CACACB", background: listPeriod === chip.key ? "#111111" : "#FFFFFF", color: listPeriod === chip.key ? "#FFFFFF" : "#39393B", fontSize: "13px", fontWeight: 600, cursor: "pointer" }} onClick={() => setListPeriod(chip.key)}>{chip.label}</button>
                   ))}
                   {listPeriod === "date" ? (
-                    <input type="date" className="ipt" style={{ height: "32px" }} value={listDate} onChange={(e) => setListDate(e.target.value)} />
+                    <input type="date" className="ipt" style={{ height: "36px" }} value={listDate} onChange={(e) => setListDate(e.target.value)} />
                   ) : null}
                   <span style={{ marginLeft: "auto", display: "flex", gap: "4px" }}>
-                    <button className="btn" style={{ height: "32px", padding: "0 12px" }} onClick={() => void loadEventsAndWinners()}>새로고침</button>
-                    <button className="btn" style={{ height: "32px", padding: "0 12px" }} onClick={() => void deleteAllTestRecords()}>테스트정리</button>
+                    <button className="btn" style={{ height: "36px", padding: "0 12px" }} onClick={() => void loadEventsAndWinners()}>새로고침</button>
+                    <button className="btn" style={{ height: "36px", padding: "0 12px" }} onClick={() => void deleteAllTestRecords()}>테스트 기록 정리</button>
                   </span>
                 </div>
                 {filteredWinners.length === 0 ? (
-                  <div className="note" style={{ textAlign: "center", padding: "20px 0" }}>해당 기간 당첨 기록이 없습니다. 위 기간 버튼을 「이번달」로 바꿔보세요.</div>
+                  <div className="note" style={{ textAlign: "center", padding: "20px 0" }}>이 기간엔 당첨 기록이 없어요. 위에서 「이번달」을 눌러 보세요.</div>
                 ) : (
                   filteredWinners.map((w) => (
                     <div key={`winner-${w.id}`} className="row">

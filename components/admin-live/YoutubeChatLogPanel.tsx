@@ -4,13 +4,15 @@
 //   방송 고르기 + 닉네임 검색(그 사람 말만) + 보기 칩 [전체 대화 · 주문 같은 말 · 의심 N]
 //   주문 같은 말 = 연한 주황 줄 + 근거 낱말 굵게(강조용, 판정 아님). 줄 누르면 그 글 앞뒤 3분 대화.
 //   닉네임을 찾으면 그 닉네임 주문서도 같이 보여 줌(있다/없다 바로 비교). 읽기만, 돈·주문 무접촉.
+//   [2026-11-29] 맨 위 「유튜브 채팅 / 사이트 채팅」 — 사이트 채팅은 카카오 계정으로 주문서와 바로 이어짐, 지운 글도 표시.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { orderLikeReasons } from "@/lib/youtubeChatLog";
 
-type Bc = { id: string; title: string; startedAt: string | null; endedAt: string | null; live: boolean; chatCount: number };
-type Msg = { message_id: string; broadcast_id: string | null; channel_id: string | null; author_name: string; is_owner: boolean; is_bot: boolean; message: string; order_like: boolean; published_at: string };
+type Bc = { id: string; title: string; startedAt: string | null; endedAt: string | null; live: boolean; chatCount: number; siteCount?: number };
+type Msg = { message_id: string; broadcast_id: string | null; channel_id: string | null; author_name: string; is_owner: boolean; is_bot: boolean; message: string; order_like: boolean; published_at: string; who?: string; deleted?: string };
+type Src = "youtube" | "site";
 type OrderGroup = { code: string; nickname: string; name: string; createdAt: string; status: string; payment: string; items: string[] };
-type Suspect = { author: string; channelId: string | null; orderLikeCount: number; firstAt: string; lastAt: string; samples: string[]; similar: string[] };
+type Suspect = { author: string; channelId: string | null; kakaoId?: string | null; orderLikeCount: number; firstAt: string; lastAt: string; samples: string[]; similar: string[] };
 type View = "all" | "order" | "suspect";
 
 const KST = { timeZone: "Asia/Seoul" } as const;
@@ -29,7 +31,7 @@ function Highlighted({ text, words }: { text: string; words: string[] }) {
 
 function MsgRow({ m, focus, onOpen }: { m: Msg; focus?: boolean; onOpen?: () => void }) {
   const r = m.order_like ? orderLikeReasons(m.message) : { orderLike: false, reasons: [] as string[] };
-  const who = m.is_owner ? "사장님" : m.is_bot ? "알림" : "";
+  const who = m.who !== undefined ? m.who : m.is_owner ? "사장님" : m.is_bot ? "알림" : "";
   return (
     <button type="button" onClick={onOpen} disabled={!onOpen}
       className={`relative grid w-full grid-cols-[72px_minmax(0,140px)_1fr] items-start gap-3 px-4 py-2 text-left text-[13px] max-sm:grid-cols-[60px_1fr] ${m.order_like ? "bg-warn-bg" : focus ? "bg-surface-2" : "hover:bg-surface-2"} ${onOpen ? "cursor-pointer" : "cursor-default"}`}>
@@ -39,15 +41,21 @@ function MsgRow({ m, focus, onOpen }: { m: Msg; focus?: boolean; onOpen?: () => 
       <span className={`truncate font-semibold max-sm:col-start-2 ${m.is_owner || m.is_bot ? "text-ink-mute" : "text-ink"}`}>
         {m.author_name || "(이름 없음)"}{who ? <span className="ml-1 text-xs font-normal">· {who}</span> : null}
       </span>
-      <span className={`break-words max-sm:col-span-2 ${m.is_bot ? "text-ink-mute" : "text-ink-soft"}`}>
-        <Highlighted text={m.message} words={r.reasons} />
+      <span className={`break-words max-sm:col-span-2 ${m.is_bot || m.deleted ? "text-ink-mute" : "text-ink-soft"}`}>
+        {m.deleted ? <span className="mr-2 inline-flex h-6 items-center rounded-lg border border-line bg-surface px-2 align-middle text-xs font-semibold text-ink-mute">{m.deleted}</span> : null}
+        <span className={m.deleted ? "line-through decoration-ink-mute/50" : ""}><Highlighted text={m.message} words={r.reasons} /></span>
         {m.order_like ? <span className="ml-2 inline-flex h-6 items-center rounded-lg bg-surface px-2 align-middle text-xs font-semibold text-warn-tx">주문 같은 말</span> : null}
       </span>
     </button>
   );
 }
 
-export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcastId = "" }: { initialNick?: string; initialBroadcastId?: string }) {
+export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcastId = "", initialKakaoId = "" }: { initialNick?: string; initialBroadcastId?: string; initialKakaoId?: string }) {
+  const [src, setSrc] = useState<Src>("youtube");
+  // 주문상세에서 열면 그 주문의 카카오 계정 — 닉네임 칸을 고치기 전까지만 «그 계정 기준»으로 찾음
+  const [kakao, setKakao] = useState(initialKakaoId.trim());
+  const kakaoNickRef = useRef(initialNick.trim().replace(/^@+/, ""));
+  const [siteCountForKakao, setSiteCountForKakao] = useState<number | null>(null);
   const [bcs, setBcs] = useState<Bc[] | null>(null);
   const [bc, setBc] = useState(initialBroadcastId);
   const [q, setQ] = useState(initialNick.replace(/^@+/, ""));
@@ -82,6 +90,7 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
   useEffect(() => {
     const t = setTimeout(() => {
       const v = qLive.trim().replace(/^@+/, "");
+      if (v !== kakaoNickRef.current) setKakao("");
       setQ(v);
       if (!chipPickRef.current) setOrderQ(v);
       chipPickRef.current = false;
@@ -91,11 +100,13 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
   const pickSimilar = (author: string) => { chipPickRef.current = true; setQLive(author.replace(/^@+/, "")); setView("all"); };
 
   const load = useCallback(async () => {
-    if (!bc && !q) { setMsgs([]); setOrders(null); return; }
+    if (!bc && !q && !(src === "site" && kakao)) { setMsgs([]); setOrders(null); return; }
     const id = ++reqRef.current;
     setLoading(true); setErr(""); setAround(null);
     try {
       const p = new URLSearchParams({ mode: "chat" });
+      if (src === "site") p.set("src", "site");
+      if (kakao) p.set("k", kakao);
       if (bc) p.set("bc", bc);
       if (q) p.set("q", q);
       if (q && orderQ && orderQ !== q) p.set("oq", orderQ);
@@ -103,7 +114,8 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
       if (id !== reqRef.current) return;
       if (!j?.ok) throw new Error(j?.message || "불러오지 못했어요");
       setMsgs(j.messages || []);
-      setOrders(q ? j.orders || [] : null);
+      setOrders(q || (src === "site" && kakao) ? j.orders || [] : null);
+      if (src === "youtube" && typeof j.siteCount === "number") setSiteCountForKakao(j.siteCount);
       setSimilar(Array.isArray(j.similar) ? j.similar : []);
       setBcNames(j.broadcasts || {});
     } catch (e) {
@@ -111,7 +123,7 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
     } finally {
       if (id === reqRef.current) setLoading(false);
     }
-  }, [bc, q, orderQ]);
+  }, [bc, q, orderQ, src, kakao]);
   useEffect(() => { void load(); }, [load]);
 
   // 의심 목록(방송 바뀔 때)
@@ -119,18 +131,18 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
     setSuspects(null);
     if (!bc) return;
     let off = false;
-    fetch(`/api/admin-live/youtube-chat-log?mode=suspects&bc=${encodeURIComponent(bc)}`, { cache: "no-store" }).then((r) => r.json())
+    fetch(`/api/admin-live/youtube-chat-log?mode=suspects&bc=${encodeURIComponent(bc)}${src === "site" ? "&src=site" : ""}`, { cache: "no-store" }).then((r) => r.json())
       .then((j) => { if (!off) setSuspects(j?.ok ? j.suspects || [] : []); }).catch(() => { if (!off) setSuspects([]); });
     return () => { off = true; };
-  }, [bc]);
+  }, [bc, src]);
 
   const openAround = useCallback(async (m: Msg) => {
     if (around?.id === m.message_id) { setAround(null); return; }
     const b = m.broadcast_id || bc;
     if (!b) return;
-    const j = await fetch(`/api/admin-live/youtube-chat-log?mode=around&bc=${encodeURIComponent(b)}&at=${encodeURIComponent(m.published_at)}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
+    const j = await fetch(`/api/admin-live/youtube-chat-log?mode=around&bc=${encodeURIComponent(b)}&at=${encodeURIComponent(m.published_at)}${src === "site" ? "&src=site" : ""}`, { cache: "no-store" }).then((r) => r.json()).catch(() => null);
     setAround({ id: m.message_id, list: j?.ok ? j.messages || [] : [] });
-  }, [around, bc]);
+  }, [around, bc, src]);
 
   const shown = useMemo(() => (view === "order" ? msgs.filter((m) => m.order_like) : msgs), [msgs, view]);
   const orderLikeN = useMemo(() => msgs.filter((m) => m.order_like).length, [msgs]);
@@ -154,14 +166,29 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
 
   const chip = (on: boolean) => `inline-flex h-9 shrink-0 items-center rounded-full border px-3 text-sm ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:bg-surface-2"}`;
 
+  const switchSrc = (v: Src) => { if (v === src) return; setSrc(v); setView("all"); setMsgs([]); setAround(null); setSimilar([]); };
+  const selBc = (bcs || []).find((b) => b.id === bc);
+  const siteTabN = kakao && siteCountForKakao !== null ? siteCountForKakao : selBc?.siteCount;
+  const ytTabN = selBc?.chatCount;
+
   return (
     <div className="flex flex-col gap-3">
+      {/* [2026-11-29] 어느 채팅을 볼지 — 밑줄 탭 */}
+      <div role="tablist" aria-label="채팅 종류" className="flex gap-4 border-b border-line-soft">
+        {([["youtube", "유튜브 채팅", ytTabN], ["site", "사이트 채팅", siteTabN]] as const).map(([k, label, n]) => (
+          <button key={k} type="button" role="tab" aria-selected={src === k} onClick={() => switchSrc(k)}
+            className={`-mb-px inline-flex h-10 items-center gap-1.5 border-b-2 px-1 text-sm font-semibold ${src === k ? "border-ink text-ink" : "border-transparent text-ink-mute hover:text-ink"}`}>
+            {label}{typeof n === "number" ? <span className="tabular-nums text-xs font-normal">{n}</span> : null}
+          </button>
+        ))}
+      </div>
+      {src === "site" && kakao ? <p className="text-[13px] text-ink-mute">이 주문의 카카오 계정으로 찾았어요 · 닉네임을 바꿨어도 같은 사람이에요</p> : null}
       {/* 필터 한 줄: 방송 · 닉네임 · 보기 칩 */}
       <div className="flex flex-wrap items-center gap-2">
         <select value={bc} onChange={(e) => { setBc(e.target.value); setView("all"); }} aria-label="방송"
           className="h-9 min-w-0 max-w-full rounded-lg border border-line bg-surface px-2 text-sm text-ink sm:max-w-[320px]">
           <option value="">모든 방송(닉네임으로 찾기)</option>
-          {(bcs || []).map((b) => <option key={b.id} value={b.id}>{bcLabel(b)} · 채팅 {b.chatCount}</option>)}
+          {(bcs || []).map((b) => <option key={b.id} value={b.id}>{bcLabel(b)} · 채팅 {src === "site" ? b.siteCount ?? 0 : b.chatCount}</option>)}
         </select>
         <input value={qLive} onChange={(e) => setQLive(e.target.value)} placeholder="닉네임 검색" aria-label="닉네임 검색"
           className="h-9 min-w-[160px] flex-1 rounded-lg border border-line bg-surface px-3 text-base text-ink sm:text-sm" />
@@ -198,10 +225,10 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
       ) : null}
 
       {/* 닉네임으로 찾으면: 그 닉네임 주문서 */}
-      {q && orders && view !== "suspect" ? (
+      {(q || (src === "site" && kakao)) && orders && view !== "suspect" ? (
         <div className="rounded-xl border border-line bg-surface">
-          <div className="border-b border-line-soft px-4 py-2 text-sm font-bold text-ink">「{orderQ || q}」 주문서 {orders.length}건{bc ? " · 이 방송" : ""}</div>
-          {orders.length === 0 ? <p className="px-4 py-3 text-[13px] text-warn-tx">이 닉네임으로 낸 주문서가 없어요 — 닉네임을 바꿨을 수 있으니 이름으로도 찾아보세요.</p> : (
+          <div className="border-b border-line-soft px-4 py-2 text-sm font-bold text-ink">{src === "site" && kakao ? "이 카카오 계정" : `「${orderQ || q}」`} 주문서 {orders.length}건{bc ? " · 이 방송" : ""}</div>
+          {orders.length === 0 ? <p className="px-4 py-3 text-[13px] text-warn-tx">{src === "site" && kakao ? "이 계정으로 낸 주문서가 없어요." : "이 닉네임으로 낸 주문서가 없어요 — 닉네임을 바꿨을 수 있으니 이름으로도 찾아보세요."}</p> : (
             <ul className="divide-y divide-line-soft">
               {orders.map((o) => (
                 <li key={o.code} className="grid grid-cols-[1fr_auto] gap-2 px-4 py-2 text-[13px]">
@@ -231,7 +258,7 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
                       <div className="truncate text-[13px] text-ink-soft">{s.samples.join(" / ")}</div>
                       {s.similar.length ? <div className="text-xs text-warn-tx">비슷한 주문 닉네임: {s.similar.join(", ")}</div> : null}
                     </div>
-                    <button type="button" onClick={() => { setQLive(s.author.replace(/^@+/, "")); setView("all"); }}
+                    <button type="button" onClick={() => { if (src === "site" && s.kakaoId) { kakaoNickRef.current = s.author.replace(/^@+/, ""); setKakao(s.kakaoId); } setQLive(s.author.replace(/^@+/, "")); setView("all"); }}
                       className="h-9 shrink-0 rounded-lg border border-line bg-surface px-3 text-sm text-ink hover:bg-surface-2">대화 보기</button>
                   </li>
                 ))}
@@ -241,8 +268,8 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
       ) : (
         <div className="overflow-hidden rounded-xl border border-line bg-surface">
           {loading && !msgs.length ? <p className="px-4 py-6 text-[13px] text-ink-mute">불러오는 중…</p>
-            : !bc && !q ? <p className="px-4 py-6 text-[13px] text-ink-mute">방송을 고르거나 닉네임을 적어 주세요.</p>
-            : shown.length === 0 ? <p className="px-4 py-6 text-[13px] text-ink-mute">{q ? `「${q}」 채팅이 없어요 — 닉네임 일부만 적어도 찾아요.` : "저장된 채팅이 없어요 — 방송 중 1분마다 쌓여요."}</p> : (
+            : !bc && !q && !(src === "site" && kakao) ? <p className="px-4 py-6 text-[13px] text-ink-mute">방송을 고르거나 닉네임을 적어 주세요.</p>
+            : shown.length === 0 ? <p className="px-4 py-6 text-[13px] text-ink-mute">{src === "site" ? (kakao ? "이 손님이 이 방송 사이트 채팅에 쓴 글이 없어요 — 「유튜브 채팅」 칸도 보세요." : q ? `「${q}」 사이트 채팅이 없어요 — 닉네임 일부만 적어도 찾아요.` : "이 방송엔 사이트 채팅 글이 없어요.") : q ? `「${q}」 채팅이 없어요 — 닉네임 일부만 적어도 찾아요.` : "저장된 채팅이 없어요 — 방송 중 1분마다 쌓여요."}</p> : (
               groups.map((g) => (
                 <div key={g.bc || "none"}>
                   {!bc ? <div className="sticky top-0 z-[1] border-b border-line-soft bg-surface-2 px-4 py-1.5 text-xs font-semibold text-ink-soft">{bcTitle.get(g.bc) || "방송"}</div> : null}
