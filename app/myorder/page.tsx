@@ -37,7 +37,7 @@ import { useGuideBank, useShopInfo } from "@/lib/useShopInfo";
 import { pendingOrderGuideBank } from "@/lib/shopInfo";
 import { useCustomerUiStage } from "@/lib/useCustomerUiStage";
 
-const FOOTER_TEXT = "© since 2024 루루동이 | All Rights Reserved.";
+const FOOTER_TEXT = "© 2024 루루동이. All rights reserved.";
 // [2026-09-08] BANK_NAME/BANK_ACCOUNT/BANK_HOLDER 는 MyOrderPage 안에서 useShopInfo() 로 받는다.
 
 // [㊲] 「주문취소」 필터 추가 — 취소·환불이 예전엔 입금대기에 섞였다.

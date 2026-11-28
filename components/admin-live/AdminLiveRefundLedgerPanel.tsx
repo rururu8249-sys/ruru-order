@@ -568,8 +568,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               </section>
             ) : null}
 
-            {/* 반품 날짜 */}
-            {!isEtc ? (
+            {/* 반품 날짜 — [2026-11-29] 둘 다 비었으면(주문취소·품절 환불처럼 받을 물건이 없는 건) 줄 자체를 숨김. 「정보 수정」 에서 넣을 수 있음 */}
+            {!isEtc && (returnRequestedOn || returnReceivedOn) ? (
               <section className="py-3 text-[13px] text-ink-soft">
                 반품 접수 <b className="text-ink">{returnRequestedOn ? dateShortKo(returnRequestedOn) : "—"}</b>
                 <span className="mx-2 text-line">|</span>

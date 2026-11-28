@@ -285,7 +285,7 @@ const resolveShippingGroupFromValue = resolveShippingGroup;
 // [㊲] /myorder 와 같은 필터 이름(입금대기·입금확인) — lib/customerOrderStatusView
 const ORDER_LOOKUP_FILTERS = CUSTOMER_ORDER_FILTERS;
 const ORDER_LOOKUP_PER_PAGE = 2;
-const FOOTER_TEXT = "© since 2024 루루동이 | All Rights Reserved.";
+const FOOTER_TEXT = "© 2024 루루동이. All rights reserved.";
 const MENU_ITEM_STYLE: CSSProperties = {
   display: "flex",
   alignItems: "center",
@@ -2846,7 +2846,7 @@ export default function OrderPage() {
       ]);
 
     if (error) {
-      console.log("설정 불러오기 오류", error.message);
+      console.warn("설정 불러오기 오류", error.message);
       // 일시적 지연이면 한 번만 다시 시도(직접입력 버튼이 계속 숨겨진 채로 남지 않게).
       if (!settingsRetriedRef.current) {
         settingsRetriedRef.current = true;
@@ -3131,7 +3131,7 @@ export default function OrderPage() {
       .limit(1000);
 
     if (error) {
-      console.log("등록상품 빠른선택 불러오기 오류", error.message);
+      console.warn("등록상품 빠른선택 불러오기 오류", error.message);
       setGroupBuyQuickProductsFromCatalog([]);
       return false;
     }
@@ -3220,7 +3220,7 @@ export default function OrderPage() {
     setLivePausedText(resolveLivePausedText(pausedTextSetting?.value));
 
     if (error) {
-      console.log("방송정보 불러오기 오류", error.message);
+      console.warn("방송정보 불러오기 오류", error.message);
       setBroadcast(null);
       setBroadcastProducts([]);
       setBroadcastLoaded(true);
@@ -3298,7 +3298,7 @@ export default function OrderPage() {
       .eq("broadcast_id", broadcastId);
 
     if (error) {
-      console.log("방송상품 불러오기 오류", error.message);
+      console.warn("방송상품 불러오기 오류", error.message);
       return false;
     }
 
@@ -3386,7 +3386,7 @@ export default function OrderPage() {
       .in("key", COMBINE_SHIPPING_SETTING_KEYS);
 
     if (error) {
-      console.log("합배송 설정 불러오기 오류", error.message);
+      console.warn("합배송 설정 불러오기 오류", error.message);
       throw new Error("배송비 확인을 위한 설정을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
     }
 
@@ -3566,7 +3566,7 @@ export default function OrderPage() {
     const { data, error } = await combineQuery.limit(100);
 
     if (error) {
-      console.log("기존 배송비 확인 오류", error.message);
+      console.warn("기존 배송비 확인 오류", error.message);
       throw new Error("배송비 확인을 위한 기존 주문을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
     }
     assertCurrentRequest();
@@ -3614,7 +3614,7 @@ export default function OrderPage() {
         .in("id", productIds);
 
       if (productError) {
-        console.log("배송비 상품유형 확인 오류", productError.message);
+        console.warn("배송비 상품유형 확인 오류", productError.message);
         throw new Error("배송비 확인을 위한 상품 배송유형을 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.");
       } else {
         (products || []).forEach((product: any) => {
@@ -10750,7 +10750,7 @@ export default function OrderPage() {
           <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer" className="underline underline-offset-2">Google 개인정보처리방침</a>
           이 함께 적용됩니다.
         </p>
-        © 2024 RURUDONGI. All rights reserved.
+        {FOOTER_TEXT}
       </footer>
     </OrderPageShell>
   );

@@ -212,7 +212,7 @@ export default function MemberRolesCard() {
         ) : null}
       </div>
 
-      <button type="button" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable} className="mt-4 text-[13px] font-semibold text-ink underline">{showTable ? "권한별로 되는 것 닫기" : "권한별로 되는 것 보기"}</button>
+      <button type="button" onClick={() => setShowTable((v) => !v)} aria-expanded={showTable} className="mt-2 inline-flex min-h-[36px] items-center text-[13px] font-semibold text-ink underline">{showTable ? "권한별로 되는 것 닫기" : "권한별로 되는 것 보기"}</button>
       {showTable ? (
         <div className="mt-2 overflow-x-auto rounded-lg border border-line">
           <table className="w-full min-w-[520px] text-[13px]">

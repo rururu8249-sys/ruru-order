@@ -518,9 +518,9 @@ export default function AdminLiveNoticePanel({ mode = "all" }: Props = {}) {
                   <button
                     type="button"
                     onClick={() => setPopupText((prev) => (prev.endsWith("\n") || prev === "" ? prev : prev + "\n") + "---\n")}
-                    className="shrink-0 rounded-full border border-line bg-surface px-3 py-1 text-[12px] font-semibold text-ink-soft"
+                    className="h-8 shrink-0 rounded-full border border-line bg-surface px-3 text-[12px] font-semibold text-ink-soft"
                   >
-                    ─ 구분선 넣기
+                    구분선 넣기
                   </button>
                 </div>
                 <textarea

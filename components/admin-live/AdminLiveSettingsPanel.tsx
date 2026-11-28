@@ -578,7 +578,7 @@ export default function AdminLiveSettingsPanel({ onOpenNotice, onOpenEvent, onNa
                 />
               </div>
 
-              <div className="mt-3 rounded-2xl border border-line bg-warn-bg px-4 py-3 text-[11px] font-bold leading-5 text-warn-tx">
+              <div className="mt-3 text-[12px] leading-5 text-ink-mute">
                 결제완료되면 자동으로 쌓여요. 손님에게 따로 알림 창은 안 떠요. 직접 주거나 빼려면 고객 › 회원 상세에서.
               </div>
             </div>

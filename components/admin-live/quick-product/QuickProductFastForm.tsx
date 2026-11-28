@@ -3192,8 +3192,8 @@ export default function QuickProductFastForm({
     const v2Input = "w-full h-11 rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus-visible:border-ink";
     const v2Switch = (on: boolean, onToggle: () => void, label: string, disabled = false) => (
       <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={disabled} onClick={onToggle}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${on ? "bg-ink" : "bg-line"} ${disabled ? "opacity-50" : ""}`}>
-        <span className={`absolute top-1 h-4 w-4 rounded-full bg-surface transition-all ${on ? "left-6" : "left-1"}`} />
+        className={`relative h-7 w-12 shrink-0 rounded-full transition ${on ? "bg-ink" : "bg-line"} ${disabled ? "opacity-50" : ""}`}>
+        <span className={`absolute top-1 h-5 w-5 rounded-full bg-surface transition-all ${on ? "left-6" : "left-1"}`} />
       </button>
     );
     const v2Row = (title: string, hint: string, control: React.ReactNode) => (
@@ -3357,9 +3357,9 @@ export default function QuickProductFastForm({
                   const on = category === c;
                   const isCustom = !PRESET_CATEGORIES.includes(c);
                   return (
-                    <span key={c} className={`inline-flex h-9 items-center gap-1 rounded-full border px-3 text-[13px] ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-soft"}`}>
-                      <button type="button" aria-pressed={on} onClick={() => setCategory((cur) => (cur === c ? "" : c))}>{c}</button>
-                      {isCustom ? <button type="button" aria-label={`${c} 삭제`} onClick={() => removeCustomCategory(c)} className="leading-none">×</button> : null}
+                    <span key={c} className={`inline-flex h-9 items-center rounded-full border text-[13px] ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-soft"}`}>
+                      <button type="button" aria-pressed={on} onClick={() => setCategory((cur) => (cur === c ? "" : c))} className={`inline-flex h-full items-center ${isCustom ? "pl-3 pr-1" : "px-3"}`}>{c}</button>
+                      {isCustom ? <button type="button" aria-label={`${c} 삭제`} onClick={() => removeCustomCategory(c)} className="inline-flex h-full items-center pl-1 pr-3 leading-none">×</button> : null}
                     </span>
                   );
                 })}

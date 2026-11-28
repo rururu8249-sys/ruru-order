@@ -81,9 +81,9 @@ export default function KakaoNotifyCard({ onDraftStateChange }: SettingsDraftPro
             </div>
             <p className="mt-1 text-[13px] text-ink-mute">{tpl.when}</p>
             <div className="mt-3 grid gap-1 text-[13px] text-ink-soft">
-              <div>템플릿 이름: <b className="text-ink">{tpl.name}</b> <button type="button" onClick={() => void copy(tpl.name, "이름")} className="ml-1 text-[12px] font-semibold text-ink underline">복사</button></div>
+              <div>템플릿 이름: <b className="text-ink">{tpl.name}</b> <button type="button" onClick={() => void copy(tpl.name, "이름")} className="ml-1 inline-flex min-h-[32px] items-center px-1 text-[12px] font-semibold text-ink underline">복사</button></div>
               <div>카테고리: {tpl.category} · 메시지 유형: 기본형</div>
-              <div>버튼: 웹링크 「{tpl.button.name}」 · 모바일·PC 주소 <span className="break-all text-ink">{tpl.button.link}</span> <button type="button" onClick={() => void copy(tpl.button.link, "버튼 주소")} className="ml-1 text-[12px] font-semibold text-ink underline">복사</button></div>
+              <div>버튼: 웹링크 「{tpl.button.name}」 · 모바일·PC 주소 <span className="break-all text-ink">{tpl.button.link}</span> <button type="button" onClick={() => void copy(tpl.button.link, "버튼 주소")} className="ml-1 inline-flex min-h-[32px] items-center px-1 text-[12px] font-semibold text-ink underline">복사</button></div>
             </div>
             <pre className="mt-3 whitespace-pre-wrap rounded-lg bg-surface-2 p-3 text-[13px] leading-6 text-ink">{tpl.content}</pre>
             <div className="mt-2 flex flex-wrap items-center gap-2">

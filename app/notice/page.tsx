@@ -64,7 +64,7 @@ export default function NoticePage() {
           </p>
           <div className={v2 ? "mx-auto mt-5 h-px w-full bg-[#E5E5E5]" : "mx-auto mt-5 h-px w-full bg-[#E9DFE4]"} />
           <p className={v2 ? "mt-4 text-[13px] text-[#707072]" : "mt-4 text-[12px] text-slate-400"}>
-            copyright © since 2024 루루동이. All rights reserved.
+            © 2024 루루동이. All rights reserved.
           </p>
         </footer>
         {/* [㊾] 아래 5칸 메뉴에 안 가리게(새 모양만 — 옛 화면엔 아래 메뉴 없음) */}

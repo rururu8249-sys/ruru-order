@@ -1677,9 +1677,10 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
           <button
             type="button"
             onClick={() => setReloadKey((value) => value + 1)}
+            aria-label="새로고침"
             className="h-10 rounded-lg px-2 text-[13px] font-semibold text-ink-soft hover:bg-surface-2"
           >
-            새로고침
+            <span className="max-md:hidden">새로고침</span><span aria-hidden className="text-[18px] md:hidden">↻</span>
           </button>
         </div>
 

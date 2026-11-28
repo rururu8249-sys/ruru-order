@@ -1493,7 +1493,7 @@ export default function LiveOrderTable({
           <input className="h-11 min-w-0 flex-1 rounded-xl border border-line bg-surface px-3 text-[16px] font-semibold text-ink outline-none focus:border-ink"
             inputMode="search" value={pendingKeyword} onChange={(event) => setPendingKeyword(event.target.value)}
             onKeyDown={(event) => { if (event.key === "Enter") applyKeyword(); }} placeholder="닉네임·상품·금액 검색" />
-          <button type="button" onClick={applyKeyword} className="h-11 shrink-0 rounded-xl bg-ink px-3 text-[13px] font-bold text-white">검색</button>
+          <button type="button" onClick={applyKeyword} className="h-11 shrink-0 rounded-xl border border-line bg-surface px-3 text-[13px] font-bold text-ink">검색</button>
           <button type="button" onClick={() => setMobileFiltersOpen((v) => !v)} aria-expanded={mobileFiltersOpen}
             className={`h-11 shrink-0 rounded-xl border px-3 text-[13px] font-bold ${mobileFiltersOpen || workFilter || filters.date !== "all" || filters.scope !== "all" || filters.status !== "all" ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink"}`}>
             필터
