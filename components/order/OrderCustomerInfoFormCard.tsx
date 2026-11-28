@@ -4,6 +4,8 @@ import { ORDER_PHONE_FORMAT_MAX_LENGTH } from "@/lib/order/phone";
 // 주의: UI 전용. Supabase, 주문저장, 금액계산 로직 없음.
 
 import type { ReactNode } from "react";
+import { AtPrefixInput, YoutubeChatHandleExample } from "@/components/customer/YoutubeHandleField";
+import { EXAMPLE_HANDLE_MESSAGE, isExampleHandle } from "@/lib/youtubeHandleInput";
 
 type OrderCustomerInfoFormCardProps = {
   isEdit: boolean;
@@ -57,12 +59,18 @@ export default function OrderCustomerInfoFormCard({
       <div className="grid gap-4">
         <div className="grid gap-2">
           <FieldLabel>유튜브 닉네임</FieldLabel>
-          <input
+          {!isEdit && <YoutubeChatHandleExample compact />}
+          <AtPrefixInput
             value={youtubeNickname}
-            onChange={(event) => onYoutubeNicknameChange(event.target.value)}
-            placeholder="유튜브 닉네임"
-            className="h-12 w-full rounded-[18px] border border-coral-100 bg-white px-4 text-[15px] font-bold tracking-[-0.04em] outline-none transition placeholder:text-slate-400 focus:border-coral-500"
+            onChange={onYoutubeNicknameChange}
+            placeholder="본인 핸들명"
+            invalid={isExampleHandle(youtubeNickname)}
+            boxStyle={{ height: 48, borderRadius: 18, border: isExampleHandle(youtubeNickname) ? "2px solid #D30005" : "1px solid #F3D9CF" }}
+            textStyle={{ fontSize: 15, fontWeight: 700 }}
           />
+          {isExampleHandle(youtubeNickname) && (
+            <div className="text-[13px] font-bold leading-[1.5] text-[#D30005]">{EXAMPLE_HANDLE_MESSAGE}</div>
+          )}
         </div>
 
         <div className="grid grid-cols-1 gap-4 min-[390px]:grid-cols-2">

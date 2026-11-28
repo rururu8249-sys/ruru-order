@@ -6,6 +6,8 @@
 // 주의: UI 전용. DB/API/주문/입금/정산 로직 없음.
 
 import { useEffect, useState, type CSSProperties } from "react";
+import { AtPrefixInput } from "@/components/customer/YoutubeHandleField";
+import { EXAMPLE_HANDLE_MESSAGE, isExampleHandle } from "@/lib/youtubeHandleInput";
 import { isOrderablePhone, isMobileOrderPhone } from "@/lib/order/phone";
 // [2026-09-20] 바텀시트 «한 벌» 틀(높이·헤더·✕·닫기 5종). 세 화면(정보/배송지 목록/배송지 폼)이 한 틀 안에서 바뀐다.
 import CustomerBottomSheet, { csPrimaryButtonStyle } from "@/components/customer/CustomerBottomSheet";
@@ -363,11 +365,20 @@ export default function CustomerInfoEditBottomSheet({
             {/* 유튜브 닉네임 */}
             <div style={s5({ borderRadius: "16px", background: "#fff", padding: "14px", border: "1px solid #E8E2DD" })}>
               <label style={s5(labelStyle)}>유튜브 닉네임</label>
-              <input value={youtubeNickname} onChange={(e) => onYoutubeNicknameChange(e.target.value)} style={s5(inputStyle)} />
-              {youtubeNicknameError ? (
+              <AtPrefixInput
+                value={youtubeNickname}
+                onChange={onYoutubeNicknameChange}
+                placeholder="본인 핸들명"
+                invalid={isExampleHandle(youtubeNickname)}
+                boxStyle={s5({ height: "48px", borderRadius: "12px", border: isExampleHandle(youtubeNickname) ? "2px solid #D30005" : "1px solid #D9C5CC", padding: "0 14px" })}
+                textStyle={s5({ fontSize: "15px", fontWeight: 800, color: "#222" })}
+              />
+              {isExampleHandle(youtubeNickname) ? (
+                <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#e74c3c", fontWeight: 600 })}>{EXAMPLE_HANDLE_MESSAGE}</div>
+              ) : youtubeNicknameError ? (
                 <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#e74c3c", fontWeight: 600 })}>{youtubeNicknameError}</div>
               ) : (
-                <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#6E655E" })}>방송 채팅에 쓰는 유튜브 닉네임과 똑같이 적어 주세요.</div>
+                <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#6E655E" })}>방송 채팅에 보이는 본인 닉네임(@ 뒤 핸들명)과 똑같이 적어 주세요.</div>
               )}
             </div>
 

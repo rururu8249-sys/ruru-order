@@ -24,7 +24,7 @@ function evaluate(expression,context){return vm.runInNewContext(ts.transpileModu
 for(const existing of [false,true])for(const failure of [false,true]){
  const events=[];let release;
  const state={...fields,hasSavedInfo:existing,isEditingCustomerInfo:true,isEditMode:existing,isKakaoLoginReturn:false,customerInfoEditSheetOpen:false,customerMode:'new'};
- const context={...state,window:{history:{replaceState:(_state,_title,url)=>events.push("url:"+url)}},customerInfoEditSnapshot:null,normalizePhone:x=>x,isOrderablePhone:()=>true,nicknameReconfirmRequired:()=>false,getDuplicateYoutubeNicknameMessage:async()=>'',showCustomerNotice:msg=>events.push(msg),scrollToProductInput:()=>events.push('scroll'),saveCustomer:()=>new Promise((resolve,reject)=>{release=()=>failure?reject(new Error('save failed')):resolve();})};
+ const context={...state,window:{history:{replaceState:(_state,_title,url)=>events.push("url:"+url)}},customerInfoEditSnapshot:null,normalizePhone:x=>x,isExampleHandle:()=>false,EXAMPLE_HANDLE_MESSAGE:'',isOrderablePhone:()=>true,nicknameReconfirmRequired:()=>false,getDuplicateYoutubeNicknameMessage:async()=>'',showCustomerNotice:msg=>events.push(msg),scrollToProductInput:()=>events.push('scroll'),saveCustomer:()=>new Promise((resolve,reject)=>{release=()=>failure?reject(new Error('save failed')):resolve();})};
  for(const key of ['hasSavedInfo','isEditingCustomerInfo','isEditMode','isKakaoLoginReturn','isCustomerInfoOpen','customerInfoEditSheetOpen','customerInfoEditSnapshot','customerMode','pin'])context['set'+key[0].toUpperCase()+key.slice(1)]=v=>{state[key]=v;events.push(key+':'+v)};
  const submit=evaluate(initializer('completeEditCustomerInfo'),context)();
  await new Promise(r=>setImmediate(r));

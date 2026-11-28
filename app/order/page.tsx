@@ -119,6 +119,7 @@ import CustomerOrderLookupBottomSheet, {
   type CustomerOrderLookupGroup,
 } from "@/components/customer/CustomerOrderLookupBottomSheet";
 import OrderKakaoNicknameNotice from "@/components/order/OrderKakaoNicknameNotice";
+import { EXAMPLE_HANDLE_MESSAGE, isExampleHandle } from "@/lib/youtubeHandleInput";
 import OrderNicknameConflictNotice from "@/components/order/OrderNicknameConflictNotice";
 import CustomerBlockedNotice from "@/components/customer/CustomerBlockedNotice";
 import CustomerToastNotice from "@/components/customer/CustomerToastNotice";
@@ -3935,6 +3936,11 @@ export default function OrderPage() {
       setYoutubeNicknameError("유튜브 라이브 채팅에 보이는 닉네임을 입력해 주세요.");
       return;
     }
+    // [2026-11-29] 안내 그림의 예시 닉네임을 그대로 따라 쓰면 막는다(본인 핸들명만).
+    if (isExampleHandle(cleanNickname)) {
+      setYoutubeNicknameError(EXAMPLE_HANDLE_MESSAGE);
+      return;
+    }
 
     const duplicateMessage = await getDuplicateYoutubeNicknameMessage(cleanNickname, customerPhone);
 
@@ -4029,6 +4035,10 @@ export default function OrderPage() {
 
     if (!youtubeNickname.trim()) {
       showCustomerNotice("유튜브 닉네임을 입력해 주세요.");
+      return;
+    }
+    if (isExampleHandle(youtubeNickname)) {
+      showCustomerNotice(EXAMPLE_HANDLE_MESSAGE);
       return;
     }
 
@@ -5599,6 +5609,10 @@ export default function OrderPage() {
 
     if (!youtubeNickname.trim()) {
       showCustomerNotice("유튜브 닉네임을 입력해 주세요.");
+      return false;
+    }
+    if (isExampleHandle(youtubeNickname)) {
+      showCustomerNotice(EXAMPLE_HANDLE_MESSAGE);
       return false;
     }
 

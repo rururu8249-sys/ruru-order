@@ -7,6 +7,9 @@
 // - 입력 중 자동 진행 금지. 엔터키 진행 금지. 반드시 버튼 클릭/터치로만 저장합니다.
 // - [2026-10-22 손님화면 리뉴얼 — 진입] DESIGN.md 기준 색·크기만 변경(로즈 없음·검정 알약 52px·입력칸 48px/24px). 문구·저장 동작 무변경.
 
+import { AtPrefixInput, YoutubeChatHandleExample } from "@/components/customer/YoutubeHandleField";
+import { EXAMPLE_HANDLE_MESSAGE, isExampleHandle } from "@/lib/youtubeHandleInput";
+
 type OrderKakaoNicknameNoticeProps = {
   kakaoNickname: string;
   youtubeNickname: string;
@@ -23,6 +26,7 @@ export default function OrderKakaoNicknameNotice({
   onConfirm,
 }: OrderKakaoNicknameNoticeProps) {
   const isEmpty = youtubeNickname.trim().length === 0;
+  const isExample = isExampleHandle(youtubeNickname);
 
   return (
     <div style={{ position: "fixed", inset: 0, zIndex: 100, display: "flex", alignItems: "center", justifyContent: "center", background: "rgba(0,0,0,0.45)", padding: "16px" }}>
@@ -43,23 +47,33 @@ export default function OrderKakaoNicknameNotice({
           </div>
 
           <div style={{ marginTop: "16px" }}>
+            <YoutubeChatHandleExample />
+          </div>
+
+          <div style={{ marginTop: "16px" }}>
             <label htmlFor="youtubeNicknameInput" style={{ marginBottom: "8px", display: "block", fontSize: "15px", fontWeight: 600, color: "#111111" }}>
-              유튜브 닉네임 입력
+              본인 닉네임(@핸들명) 입력
             </label>
 
-            <input
+            <AtPrefixInput
               id="youtubeNicknameInput"
               value={youtubeNickname}
-              onChange={(event) => onYoutubeNicknameChange(event.target.value)}
+              onChange={onYoutubeNicknameChange}
               onKeyDown={(event) => {
                 if (event.key !== "Enter") return;
                 event.preventDefault();
                 event.stopPropagation();
               }}
-              placeholder="예) BTS, 블랙핑크, 홍길동"
+              placeholder="본인 핸들명"
               autoFocus
-              style={{ width: "100%", boxSizing: "border-box", height: "48px", borderRadius: "24px", border: errorMessage ? "2px solid #D30005" : "1px solid #CACACB", background: "#FFFFFF", padding: "0 18px", fontSize: "17px", fontWeight: 600, color: "#111111", outline: "none" }}
+              invalid={Boolean(errorMessage) || isExample}
             />
+
+            {isExample && !errorMessage && (
+              <div style={{ marginTop: "12px", wordBreak: "keep-all", padding: "0 4px", fontSize: "13px", fontWeight: 600, lineHeight: 1.5, color: "#D30005" }}>
+                {EXAMPLE_HANDLE_MESSAGE}
+              </div>
+            )}
 
             {errorMessage && (
               <div style={{ marginTop: "12px", whiteSpace: "pre-line", wordBreak: "keep-all", padding: "0 4px", fontSize: "13px", fontWeight: 600, lineHeight: 1.5, color: "#D30005" }}>
@@ -72,16 +86,16 @@ export default function OrderKakaoNicknameNotice({
               <br />
               닉네임 뒤에 전화번호 끝 4자리를 붙여 입력해 주세요.
               <br />
-              예) 홍길동1234
+              예) 핸들명1234
             </div>
 
             <button
               type="button"
-              disabled={isEmpty}
+              disabled={isEmpty || isExample}
               onClick={() => void onConfirm()}
-              style={{ marginTop: "16px", display: "flex", width: "100%", alignItems: "center", justifyContent: "center", minHeight: "52px", borderRadius: "9999px", border: "none", padding: "8px 20px", wordBreak: "keep-all", lineHeight: 1.35, fontSize: "16px", fontWeight: 600, cursor: isEmpty ? "default" : "pointer", background: isEmpty ? "#E5E5E5" : "#111111", color: isEmpty ? "#707072" : "#FFFFFF" }}
+              style={{ marginTop: "16px", display: "flex", width: "100%", alignItems: "center", justifyContent: "center", minHeight: "52px", borderRadius: "9999px", border: "none", padding: "8px 20px", wordBreak: "keep-all", lineHeight: 1.35, fontSize: "16px", fontWeight: 600, cursor: isEmpty || isExample ? "default" : "pointer", background: isEmpty || isExample ? "#E5E5E5" : "#111111", color: isEmpty || isExample ? "#707072" : "#FFFFFF" }}
             >
-              {isEmpty ? "유튜브 닉네임을 입력해 주세요" : "유튜브 닉네임 저장하고 주문서 작성하기"}
+              {isEmpty ? "유튜브 닉네임을 입력해 주세요" : isExample ? "본인 닉네임을 써 주세요" : "유튜브 닉네임 저장하고 주문서 작성하기"}
             </button>
           </div>
         </div>
