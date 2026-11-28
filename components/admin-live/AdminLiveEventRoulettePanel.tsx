@@ -16,6 +16,7 @@ import AdminLiveEventSoundboard from "./AdminLiveEventSoundboard"; // [2026-08-1
 type RouletteMode = "live" | "test" | "preview";
 
 import AdminLiveEventTabs from "./AdminLiveEventTabs";
+import EventPendingRewards from "./EventPendingRewards";
 
 const FIXED_OVERLAY_TOKEN = "roulette_luludongi_live";
 const FIXED_CLAW_OVERLAY_TOKEN = "claw_luludongi_live";
@@ -1808,6 +1809,8 @@ export default function AdminLiveEventRoulettePanel({
                 </fieldset>
               </div>
               </div>
+              {/* [2026-11-29] 자동 지급이 멈춘 당첨자 — 회원 골라 직접 지급 */}
+              <EventPendingRewards winners={winners} onChanged={loadEventsAndWinners} />
               {/* 이벤트 목록 */}
               <details ref={historyRef} style={{ background: "#FFFFFF", borderRadius: "16px", padding: "16px 20px" }}>
                 <summary style={{ fontSize: "16px", fontWeight: 700, cursor: "pointer", minHeight: "32px" }}>지난 당첨 기록</summary>
