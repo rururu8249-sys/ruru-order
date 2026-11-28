@@ -146,9 +146,9 @@ export function ChristmasBanner() {
 export function LiveXmasSnow() {
   const flakes = useMemo(
     () =>
-      Array.from({ length: 16 }, (_, i) => {
+      Array.from({ length: 22 }, (_, i) => {
         const r = (n: number) => ((Math.sin(i * 53.71 + n * 9.3) + 1) / 2);
-        return { left: r(1) * 100, size: 3 + r(2) * 4, dur: 10 + r(3) * 10, delay: -r(4) * 20, drift: (r(5) - 0.5) * 40, op: 0.45 + r(6) * 0.35 };
+        return { left: r(1) * 100, size: 4 + r(2) * 5, dur: 10 + r(3) * 10, delay: -r(4) * 20, drift: (r(5) - 0.5) * 40, op: 0.6 + r(6) * 0.35 };
       }),
     []
   );
@@ -166,7 +166,8 @@ const GARLAND_LIGHTS = ["#ff4d4d", "#ffd34d", "#5ee08a", "#4aa3ff"];
 /** 아래 줄 윗변에 걸린 솔잎 가랜드 + 반짝이는 전구(60px 무늬 반복) */
 export function LiveXmasGarland() {
   return (
-    <svg aria-hidden="true" data-live-xmas-garland width="100%" height="20" style={{ position: "absolute", left: 0, right: 0, top: -13, pointerEvents: "none", overflow: "visible" }}>
+    <div aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: -13, height: 26, pointerEvents: "none", overflow: "hidden" }}>
+    <svg data-live-xmas-garland width="100%" height="26" style={{ display: "block", overflow: "hidden" }}>
       <defs>
         <pattern id="ruruLiveGarland" width="60" height="20" patternUnits="userSpaceOnUse">
           <path d="M0 6 Q15 14 30 6 T60 6" fill="none" stroke="#1f6b3a" strokeWidth="5" strokeLinecap="round" />
@@ -182,13 +183,14 @@ export function LiveXmasGarland() {
         </g>
       ))}
     </svg>
+    </div>
   );
 }
 
 /** LIVE 알약 왼쪽 위에 살짝 걸친 산타 모자 */
 export function LiveXmasHat() {
   return (
-    <svg aria-hidden="true" data-live-xmas-hat width="26" height="22" viewBox="0 0 26 22" style={{ position: "absolute", left: -9, top: -13, transform: "rotate(-22deg)", pointerEvents: "none", zIndex: 1 }}>
+    <svg aria-hidden="true" data-live-xmas-hat width="26" height="22" viewBox="0 0 26 22" style={{ position: "absolute", left: -8, top: -9, transform: "rotate(-22deg)", pointerEvents: "none", zIndex: 1 }}>
       <path d="M3 17 C5 8 12 2 20 4 C17 7 16 11 17 17 Z" fill="#C0262D" />
       <rect x="1" y="15" width="19" height="5" rx="2.5" fill="#FFFFFF" />
       <circle cx="21.5" cy="5" r="3" fill="#FFFFFF" />
