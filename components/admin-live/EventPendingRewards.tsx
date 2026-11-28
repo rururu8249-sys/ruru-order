@@ -147,7 +147,7 @@ export default function EventPendingRewards({ winners, defaultAmount, onChanged 
       try { if (await markDone(w.id)) showAdminToast(`${w.nickname} 지급완료로 표시했어요.`, "success"); await onChanged(); } finally { setBusy(false); }
       return;
     }
-    const warn = c?.sameGrantAt ? `\n\n⚠ 당첨 뒤 ${dayLabel(c.sameGrantAt)}에 이 회원에게 ${won(c.grantAmount || 0)} 손으로 준 기록이 있어요. 그게 이 당첨 포인트라면 「취소」 후 「지급 안 함」을 눌러 주세요.` : "";
+    const warn = c?.sameGrantAt ? `\n\n⚠ 당첨 뒤 ${dayLabel(c.sameGrantAt)}에 이 회원에게 ${won(c.grantAmount || 0)} 이벤트·직접 지급 기록이 있어요(다시 뽑기로 이미 줬을 수 있어요). 그게 이 당첨 포인트라면 「취소」 후 「지급 안 함」을 눌러 주세요.` : "";
     const ok = await showAdminConfirm(`${m.nickname || "닉네임 없음"} · ${m.name || "이름 없음"} · ${dash(m.phone)}\n이 회원에게 ${won(amount)} 지급할까요?${warn}`, { title: `${w.nickname} 포인트 지급`, confirmText: `${won(amount)} 지급`, cancelText: "취소", tone: c?.sameGrantAt ? "warning" : "info" });
     if (!ok) return;
     setBusy(true);
@@ -240,7 +240,7 @@ export default function EventPendingRewards({ winners, defaultAmount, onChanged 
               </span>
             </div>
             {c?.paid ? <div style={{ fontSize: "12px", color: "#0F6E56", marginTop: "4px" }}>이 당첨 포인트는 이미 나간 기록이 있어요 — 「완료로 표시」만 누르면 돼요.</div> : null}
-            {c?.sameGrantAt ? <div style={{ fontSize: "12px", color: "#9A4B00", marginTop: "4px" }}>당첨 뒤 {dayLabel(c.sameGrantAt)}에 이 회원에게 {won(c.grantAmount || 0)} 손으로 준 기록이 있어요. 이 당첨 포인트라면 「지급 안 함」을 눌러 주세요.</div> : null}
+            {c?.sameGrantAt ? <div style={{ fontSize: "12px", color: "#9A4B00", marginTop: "4px" }}>당첨 뒤 {dayLabel(c.sameGrantAt)}에 이 회원에게 {won(c.grantAmount || 0)} 이벤트·직접 지급 기록이 있어요(다시 뽑기로 이미 줬을 수 있어요). 이 당첨 포인트라면 「지급 안 함」을 눌러 주세요.</div> : null}
             {multi ? (
               <div style={{ display: "flex", gap: "6px", flexWrap: "wrap", marginTop: "6px" }}>
                 {joined[w.nickname].map((jm) => (

@@ -95,12 +95,16 @@ export async function POST(request: NextRequest) {
       let grantAmount = 0;
       const from = Date.parse(it.winnerAt);
       if (!paid && it.phone.length >= 10 && Number.isFinite(from)) {
-        const { data } = await supabase.from("customer_point_ledger").select("created_at,amount,source_key")
+        const { data } = await supabase.from("customer_point_ledger").select("created_at,amount,source_key,reason")
           .in("customer_phone", [it.phone, dash(it.phone)]).eq("change_type", "grant")
           .gte("created_at", new Date(from).toISOString()).lt("created_at", new Date(from + 2 * 86400000).toISOString())
           .order("created_at", { ascending: true }).limit(10);
-        // 시청 선물·적립 같은 자동 지급(키 있는 것)은 빼고, 손으로 준 것(키 없음)만
-        const manual = ((data || []) as { created_at?: string; amount?: number; source_key?: string | null }[]).find((r) => !clean(r.source_key));
+        // 다른 이벤트 당첨 지급(다시 뽑기 등) 또는 손으로 준 것만. 주문 자동적립·시청 선물은 뺌
+        const manual = ((data || []) as { created_at?: string; amount?: number; source_key?: string | null; reason?: string | null }[]).find((r) => {
+          const key = clean(r.source_key);
+          if (key) return key.startsWith("event_winner:") || key.startsWith("event_pick:");
+          return !clean(r.reason).includes("자동적립");
+        });
         if (manual) { sameGrantAt = clean(manual.created_at) || null; grantAmount = Number(manual.amount) || 0; }
       }
       results[it.winnerId] = { paid, sameGrantAt, grantAmount };
