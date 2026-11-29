@@ -11,6 +11,7 @@
 //   숫자: 챙길 개수 = 결제완료 기준(챙긴 n / 챙길 N). 미결제는 「미결제 N」으로 따로 보이고, 사장님 판단으로 챙길 수는 있다.
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import { ChatLogMatchChip, useChatLogMatchEntries } from "./ChatLogMatchBadge";
 import { formatOrderOptionText, stripNoneOptionParts } from "@/lib/orderOptionText";
 import { colorNameSwatch, isLightSwatch } from "@/lib/colorNameSwatch";
 import { savePicking } from "@/lib/orderPicking";
@@ -57,7 +58,16 @@ export type PickRow = {
   /** [10-23 14:47] 고객이슈가 걸린 줄 — 환불·반품이면 skip(챙기지 않음·숫자에서 빠짐), 교환은 표시만 */
   issue?: "환불" | "반품" | "교환";
   skip?: boolean;
+  /** [2026-11-30] 채팅 기록 확인용(표시만) — 방송·유튜브 닉네임·카카오 계정·전화 */
+  chatBc?: string;
+  chatNick?: string;
+  kakao?: string;
+  phone?: string;
 };
+
+// [2026-11-30 사장님 「X 해서 껐다 켜면 마지막 보던 화면」] 이 탭 메모리에만 기억(새로고침하면 처음부터) — 화면 편의값, 운영 데이터 아님
+//   같은 범위(filterLabel)로 다시 열 때만 — 다른 방송·날짜로 열면 처음부터
+const pickViewStore: { scope?: string; view?: "product" | "customer"; keys: { product?: string; customer?: string }; scroll?: number } = { keys: {} };
 
 const PAID = ["paid", "auto_paid", "manual_paid", "card_paid"];
 const clean = (v: unknown) => String(v ?? "").trim();
@@ -95,6 +105,7 @@ export function buildPickRows(orders: readonly LiveOrder[], source: "scope" | "e
       const before = it.repickBefore ? [clean(it.repickBefore.product_name), formatOrderOptionText(it.repickBefore.color, it.repickBefore.size)].filter(Boolean).join(" ") : "";
       rows.push({
         id: String(it.id), orderNo: clean(o.orderNo || o.groupId), customerKey, nickname, name, when, paid,
+        chatBc: clean(o.broadcastId), chatNick: clean(o.youtubeNickname) || clean(o.nickname), kakao: clean(o.kakao_id), phone: clean(o.phone),
         productId: clean(it.productId), productName: clean(it.productName) || "상품",
         color: clean(it.color), size: clean(it.size),
         optionText: formatOrderOptionText(it.color, it.size) || stripNoneOptionParts(it.optionText),
@@ -140,7 +151,8 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   //   「이 상품/손님 남은 N개 다 챙김」을 누르면 다음 안 챙긴 장으로. 다 챙긴 장은 그 자리에 「✓ 다 챙김」으로 남는다.
   //   「전체 목록」 = 어디까지 했는지 한눈에 + 검색 → 눌러서 그 장으로(예전 요약·검색 자리).
   //   예전 요약 탭·안 챙긴 것만·접기·결제 칩 3개는 폐지(기본 결제완료만, 미결제는 「미결제 N개 따로 · 보기」 한 줄).
-  const [view, setView] = useState<"product" | "customer">("product");
+  const [view, setView] = useState<"product" | "customer">(() => (pickViewStore.scope === filterLabel && pickViewStore.view) || "product");
+  const restoreRef = useRef<{ keys: { product?: string; customer?: string }; scroll?: number } | null>(pickViewStore.scope === filterLabel && pickViewStore.view ? { keys: { ...pickViewStore.keys }, scroll: pickViewStore.scroll } : null);
   const [pageIdx, setPageIdx] = useState<{ product: number; customer: number }>({ product: 0, customer: 0 });
   const [listOpen, setListOpen] = useState(false);
   // [2026-11-25] 엑셀에서 2개 이상 산 손님 닉네임 색칠 — 켜고 끈 상태만 이 브라우저에 기억(화면 설정값, 운영 데이터 아님)
@@ -337,6 +349,26 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   const setIdx = (i: number) => setPageIdx((prev) => ({ ...prev, [view]: i }));
   // 장이 바뀌면 맨 위부터
   useEffect(() => { bodyRef.current?.scrollTo?.({ top: 0 }); }, [curIdx, view]);
+  // 다시 열면 마지막 보던 장·스크롤로 — 장이 만들어진 뒤 한 번만
+  useEffect(() => {
+    const r = restoreRef.current;
+    if (!r || !pageCount || loading) return;
+    restoreRef.current = null;
+    const want = r.keys[view];
+    const i = want ? pages.findIndex((pg) => pg.key === want) : -1;
+    if (i < 0) return;
+    setPageIdx((prev) => ({ ...prev, [view]: i }));
+    const top = r.scroll || 0;
+    window.setTimeout(() => bodyRef.current?.scrollTo?.({ top }), 60);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pages, pageCount, loading]);
+  useEffect(() => {
+    if (restoreRef.current || !pageCount) return;
+    if (pickViewStore.scope !== filterLabel) { pickViewStore.scope = filterLabel; pickViewStore.keys = {}; pickViewStore.scroll = 0; }
+    pickViewStore.view = view;
+    pickViewStore.keys[view] = pages[curIdx]?.key;
+  }, [view, curIdx, pages, pageCount, filterLabel]);
+  const chatMap = useChatLogMatchEntries(useMemo(() => allRows.map((r) => ({ bc: r.chatBc || "", nick: r.chatNick || "", kakao: r.kakao })), [allRows]));
   // 끝없이 돈다 — 마지막 다음은 처음, 처음 이전은 마지막
   const goPage = (step: number) => { if (pageCount) setIdx((curIdx + step + pageCount) % pageCount); };
   // 한꺼번에 챙김 대상 = 결제완료·안 챙긴 줄(미결제·다시 챙기기·환불은 줄마다 직접) — 「모두 챙김」과 같은 규칙
@@ -519,6 +551,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
     <span className="flex min-w-0 flex-wrap items-center gap-1.5">
       <span className="truncate text-[14px] font-semibold">{r.nickname}</span>
       {r.name && r.name !== r.nickname ? <span className="truncate text-[13px] text-ink-soft">{r.name}</span> : null}
+      <ChatLogMatchChip bc={r.chatBc || ""} nick={r.chatNick || ""} kakao={r.kakao} phone={r.phone} map={chatMap} />
       {!r.paid ? <span className="rounded px-1.5 py-0.5 text-[12px] font-semibold text-danger-tx ring-1 ring-danger-tx/40">미결제</span> : null}
       {tagOf(r)}
     </span>
@@ -605,7 +638,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
         </div>
 
         {/* 한 장 */}
-        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto bg-surface-2 px-3 py-3">
+        <div ref={bodyRef} onScroll={(e) => { if (!restoreRef.current) pickViewStore.scroll = e.currentTarget.scrollTop; }} className="min-h-0 flex-1 overflow-y-auto bg-surface-2 px-3 py-3">
           {scopeTooWide ? <div className="py-16 text-center text-[14px] font-semibold text-ink-soft">챙길 주문을 정해 주세요<span className="mt-1 block text-[13px] font-normal">주문서에서 주문을 체크하거나, 방송·날짜를 골라 주세요</span></div> : null}
           {!scopeTooWide && !loading && !page ? <div className="py-16 text-center text-[14px] font-semibold text-ink-soft">챙길 상품이 없어요<span className="mt-1 block text-[13px] font-normal">{selectionMode ? "체크한 주문이 취소됐거나 상품이 없어요" : "주문서에서 다른 방송이나 날짜를 골라 보세요"}{!showUnpaid && unpaidAll > 0 ? " · 위 「미결제 보기」로 미결제를 볼 수 있어요" : ""}</span></div> : null}
           {!scopeTooWide && page ? (() => {
@@ -637,6 +670,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
                     {view === "product" ? photoOf(page.photo, 56) : null}
                     <div className="min-w-0 flex-1">
                       <h3 className="break-words text-[18px] font-bold leading-snug text-white">{page.title}{page.sub ? <span className="ml-1.5 text-[14px] font-semibold text-white/75">{page.sub}</span> : null}</h3>
+                      {view === "customer" && page.rows[0] ? <div className="mt-1"><ChatLogMatchChip bc={page.rows[0].chatBc || ""} nick={page.rows[0].chatNick || ""} kakao={page.rows[0].kakao} phone={page.rows[0].phone} map={chatMap} /></div> : null}
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] tabular-nums text-white/75">
                         <span>{view === "product" ? `총 ${withUnpaid(c.all, c.unpaid)}` : `상품 ${withUnpaid(c.all, c.unpaid)}`}{c.done ? "" : c.total ? ` · 챙긴 ${c.got}/${c.total}` : ""}</span>
                         {c.done ? <span className="rounded bg-white px-1.5 py-0.5 text-[12px] font-bold text-ink">✓ 다 챙김</span> : null}
