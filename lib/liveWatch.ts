@@ -172,6 +172,8 @@ export type LiveWatchItem = {
   priceText: string;
   soldOut: boolean;
   pinned: boolean;
+  /** [2026-11-29] 공개예정 — 품절 대신 「공개예정」, 담기 막힘 */
+  comingSoon?: boolean;
   /** 브랜드 묶음(세부상품 고르기) — 버튼 「상품 선택」, 아니면 「담기」(쇼핑몰 카드와 같은 말) */
   brand?: boolean;
   /** 손님이 실제로 고를 수 있는 상품 수(브랜드 묶음 = 세부상품 수, 아니면 1) — 상품 목록 버튼 숫자 */

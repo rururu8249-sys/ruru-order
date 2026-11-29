@@ -423,6 +423,8 @@ export default function LiveWatchView(props: Props) {
   const [query, setQuery] = useState("");
   // [2026-11-12 그립 참고] 상품 목록 창 「구매 가능만」 — 품절 숨김(이 화면만, 저장 안 함)
   const [buyableOnly, setBuyableOnly] = useState(false);
+  // [2026-11-29 사장님] 상품 목록 사진 누르면 크게 보기
+  const [zoomImg, setZoomImg] = useState<string | null>(null);
   const [guideOpen, setGuideOpen] = useState(false);
   // 영상을 누르면 유튜브 막대(돌려보기)가 나온다. 막대가 우리 위·아래 띠·채팅에 안 가리게 영상 칸을 띠 사이에만 둔다.
   const embedSrc = useMemo(() => youtubeEmbedUrl(videoId, typeof window !== "undefined" ? window.location.origin : undefined, { controls: false }), [videoId]);
@@ -2070,20 +2072,21 @@ export default function LiveWatchView(props: Props) {
                 <div style={{ padding: "32px 0", textAlign: "center", fontSize: "15px", color: "#707072" }}>{query ? "찾는 상품이 없어요" : buyableOnly ? "지금 구매할 수 있는 상품이 없어요" : listMode === "featured" ? "지금 소개 중인 상품이 없어요. 전체 상품을 확인해 주세요." : "방송 상품이 아직 없어요"}</div>
               ) : listItems.map((it) => { const no = items.findIndex((x) => x.id === it.id) + 1; const showNumber = listMode === "all" && !it.detailName && no > 0; return (
                 <div key={`${it.id}|${it.detailName || ""}`} onClick={() => { if (!it.soldOut) props.onOpenProduct(it.id, it.detailName); }} style={{ display: "flex", alignItems: "center", gap: "12px", padding: "12px 0", borderBottom: "1px solid #E5E5E5", cursor: it.soldOut ? "default" : "pointer" }}>
-                  <button type="button" onClick={(e) => { e.stopPropagation(); if (!it.soldOut) props.onOpenProduct(it.id, it.detailName); }} aria-label={`${showNumber ? `${no}번 ` : ""}${it.name} 상품 선택`} style={{ width: "64px", height: "64px", flexShrink: 0, padding: 0, border: "none", background: "#F5F5F5", overflow: "hidden", cursor: it.soldOut ? "default" : "pointer", position: "relative" }}>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); if (it.imageUrl) { setZoomImg(it.imageUrl); return; } if (!it.soldOut) props.onOpenProduct(it.id, it.detailName); }} aria-label={it.imageUrl ? `${it.name} 사진 크게 보기` : `${showNumber ? `${no}번 ` : ""}${it.name} 상품 선택`} style={{ width: "64px", height: "64px", flexShrink: 0, padding: 0, border: "none", background: "#F5F5F5", overflow: "hidden", cursor: it.imageUrl ? "zoom-in" : it.soldOut ? "default" : "pointer", position: "relative" }}>
                     {showNumber ? <span aria-hidden="true" style={{ position: "absolute", top: 0, left: 0, zIndex: 1, minWidth: "22px", height: "20px", padding: "0 5px", boxSizing: "border-box", background: "rgba(0,0,0,0.7)", color: "#FFFFFF", fontSize: "13px", fontWeight: 700, display: "inline-flex", alignItems: "center", justifyContent: "center" }}>{no}</span> : null}
                     {it.imageUrl ? (
                       // eslint-disable-next-line @next/next/no-img-element
                       <img src={it.imageUrl} alt="" loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
                     ) : null}
+                    {it.comingSoon ? <span aria-hidden="true" style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.55)", color: "#FFFFFF", fontSize: "13px", fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>공개예정</span> : null}
                   </button>
                   <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: "2px" }}>
                     {it.pinned ? <span style={{ fontSize: "13px", fontWeight: 600, color: "#D30005" }}>지금 소개 중</span> : null}
                     <span style={{ fontSize: "15px", fontWeight: 600, lineHeight: 1.35, display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden" }}>{it.name}</span>
-                    <span style={{ fontSize: "15px", fontWeight: 700 }}>{it.priceText}</span>
+                    {it.priceText ? <span style={{ fontSize: "15px", fontWeight: 700 }}>{it.priceText}</span> : null}
                   </div>
                   <button type="button" disabled={it.soldOut} onClick={(e) => { e.stopPropagation(); props.onOpenProduct(it.id, it.detailName); }} style={{ flexShrink: 0, height: "40px", minWidth: "64px", padding: "0 14px", border: "none", borderRadius: "9999px", background: it.soldOut ? "#E5E5E5" : "#111111", color: it.soldOut ? "#707072" : "#FFFFFF", fontSize: "14px", fontWeight: 600, fontFamily: "inherit", cursor: it.soldOut ? "default" : "pointer" }}>
-                    {it.soldOut ? "품절" : "상품 선택"}
+                    {it.comingSoon ? "공개예정" : it.soldOut ? "품절" : "상품 선택"}
                   </button>
                 </div>
               ); })}
@@ -2096,6 +2099,13 @@ export default function LiveWatchView(props: Props) {
               </div>
             ) : null}
           </div>
+        </div>
+      ) : null}
+      {zoomImg ? (
+        <div role="dialog" aria-modal="true" aria-label="상품 사진 크게 보기" onClick={() => setZoomImg(null)} style={{ position: "fixed", inset: 0, zIndex: SHEET_Z + 3, background: "rgba(0,0,0,0.88)", display: "flex", alignItems: "center", justifyContent: "center", padding: "16px" }}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={zoomImg} alt="" style={{ maxWidth: "100%", maxHeight: "86vh", objectFit: "contain", borderRadius: "8px" }} />
+          <button type="button" aria-label="닫기" onClick={() => setZoomImg(null)} style={{ position: "absolute", top: "calc(12px + env(safe-area-inset-top))", right: "12px", width: "44px", height: "44px", borderRadius: "9999px", border: "none", background: "rgba(255,255,255,0.9)", color: "#111111", fontSize: "22px", lineHeight: 1, cursor: "pointer" }}>✕</button>
         </div>
       ) : null}
 

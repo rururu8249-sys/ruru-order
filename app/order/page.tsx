@@ -1038,6 +1038,11 @@ function sizeDisplayLabel(raw: unknown): string {
   return v; // 그 외 사이즈는 저장된 그대로
 }
 
+// [2026-11-29 사장님] 공개예정 — 상품 폼 「공개예정」 체크(product_note.coming_soon). 표시·담기 막기만, 재고·돈 무관.
+function isComingSoonOrderProduct(product: any): boolean {
+  return readOrderNoteObject(product)?.coming_soon === true;
+}
+
 function isSoldOutOrderProduct(product: any): boolean {
   const note = readOrderNoteObject(product);
   if (note?.stock_management_enabled !== true) return false; // 재고관리 OFF면 품절 처리 안 함(주문 막지 않음)
@@ -5327,6 +5332,7 @@ export default function OrderPage() {
   };
 
   const selectQuickGroupBuyProduct = (product: BroadcastProduct) => {
+    if (isComingSoonOrderProduct(product)) { showCustomerNotice("공개예정 상품이에요. 곧 열어 드릴게요."); return; }
     if (registeredProductNeedsOptionSelect(product)) {
       openRegisteredOptionSelectSheet(product);
       return;
@@ -7065,8 +7071,9 @@ export default function OrderPage() {
         id: String(product.id ?? ""),
         name: String(product.product_name || "상품"),
         imageUrl: pickOrderProductImageUrl(product),
-        priceText: brand ? `최저가 ${won(price)}부터` : won(price),
-        soldOut: isSoldOutOrderProduct(product),
+        priceText: isComingSoonOrderProduct(product) && !(price > 0) ? "" : brand ? `최저가 ${won(price)}부터` : won(price),
+        soldOut: isComingSoonOrderProduct(product) || isSoldOutOrderProduct(product),
+        comingSoon: isComingSoonOrderProduct(product),
         pinned: Boolean(livePinnedProductId) && String(product.id ?? "") === livePinnedProductId,
         brand: Boolean(brand),
         count: brand ? Math.max(1, readComboInfoOrderProduct(product)?.names.length || 1) : 1,
@@ -8213,8 +8220,10 @@ export default function OrderPage() {
                       const img = pickOrderProductImageUrl(product);
                       const brandGroup = readBrandGroupOrderProduct(product);
                       const pinned = isPinnedOrderProduct(product, livePinnedProductId);
+                      const comingSoon = isComingSoonOrderProduct(product);
+                      const hidePrice = comingSoon && !(Number(product.price || 0) > 0);
                       const sold = (() => {
-                        if (isSoldOutOrderProduct(product)) return true;
+                        if (comingSoon || isSoldOutOrderProduct(product)) return true;
                         // 주문서에 담긴 수량 + 다른 고객 홀드(예약) 합산 후 재고 초과 체크
                         const productIdStr = String(product.id ?? "");
                         if (!productIdStr) return false;
@@ -8349,7 +8358,7 @@ export default function OrderPage() {
                             )}
                             {sold ? (
                               <span style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.55)", borderRadius: "inherit", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
-                                <span style={uiV2 ? { color: "white", fontSize: "15px", fontWeight: 700 } : { color: "white", fontSize: "11px", fontWeight: 800, letterSpacing: "0.1em" }}>{uiV2 ? "품절" : "SOLD OUT"}</span>
+                                <span style={uiV2 ? { color: "white", fontSize: "15px", fontWeight: 700 } : { color: "white", fontSize: "11px", fontWeight: 800, letterSpacing: "0.1em" }}>{comingSoon ? "공개예정" : uiV2 ? "품절" : "SOLD OUT"}</span>
                               </span>
                             ) : null}
                             {/* [2026-09-02 사장님 지시] 방송 중 고정(위젯) 상품은 썸네일 사진 위에 「라이브 소개중」 뱃지 */}
@@ -8375,7 +8384,7 @@ export default function OrderPage() {
                                 style={{ position: "absolute", right: "6px", bottom: "6px", pointerEvents: "auto", padding: "2px", border: "none", background: "transparent", cursor: sold ? "not-allowed" : "pointer", fontFamily: "inherit" }}
                               >
                                 <span style={{ display: "inline-flex", alignItems: "center", gap: "4px", height: "40px", padding: "0 16px", boxSizing: "border-box", borderRadius: "9999px", border: "1.5px solid #FFFFFF", background: sold ? "#F5F5F5" : "var(--theme-accent, #111111)", color: sold ? "#707072" : "#FFFFFF", fontSize: "15px", fontWeight: 600, lineHeight: 1, whiteSpace: "nowrap" }}>
-                                  {sold ? "품절" : brandGroup ? "상품 선택" : (
+                                  {sold ? (comingSoon ? "공개예정" : "품절") : brandGroup ? "상품 선택" : (
                                     <>
                                       <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" fill="none"><path d="M7 1.5v11M1.5 7h11" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" /></svg>
                                       담기
@@ -8621,8 +8630,8 @@ export default function OrderPage() {
                               ? { marginTop: "auto", paddingTop: "8px", display: "flex", flexDirection: "column", alignItems: "stretch", gap: "4px" }
                               : { marginTop: "8px", display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: "8px" }}>
                               <div style={{ minWidth: 0, display: "flex", flexDirection: "column", gap: "2px" }}>
-                                {!readComboInfoOrderProduct(product) && <ProductDiscountLabel tone="v2" note={product.product_note} actualPrice={Number(product.price || 0)} />}
-                                <span style={{ fontSize: listView === "grid" ? "20px" : "19px", fontWeight: 700, color: "#111111", lineHeight: 1.35 }}>{(() => { const ci = readComboInfoOrderProduct(product); return brandGroup ? `최저가 ${won(Number(product.price || 0))}부터` : ci && ci.maxPlus > 0 ? won(Number(product.price || 0)) + "~" : won(Number(product.price || 0)); })()}</span>
+                                {!hidePrice && !readComboInfoOrderProduct(product) && <ProductDiscountLabel tone="v2" note={product.product_note} actualPrice={Number(product.price || 0)} />}
+                                {hidePrice ? null : <span style={{ fontSize: listView === "grid" ? "20px" : "19px", fontWeight: 700, color: "#111111", lineHeight: 1.35 }}>{(() => { const ci = readComboInfoOrderProduct(product); return brandGroup ? `최저가 ${won(Number(product.price || 0))}부터` : ci && ci.maxPlus > 0 ? won(Number(product.price || 0)) + "~" : won(Number(product.price || 0)); })()}</span>}
                                 {lowTextV2 ? <span style={{ fontSize: "14px", fontWeight: 600, color: "#D30005", lineHeight: 1.4 }}>{lowTextV2}</span> : null}
                               </div>
 {listView === "grid" || sold ? null : (
@@ -8632,7 +8641,7 @@ export default function OrderPage() {
                                 onClick={() => selectQuickGroupBuyProduct(product as BroadcastProduct)}
                                 style={{ flexShrink: 0, height: "44px", padding: "0 20px", borderRadius: "9999px", border: "none", background: sold ? "#F5F5F5" : "#111111", color: sold ? "#707072" : "#FFFFFF", fontSize: "15px", fontWeight: 600, cursor: sold ? "default" : "pointer" }}
                               >
-                                {sold ? "품절" : brandGroup ? "상품 선택" : "+ 담기"}
+                                {sold ? (comingSoon ? "공개예정" : "품절") : brandGroup ? "상품 선택" : "+ 담기"}
                               </CustomerPressButton>
                               )}
                             </div>
@@ -8640,8 +8649,8 @@ export default function OrderPage() {
                             <div style={listView === "grid"
                               ? { marginTop: "auto", paddingTop: "6px", display: "flex", flexDirection: "column", alignItems: "stretch", gap: "6px" }
                               : { marginTop: "6px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
-                              {!readComboInfoOrderProduct(product) && <ProductDiscountLabel note={product.product_note} actualPrice={Number(product.price || 0)} />}
-                              <span style={{ fontSize: "17px", fontWeight: 800, color: "#7A1E47" }}>{(() => { const ci = readComboInfoOrderProduct(product); return brandGroup ? `최저가 ${won(Number(product.price || 0))}부터` : ci && ci.maxPlus > 0 ? won(Number(product.price || 0)) + "~" : won(Number(product.price || 0)); })()}</span>
+                              {!hidePrice && !readComboInfoOrderProduct(product) && <ProductDiscountLabel note={product.product_note} actualPrice={Number(product.price || 0)} />}
+                              {hidePrice ? null : <span style={{ fontSize: "17px", fontWeight: 800, color: "#7A1E47" }}>{(() => { const ci = readComboInfoOrderProduct(product); return brandGroup ? `최저가 ${won(Number(product.price || 0))}부터` : ci && ci.maxPlus > 0 ? won(Number(product.price || 0)) + "~" : won(Number(product.price || 0)); })()}</span>}
                               <CustomerPressButton
                                 type="button"
                                 disabled={sold}
@@ -8650,7 +8659,7 @@ export default function OrderPage() {
                                   ? { width: "100%", height: "40px", padding: "0 10px", borderRadius: "10px", border: "none", background: sold ? "#ccc" : "#7A1E47", color: "#fff", fontSize: "14px", fontWeight: 800, cursor: sold ? "default" : "pointer" }
                                   : { flexShrink: 0, height: "40px", padding: "0 18px", borderRadius: "10px", border: "none", background: sold ? "#ccc" : "#7A1E47", color: "#fff", fontSize: "14px", fontWeight: 800, cursor: sold ? "default" : "pointer" }}
                               >
-                                {sold ? "품절" : brandGroup ? "상품 선택" : "장바구니 담기"}
+                                {sold ? (comingSoon ? "공개예정" : "품절") : brandGroup ? "상품 선택" : "장바구니 담기"}
                               </CustomerPressButton>
                             </div>
                             )}

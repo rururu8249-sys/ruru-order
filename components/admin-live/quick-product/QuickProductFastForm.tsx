@@ -294,6 +294,8 @@ type ParsedProductNote = Record<string, unknown> & {
       cost_by_detail?: Record<string, number>;
       // 한눈에 정보 — 표시 전용. 입력 내용을 자르지 않고 긴 문구는 줄바꿈한다.
       spec_chips?: string[];
+      // [2026-11-29 사장님] 공개예정 — 손님 카드 사진 가운데 「공개예정」·담기 막기·0원이면 가격 숨김. 끄면 키 생략.
+      coming_soon?: boolean;
       // [2026-08-29] 사이즈 실측표 — SQL로만 넣는 표시 전용 데이터. 폼은 만지지 않고 저장 시 그대로 보존만 한다.
       size_charts?: Record<string, unknown>;
 };
@@ -870,6 +872,7 @@ export default function QuickProductFastForm({
   const [purchaseLimitText, setPurchaseLimitText] = useState("1");
   const [suggestionKeywordsText, setSuggestionKeywordsText] = useState("");
   const [specChipsText, setSpecChipsText] = useState(""); // [2026-09-20] 한눈에 정보 칩 (쉼표 구분)
+  const [comingSoon, setComingSoon] = useState(false); // [2026-11-29] 공개예정
   const [linkedInfoMode, setLinkedInfoMode] = useState<DetailInfo['mode']>('custom');
   const linkedBrandParent = initialProduct?.__linked_brand_parent as ProductRow | undefined;
   // [2026-09-22 사장님] 「특정상품에 개별로」 — 이 상품만의 주문 안내 문구.
@@ -1136,6 +1139,7 @@ export default function QuickProductFastForm({
     setNameSuggestionEnabled(productNote?.name_suggestion_enabled !== false);
     setCustomerDetailInputEnabled(productNote?.customer_detail_input_enabled === true);
     setSuggestionKeywordsText(Array.isArray(productNote?.suggestion_keywords) ? productNote.suggestion_keywords.join(", ") : "");
+    setComingSoon(productNote?.coming_soon === true);
     setSpecChipsText(Array.isArray(productNote?.spec_chips) ? productNote.spec_chips.map((v) => String(v ?? "").trim()).filter(Boolean).join(", ") : "");
     const sourceInfo = linkedSourceInfo(initialProduct);
     setLinkedInfoMode(sourceInfo.mode);
@@ -2126,6 +2130,7 @@ export default function QuickProductFastForm({
         ...(moneyNumber(costText) > 0 ? { cost_price: moneyNumber(costText) } : {}),
         ...(initialProductNote?.cost_by_detail && typeof initialProductNote.cost_by_detail === "object" ? { cost_by_detail: initialProductNote.cost_by_detail } : {}),
         ...(effectiveCustomInputLabel ? { custom_input_label: effectiveCustomInputLabel } : {}),
+        ...(comingSoon ? { coming_soon: true } : {}),
         // [2026-09-20] 한눈에 정보 칩 — 비어 있으면 키 생략(기존 상품 note 구성 무변화)
         ...(() => {
           const chips = normalizeSpecChips(specChipsText);
@@ -3314,6 +3319,11 @@ export default function QuickProductFastForm({
               />
               {nameError ? <div className="mt-1 text-[12px] text-danger-tx">상품명을 넣어 주세요</div> : null}
               <div className={v2Hint}>브랜드 상품은 전체 상품 › 세부관리</div>
+              <label className="mt-2 inline-flex min-h-[40px] cursor-pointer items-center gap-2 text-[14px] font-semibold text-ink">
+                <input type="checkbox" checked={comingSoon} onChange={(e) => { setFormTouched(true); setComingSoon(e.target.checked); }} className="h-4 w-4 accent-[#111]" />
+                공개예정
+                <span className="text-[12px] font-normal text-ink-mute">손님 사진 가운데 「공개예정」 · 담기 안 됨 · 가격 0원이면 가격 숨김</span>
+              </label>
             </section>
 
             <section className={v2Section}>
