@@ -69,6 +69,12 @@ assert.deepEqual(similarAuthors("꽃님", au).map((x) => x.author), ["@꽃님이
   const c = similarAuthors("choi_xx", [{ author: "@choida_xx", count: 1 }, { author: "@오로라-r4j", count: 2 }, { author: "@김선경0", count: 1 }]);
   assert.deepEqual(c.map((x) => [x.author, !!x.maybe]), [["@choida_xx", true]], "choi_xx → choida_xx 확인 필요");
   assert.deepEqual(similarAuthors("꿀", [{ author: "@꿀-z8e", count: 2 }, { author: "@꿀벌", count: 1 }]).map((x) => [x.author, x.same]), [["@꿀-z8e", true]], "한 글자 꿀 ↔ @꿀-z8e");
+  // [2026-11-29 실측 남녀공용의류 방송] 장바구니·주문서 닉네임 ↔ 채팅
+  assert.deepEqual(similarAuthors("앨리스j1m", [{ author: "@앨리스-j1m", count: 12 }]).map((x) => [x.author, x.same]), [["@앨리스-j1m", true]], "꼬리표까지 붙여 쓴 닉네임 = 같음");
+  assert.deepEqual(similarAuthors("시로", [{ author: "@시로-2", count: 4 }]).map((x) => x.same), [true], "한 글자 꼬리표 -2");
+  assert.deepEqual(similarAuthors("고덕이", [{ author: "@고양이-m5e8w", count: 5 }]).map((x) => [x.same, !!x.maybe]), [[false, true]], "고덕이 ↔ 고양이 = 확인 필요만");
+  assert.deepEqual(similarAuthors("힝구리", [{ author: "@힝구-v7i", count: 33 }, { author: "@힝구리1", count: 2 }]).map((x) => x.author), ["@힝구리1", "@힝구-v7i"], "찾는 닉네임을 품은 쪽 먼저");
+  assert.equal(similarAuthors("힝구리", [{ author: "@힝구-v7i", count: 33 }])[0].tier, undefined, "정렬용 값은 밖으로 안 나감");
   assert.deepEqual(similarAuthors("보라해쥬", [{ author: "@꾸리꾸리_s", count: 3 }, { author: "@오로라-r4j", count: 1 }]), [], "엉뚱한 닉네임은 안 뜸");
 }
 // [2026-11-29] 보여 달라는 부탁은 주문 아님 · 주문은 그대로

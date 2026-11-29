@@ -26,7 +26,8 @@ export function chatNickKey(name: string): string {
   let s = String(name || "").normalize("NFC").trim();
   s = s.replace(/^@+/, "");
   // 유튜브 핸들 뒤에 저절로 붙는 꼬리표(예: 루루맘-f2h, 홍길동-x9k2) — 영문·숫자 2~5자
-  s = s.replace(/-[a-z0-9]{2,5}$/i, "");
+  // [2026-11-29 실측 @시로-2] 한 글자 꼬리표(-2·-0)도 꾸밈으로 봄
+  s = s.replace(/-[a-z0-9]{1,5}$/i, "");
   return s.replace(/[\s._\-·]/g, "").toLowerCase();
 }
 
@@ -207,7 +208,23 @@ function crossScriptSimilar(a: string, b: string): boolean {
   return x.letters === y.letters || (Math.min(x.letters.length, y.letters.length) >= 5 && withinOneEdit(x.letters, y.letters));
 }
 
-export type SimilarAuthor = { author: string; count: number; same: boolean; maybe?: boolean };
+export type SimilarAuthor = { author: string; count: number; same: boolean; maybe?: boolean; tier?: number; gap?: number };
+
+/** 꼬리표를 떼지 않은 열쇠(@앨리스-j1m → 앨리스j1m) */
+function fullNickKey(name: string): string {
+  return String(name || "").normalize("NFC").trim().replace(/^@+/, "").replace(/[\s._\-·]/g, "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+}
+/** 3글자 이하 한글 한 글자 차이는 바뀐 글자의 첫소리(초성)가 같을 때만 가깝다고 봄(루루맘 ↔ 루리맘 O · 고덕이 ↔ 고양이 X) */
+function closeShortEdit(a: string, b: string): boolean {
+  if (Math.min(a.length, b.length) >= 4 || a.length !== b.length) return true;
+  for (let i = 0; i < a.length; i++) {
+    if (a[i] === b[i]) continue;
+    const ca = a.charCodeAt(i) - 0xac00, cb = b.charCodeAt(i) - 0xac00;
+    if (ca < 0 || ca > 11171 || cb < 0 || cb > 11171) return true;
+    return Math.floor(ca / 588) === Math.floor(cb / 588);
+  }
+  return true;
+}
 
 /** [2026-11-28 사장님 「주문서 눌렀을 때 비슷한 닉네임 찾기 쉽게」]
  *  그 방송 채팅 닉네임 중 찾는 닉네임과 같은 사람일 수 있는 것(공백·@·꼬리표·특수문자 무시,
@@ -243,14 +260,25 @@ export function similarAuthors(query: string, authors: Array<{ author: string; c
   for (const a of authors) {
     const k = strip(a.author);
     if (!k) continue;
-    const same = k === qk;
+    // [2026-11-29 실측 앨리스j1m ↔ @앨리스-j1m] 손님이 꼬리표까지 붙여 닉네임으로 쓴 경우도 같은 닉네임
+    const same = k === qk || fullNickKey(a.author) === qk;
     const kv = nickVariants(k);
-    const ok = same || kv.some((x) => qv.some((y) => x === y || nickMatches(x, y) || (y.length >= 3 && x.length >= 3 && withinOneEdit(x, y))));
-    if (ok || crossScriptSimilar(k, qk)) { out.push({ author: a.author, count: a.count, same }); continue; }
+    const contained = !same && kv.some((x) => qv.some((y) => x === y || nickMatches(x, y)));
+    const oneEdit = !same && !contained && kv.some((x) => qv.some((y) => y.length >= 3 && x.length >= 3 && withinOneEdit(x, y)));
+    // [2026-11-29 실측 고덕이 ↔ @고양이] 3글자 한 글자 차이는 바뀐 글자 첫소리가 같을 때만 «비슷», 아니면 «확인 필요»
+    if (oneEdit && !closeShortEdit(k, qk)) { out.push({ author: a.author, count: a.count, same: false, maybe: true }); continue; }
+    if (same || contained || oneEdit || crossScriptSimilar(k, qk)) {
+      // 가까운 순: 찾는 닉네임을 품은 채팅(힝구리 → 힝구리1) > 채팅이 찾는 닉네임 안에(힝구리 → 힝구) > 한 글자 차이·영어
+      const tier = same ? 0 : contained ? (k.includes(qk) ? 1 : 2) : 3;
+      out.push({ author: a.author, count: a.count, same, tier, gap: Math.abs(k.length - qk.length) } as SimilarAuthor);
+      continue;
+    }
     // [2026-11-29 사장님 「choi_xx · choida_xx 못 찾음 — 확정 못 해도 확인 필요 표시라도」] 느슨하게: 확인 필요
     if (kv.some((x) => qv.some((y) => looselySimilar(x, y)))) out.push({ author: a.author, count: a.count, same: false, maybe: true });
   }
   return out
-    .sort((x, y) => Number(y.same) - Number(x.same) || Number(!!x.maybe) - Number(!!y.maybe) || y.count - x.count)
-    .slice(0, limit);
+    .sort((x, y) => Number(y.same) - Number(x.same) || Number(!!x.maybe) - Number(!!y.maybe)
+      || (x.tier ?? 9) - (y.tier ?? 9) || (x.gap ?? 0) - (y.gap ?? 0) || y.count - x.count)
+    .slice(0, limit)
+    .map(({ tier: _t, gap: _g, ...rest }) => rest);
 }
