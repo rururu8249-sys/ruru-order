@@ -7871,6 +7871,10 @@ export default function OrderPage() {
                 </span>
               </div>
               {isBroadcastPaused ? (
+                /* [2026-11-29 10:25 사장님] 쉬는 중엔 영상이 지난 방송이라 라이브 아님을 분명히 */
+                <div style={{ display: "inline-flex", alignItems: "center", height: "28px", padding: "0 10px", borderRadius: "9999px", background: "#F5C542", color: "#111111", fontSize: "13px", fontWeight: 700, marginBottom: "8px" }}>지금은 라이브 방송 중이 아니에요</div>
+              ) : null}
+              {isBroadcastPaused ? (
                 /* [2026-11-09 13:58 사장님 「쉬는 중인데 상품 바로 구매 가능 멘트가 왜 없나」] 방송 상품·담기·주문은 그대로라 손님에게 알려 준다(방송 전 상자와 같은 말투) */
                 <div style={uiV2 ? { fontSize: "14px", fontWeight: 400, lineHeight: 1.5, opacity: 0.9, marginTop: "-4px", marginBottom: "10px", wordBreak: "keep-all" as const } : { fontSize: "12.5px", fontWeight: 700, opacity: 0.9, marginTop: "-4px", marginBottom: "10px" }}>
                   {/* [08:18 사장님] 「아래 상품들은 바로 구매 가능」 — 하나면 「상품은」, 여럿이면 「상품들은」 */}

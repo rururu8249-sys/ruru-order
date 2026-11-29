@@ -22,7 +22,7 @@ root=await render({orderReady:true,embeddedUsable:false});assert.equal(root.find
 await act(async()=>renderer.unmount());
 root=await render({url:'',orderReady:false});assert.equal(root.findAllByType('a').length,0);assert.equal(root.findAllByType('button').length,0);assert.ok(JSON.stringify(renderer.toJSON()).includes('방송 주소를 준비 중'));
 await act(async()=>renderer.unmount());
-root=await render({paused:true});assert.ok(JSON.stringify(renderer.toJSON()).includes('유튜브에서 방송 영상 보기'));
+root=await render({paused:true});assert.ok(JSON.stringify(renderer.toJSON()).includes('유튜브에서 지난 방송 영상 보기'));
 await act(async()=>renderer.unmount());
 const source=fs.readFileSync('app/order/page.tsx','utf8');assert.match(source,/<OrderBroadcastWatch[\s\S]*?orderReady=\{isAutoLoggedIn\}/);
 console.log('PASS new-customer native video link, ready-customer embedded click, paused/missing URL, one CTA');
