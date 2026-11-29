@@ -25,7 +25,7 @@ export default function YoutubeChatLogDrawer() {
   }, []);
   if (!open) return null;
   return (
-    <AdminLiveSideDrawer title="채팅 기록" width={560} onClose={() => setOpen(null)}>
+    <AdminLiveSideDrawer title="채팅 기록" width={560} top onClose={() => setOpen(null)}>
       <div className="p-4">
         <YoutubeChatLogPanel key={open.key} initialNick={open.nick} initialBroadcastId={open.bc} initialKakaoId={open.kakao} />
       </div>

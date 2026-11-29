@@ -1000,7 +1000,7 @@ export default function LiveWatchView(props: Props) {
   const pausedFrame = videoFrame ? { x: videoFrame.x + videoFrame.w / 2 - (videoFrame.w * pausedScale) / 2, y: videoFrame.y + videoFrame.h / 2 - (videoFrame.h * pausedScale) / 2, w: videoFrame.w * pausedScale, h: videoFrame.h * pausedScale } : null;
   const pausedLines = (
     <>
-              <div style={{ fontSize: "13px", fontWeight: 700, color: "#FFD54F", wordBreak: "keep-all" }}>지금은 라이브 방송이 아니에요</div>
+              <div style={{ fontSize: "13px", fontWeight: 700, color: "#FFD54F", wordBreak: "keep-all" }}>지금은 라이브 방송 중이 아니에요</div>
               <div style={{ marginTop: "2px", fontSize: "15px", fontWeight: 700, color: "#FFFFFF", whiteSpace: "pre-line", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{pausedText}</div>
               <div style={{ marginTop: "2px", fontSize: "13px", fontWeight: 400, color: "#CCCCCC" }}>상품은 지금도 구매할 수 있어요</div>
     </>

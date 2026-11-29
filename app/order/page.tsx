@@ -7854,6 +7854,10 @@ export default function OrderPage() {
                   <button type="button" onClick={openNoticeBox} style={{ flexShrink: 0, height: "40px", border: true ? "1px solid rgba(255,255,255,0.5)" : "1px solid #CACACB", background: true ? "transparent" : "#FFFFFF", color: "inherit", borderRadius: "9999px", padding: "0 12px", fontSize: "13px", fontWeight: 600, cursor: "pointer", fontFamily: "inherit" }}>자세히</button>
                 </div>
               ) : null}
+              {isBroadcastPaused ? (
+                /* [2026-11-29 10:25 사장님] 쉬는 중엔 영상이 지난 방송이라 라이브 아님을 분명히(10:32 방송 화면과 같은 순서·같은 말: 라이브 아님 → 예정 → 구매 가능) */
+                <div style={{ display: "inline-flex", alignItems: "center", height: "28px", padding: "0 10px", borderRadius: "9999px", background: "#F5C542", color: "#111111", fontSize: "13px", fontWeight: 700, marginBottom: "8px" }}>지금은 라이브 방송 중이 아니에요</div>
+              ) : null}
               <div style={{ display: "flex", alignItems: "center", gap: "8px", marginBottom: "10px" }}>
                 {/* [2026-11-05 사장님 「라이브 중일 때 움직이는 모습」 — 구아바 참고] 새 모양: 빨간 점 + 퍼져 나가는 물결(동작 줄이기 설정이면 멈춤). 표시만 */}
                 {isBroadcastPaused ? (
@@ -7871,14 +7875,10 @@ export default function OrderPage() {
                 </span>
               </div>
               {isBroadcastPaused ? (
-                /* [2026-11-29 10:25 사장님] 쉬는 중엔 영상이 지난 방송이라 라이브 아님을 분명히 */
-                <div style={{ display: "inline-flex", alignItems: "center", height: "28px", padding: "0 10px", borderRadius: "9999px", background: "#F5C542", color: "#111111", fontSize: "13px", fontWeight: 700, marginBottom: "8px" }}>지금은 라이브 방송 중이 아니에요</div>
-              ) : null}
-              {isBroadcastPaused ? (
                 /* [2026-11-09 13:58 사장님 「쉬는 중인데 상품 바로 구매 가능 멘트가 왜 없나」] 방송 상품·담기·주문은 그대로라 손님에게 알려 준다(방송 전 상자와 같은 말투) */
                 <div style={uiV2 ? { fontSize: "14px", fontWeight: 400, lineHeight: 1.5, opacity: 0.9, marginTop: "-4px", marginBottom: "10px", wordBreak: "keep-all" as const } : { fontSize: "12.5px", fontWeight: 700, opacity: 0.9, marginTop: "-4px", marginBottom: "10px" }}>
                   {/* [08:18 사장님] 「아래 상품들은 바로 구매 가능」 — 하나면 「상품은」, 여럿이면 「상품들은」 */}
-                  아래 {quickGroupBuyProducts.length === 1 ? "상품은" : "상품들은"} <b>지금 바로 구매</b>할 수 있어요
+                  아래 상품은 <b>지금도 구매</b>할 수 있어요
                 </div>
               ) : null}
               {(() => { const endAt = liveEndAtFor(liveEndPlan, broadcast?.id); return endAt ? <BroadcastEndCountdown endAt={endAt} dark /> : null; })()}
