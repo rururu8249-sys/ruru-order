@@ -76,6 +76,8 @@ export type LiveWatchPinned = {
 export type LiveWatchOrderToast = { key: string; nickname: string };
 
 type Props = {
+  /** [2026-11-29 사장님] 관리자 — 방송 보면서 바로 상품 등록 창 열기(버튼·⌥N) */
+  onOpenProductForm?: () => void;
   showGuideOnEnter?: boolean;
   videoId: string;
   title: string;
@@ -443,6 +445,19 @@ export default function LiveWatchView(props: Props) {
   const viewCanManage = Boolean(operatorMode && chat?.canManage);
   const [clearingChatScreen, setClearingChatScreen] = useState(false);
   const viewerMode = Boolean(chat?.canManage && !operatorMode);
+  // [2026-11-29 사장님] 관리자 단축키 ⌥N(윈도우 Alt+N) = 상품 등록 창. 맥 Option+N 은 글자(˜)가 되므로 e.code 로 본다.
+  const openProductFormRef = useRef(props.onOpenProductForm);
+  openProductFormRef.current = props.onOpenProductForm;
+  useEffect(() => {
+    if (!viewCanManage) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (!e.altKey || e.metaKey || e.ctrlKey || e.shiftKey || e.code !== "KeyN" || !openProductFormRef.current) return;
+      e.preventDefault();
+      openProductFormRef.current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [viewCanManage]);
   // Viewer preview must display the same public chat (including test actors).
   // Only staff-only command receipts and deleted entries remain hidden.
   // The [테스트] prefix is presentation-only and removed below, not the message.
@@ -1592,6 +1607,8 @@ export default function LiveWatchView(props: Props) {
         <div data-live-yt-chat-panel="1" style={{ position: "absolute", top: 0, bottom: 0, right: desktopChatWidth, width: desktopChatWidth, display: "flex", flexDirection: "column", borderLeft: "1px solid #333333", background: "#0F0F0F", boxSizing: "border-box", zIndex: 3 }}>
           <div style={{ flexShrink: 0, padding: "20px 16px 16px", borderBottom: "1px solid #333333", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
             <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>루루동이 유튜브 채팅창</span>
+            {viewCanManage && props.onOpenProductForm ? <button type="button" onClick={() => props.onOpenProductForm?.()} title="단축키 ⌥ Option + N (윈도우 Alt + N)" aria-label="상품 등록 창 열기"
+              style={{ flexShrink: 0, height: "32px", padding: "0 12px", border: "none", borderRadius: "9999px", background: "#FFFFFF", color: "#111111", fontSize: "13px", fontWeight: 700, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>+ 상품 등록</button> : null}
             <span aria-label={`유튜브 시청자 ${props.viewers ?? "-"}명`} style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: "6px", height: "32px", padding: "0 10px", border: "1px solid #444444", borderRadius: "9999px", background: "#1F1F1F", fontSize: "13px", fontWeight: 600 }}>
               <svg aria-hidden="true" width="16" height="12" viewBox="0 0 16 12"><rect width="16" height="12" rx="3" fill="#FF0000" /><path d="M6.5 3.5v5l4-2.5z" fill="#FFFFFF" /></svg>
               {props.viewers != null ? props.viewers.toLocaleString("ko-KR") : "-"}
@@ -1879,6 +1896,7 @@ export default function LiveWatchView(props: Props) {
                   { key: "reload", label: "방송 새로고침", onClick: reloadPlayer, badge: 0 },
                   ...(chat ? [{ key: "chatview", label: "채팅 글자 크기", onClick: () => setChatViewOpen(true), badge: 0 }] : []),
                   ...(viewCanManage && props.broadcastId && videoId ? [{ key: "hotspot", label: "위젯 위치 맞추기", onClick: () => { setFocus(false); setSeekMode(false); setHotspotEdit(widgetHotspot ?? WIDGET_HOTSPOT_DRAFT); }, badge: 0 }] : []),
+                  ...(viewCanManage && props.onOpenProductForm ? [{ key: "product-form", label: "상품 등록", onClick: () => props.onOpenProductForm?.(), badge: 0 }] : []),
                   ...(chat?.canManage ? [{ key: "operator-mode", label: operatorMode ? "시청자 모드" : "관리자 복귀", onClick: () => { setOperatorMode(v => !v); setQuickOpen(false); setModTarget(null); setChatMenu(null); }, badge: 0 }] : []),
                   { key: "share", label: "방송 공유", onClick: shareLive, badge: 0 },
                   ...(standalone ? [] : [{ key: "install", label: "앱 설치", onClick: installApp, badge: 0 }]),

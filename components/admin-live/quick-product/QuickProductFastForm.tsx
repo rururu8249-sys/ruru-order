@@ -570,6 +570,23 @@ function ImagePicker({
     }
   };
 
+  // [2026-11-29 사장님] 캡처(⌘⇧5 → 클립보드)한 사진을 폼 아무 데서나 ⌘V 로 넣기 — 대표 사진 줄(strip)만.
+  //   세부상품 표가 먼저 받아 쓰면(preventDefault) 여기선 안 받는다.
+  const uploadFilesRef = useRef(uploadFiles);
+  uploadFilesRef.current = uploadFiles;
+  useEffect(() => {
+    if (mode !== "strip") return;
+    const onPaste = (event: ClipboardEvent) => {
+      if (event.defaultPrevented) return;
+      const files = Array.from(event.clipboardData?.files || []).filter((f) => String(f.type || "").startsWith("image/"));
+      if (files.length === 0) return;
+      event.preventDefault();
+      void uploadFilesRef.current(files);
+    };
+    document.addEventListener("paste", onPaste);
+    return () => document.removeEventListener("paste", onPaste);
+  }, [mode]);
+
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     if (event.target.files) {
       void uploadFiles(event.target.files);

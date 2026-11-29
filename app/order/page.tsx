@@ -21,6 +21,9 @@
 
 "use client";
 import EmptyCartNudge from "@/components/customer/EmptyCartNudge";
+import dynamic from "next/dynamic";
+// [2026-11-29 사장님] 관리자 — 방송 보며 바로 상품 등록(관리자만 쓰는 큰 폼이라 누를 때만 불러옴)
+const LiveProductFormHost = dynamic(() => import("@/components/customer/LiveProductFormHost"), { ssr: false });
 import ProductDiscountLabel from '@/components/order/ProductDiscountLabel';
 import CustomerPressButton from '@/components/customer/CustomerPressButton';
 import ProductColorSwatches, {ColorSwatch} from '@/components/customer/ProductColorSwatches';
@@ -1452,6 +1455,7 @@ export default function OrderPage() {
   const BANK_HOLDER = GUIDE_BANK.bankHolder;
   const [isEditMode, setIsEditMode] = useState(false);
   const [broadcast, setBroadcast] = useState<any | null>(null);
+  const [liveProductFormOpen, setLiveProductFormOpen] = useState(false);
   // [2026-09-20] 원래 5811행에 있던 파생값을 여기로 올렸다(값·식 동일).
   //   방송 중 실시간 판매 배지 조회(fetchLiveSales, 3700행대)가 이 값을 써야 하는데
   //   선언이 한참 아래라 «used before its declaration» 타입 오류가 났다.
@@ -8675,6 +8679,7 @@ export default function OrderPage() {
               onReturnToProduct={returnToIntroProduct}
               onEndIntroReplay={() => { setIntroReplay(null); introProductReturnRef.current = null; }}
               broadcastId={broadcast?.id ? String(broadcast.id) : ""}
+              onOpenProductForm={() => setLiveProductFormOpen(true)}
               title={String(broadcast?.broadcast_public_title || broadcast?.public_title || "").trim() || "루루동이 라이브"}
               paused={isBroadcastPaused}
               pausedText={livePausedText}
@@ -8763,6 +8768,7 @@ export default function OrderPage() {
               } : null}
             />
           ) : null}
+          {liveWatchShown && liveProductFormOpen ? <LiveProductFormHost broadcastId={broadcast?.id ? String(broadcast.id) : ""} onClose={() => setLiveProductFormOpen(false)} /> : null}
 
           {orderSheetOpen && (
           <CustomerBottomSheet
