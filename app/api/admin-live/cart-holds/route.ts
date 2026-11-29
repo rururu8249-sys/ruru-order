@@ -38,13 +38,14 @@ async function activeBroadcastProductIds(supabase: ReturnType<typeof getSupabase
   const active = ((bcs || []) as Record<string, unknown>[]).find(
     (b) => b.is_deleted !== true && String(b.status || "").toUpperCase() === "ON",
   );
-  if (!active?.id) return { title: "", ids: null as Set<string> | null };
+  if (!active?.id) return { title: "", id: "", ids: null as Set<string> | null };
   const { data: bps } = await supabase
     .from("broadcast_products")
     .select("product_id,is_visible")
     .eq("broadcast_id", active.id)
     .limit(500);
   return {
+    id: String(active.id),
     title: String(active.public_title ?? "").trim(),
     ids: new Set(((bps || []) as Record<string, unknown>[])
       .filter((b) => b.is_visible !== false)
@@ -69,6 +70,7 @@ export async function GET(request: NextRequest) {
       try { await sweepExpiredCartHolds(supabase); } catch { /* 무시 */ }
     }
     let broadcastTitle = "";
+    let broadcastId = ""; // [2026-11-29] 장바구니 손님 채팅 배지용(읽기만)
     let allowedProductIds: Set<string> | null = null;
     // [2026-11-26] 방송 상품·담김 줄·자동 테스트 활동을 «동시에» 읽음(서로 안 기다림, 결과 같음)
     const activePromise = scopeAll ? null : activeBroadcastProductIds(supabase);
@@ -92,6 +94,7 @@ export async function GET(request: NextRequest) {
     const [result, active] = await Promise.all([resultPromise, activePromise]);
     if (active) {
       broadcastTitle = active.title;
+      broadcastId = active.id;
       allowedProductIds = active.ids;
     }
     const { data, error } = result;
@@ -289,6 +292,7 @@ export async function GET(request: NextRequest) {
       alerts: alertBySession,
       scope: allowedProductIds ? "broadcast" : "all",
       broadcastTitle,
+      broadcastId,
     });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: { message: String(e?.message ?? e) } }, { status: 500 });

@@ -10,6 +10,7 @@ import { resolveOrderItemPhoto } from "@/lib/orderItemPhoto";
 import { formatKoreanPhone } from "@/lib/order/phone";
 import ProductPagination from "./ProductPagination";
 import { openChatLog } from "./YoutubeChatLogDrawer";
+import { ChatLogMatchChip, useChatLogMatchEntries } from "./ChatLogMatchBadge";
 import { useAdminModalFocus } from "./useAdminModalFocus";
 
 type Props = { onClose: () => void };
@@ -49,7 +50,7 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
   const [scopeAll, setScopeAll] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("added");
   const [customerFilter, setCustomerFilter] = useState<CustomerFilter>("all");
-  const [scopeInfo, setScopeInfo] = useState<{scope:string;broadcastTitle:string}>({scope:"all",broadcastTitle:""});
+  const [scopeInfo, setScopeInfo] = useState<{scope:string;broadcastTitle:string;broadcastId:string}>({scope:"all",broadcastTitle:"",broadcastId:""});
   const [groupMeta, setGroupMeta] = useState<Record<string, GroupMeta>>({});
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   // [2026-08-30] 장바구니별 마지막 알림 상태(보냄/봄) — 사장님이 결과를 눈으로 확인할 수 있게
@@ -76,7 +77,7 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
       setGroupMeta(json.groupMeta && typeof json.groupMeta === "object" ? json.groupMeta : {});
       setBankAccounts(Array.isArray(json.bankAccounts) ? json.bankAccounts : []);
       setAlerts(json.alerts && typeof json.alerts === "object" ? json.alerts : {});
-      setScopeInfo({ scope: String(json.scope || "all"), broadcastTitle: String(json.broadcastTitle || "") });
+      setScopeInfo({ scope: String(json.scope || "all"), broadcastTitle: String(json.broadcastTitle || ""), broadcastId: String(json.broadcastId || "") });
       setNow(Date.now());
     } finally { setLoading(false); }
   };
@@ -135,6 +136,9 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
   const safePage=Math.min(page,pageCount);
   const pageStart=(safePage-1)*pageSize;
   const pageGroups=groups.slice(pageStart,pageStart+pageSize);
+  // [2026-11-29 사장님 「장바구니에도 표시」] 지금 방송 유튜브·사이트 채팅에 이 손님 글이 있는지 배지(읽기만, 지금 보이는 손님만)
+  const chatEntries=useMemo(()=>pageGroups.filter(g=>!g.items.some(h=>h.isTest)).map(g=>({bc:scopeInfo.broadcastId,nick:String(g.nickname||"").trim(),kakao:g.items.find(h=>h.kakaoId)?.kakaoId||""})),[pageGroups,scopeInfo.broadcastId]);
+  const chatMatch=useChatLogMatchEntries(chatEntries);
   const totalQty=groups.reduce((s,g)=>s+g.totalQty,0);
   // [2026-09-28] 요약용 — 담긴 금액 합계·30분 내 만료 그룹 수(30분 이하=danger).
   const grandKnown=groups.reduce((s,g)=>s+g.items.reduce((ss,it)=>ss+(it.unitPrice!==null?it.unitPrice*it.qty:0),0),0);
@@ -257,6 +261,7 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
                     <span className="break-words text-[14px] font-semibold text-ink">{groupLabel(g)}</span>
                     {g.phone?<a href={`tel:${String(g.phone).replace(/\D/g,"")}`} className="text-[13px] text-ink-mute tabular-nums">{phoneFmt(g.phone)}</a>:null}
                     <span className={`inline-flex h-6 items-center rounded-lg px-2 text-[12px] font-semibold ${member.cls}`}>{member.label}</span>
+                    {scopeInfo.broadcastId&&!g.items.some(h=>h.isTest)?<ChatLogMatchChip bc={scopeInfo.broadcastId} nick={String(g.nickname||"")} kakao={g.items.find(h=>h.kakaoId)?.kakaoId||""} map={chatMatch}/>:null}
                   </div>
                   <div className="mt-1 text-[12px] text-ink-mute">{meta2.join(" · ")}</div>
                 </div>

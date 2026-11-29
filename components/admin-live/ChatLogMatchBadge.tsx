@@ -8,23 +8,34 @@ import type { LiveOrder } from "./types";
 import { openChatLog } from "./YoutubeChatLogDrawer";
 
 type Level = "same" | "similar" | "maybe" | "none";
-type MatchRow = { level: Level; count: number; author: string };
+type MatchRow = { level: Level; count: number; author: string; site?: number };
 export type ChatMatchMap = Record<string, MatchRow>; // key = 방송id\n닉네임
 
 const nickOf = (o: LiveOrder) => String(o.youtubeNickname || o.nickname || "").trim();
 
+export type ChatMatchEntry = { bc: string; nick: string; kakao?: string };
+
 export function useChatLogMatch(orders: LiveOrder[]): ChatMatchMap {
+  const entries = useMemo(() => orders.filter((o) => !o.isTestOrder).map((o) => ({
+    bc: String(o.broadcastId || ""), nick: nickOf(o), kakao: String(o.kakao_id || ""),
+  })), [orders]);
+  return useChatLogMatchEntries(entries);
+}
+
+// [2026-11-29 사장님 「장바구니에도 표시」] 방송·닉네임(+카카오 계정 → 사이트 채팅 수)으로 묶어 방송마다 한 번 읽음
+export function useChatLogMatchEntries(entries: ChatMatchEntry[]): ChatMatchMap {
   const want = useMemo(() => {
-    const byBc = new Map<string, Set<string>>();
-    for (const o of orders) {
-      const bc = String(o.broadcastId || "");
-      const n = nickOf(o);
-      if (!bc || !n || o.isTestOrder) continue;
-      if (!byBc.has(bc)) byBc.set(bc, new Set());
-      byBc.get(bc)!.add(n);
+    const byBc = new Map<string, Map<string, string>>();
+    for (const e of entries) {
+      const bc = String(e.bc || "");
+      const n = String(e.nick || "").trim();
+      if (!bc || !n) continue;
+      if (!byBc.has(bc)) byBc.set(bc, new Map());
+      const m = byBc.get(bc)!;
+      if (!m.get(n)) m.set(n, String(e.kakao || "").trim());
     }
-    return [...byBc].map(([bc, s]) => [bc, [...s].sort()] as const).sort((a, b) => (a[0] < b[0] ? -1 : 1));
-  }, [orders]);
+    return [...byBc].map(([bc, m]) => [bc, [...m].sort((a, b) => (a[0] < b[0] ? -1 : 1))] as const).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+  }, [entries]);
   const wantKey = JSON.stringify(want);
   const [map, setMap] = useState<ChatMatchMap>({});
   useEffect(() => {
@@ -32,9 +43,13 @@ export function useChatLogMatch(orders: LiveOrder[]): ChatMatchMap {
     let alive = true;
     const load = async () => {
       const next: ChatMatchMap = {};
-      await Promise.all(want.map(async ([bc, nicks]) => {
+      await Promise.all(want.map(async ([bc, pairs]) => {
         try {
-          const qs = new URLSearchParams({ mode: "match", bc, nicks: nicks.join("\n") });
+          const qs = new URLSearchParams({
+            mode: "match", bc,
+            nicks: pairs.map(([n]) => n).join("\n"),
+            ks: pairs.filter(([, k]) => k).map(([n, k]) => `${n}\t${k}`).join("\n"),
+          });
           const r = await fetch(`/api/admin-live/youtube-chat-log?${qs}`, { cache: "no-store" });
           const j = await r.json().catch(() => null);
           if (!j?.ok || !j.match) return;
@@ -59,20 +74,28 @@ const STYLE: Record<Level, { text: (m: MatchRow) => string; cls: string; title: 
 };
 
 export function ChatLogMatchBadge({ order, map }: { order: LiveOrder; map: ChatMatchMap }) {
-  const bc = String(order.broadcastId || "");
-  const n = nickOf(order);
+  return <ChatLogMatchChip bc={String(order.broadcastId || "")} nick={nickOf(order)} kakao={String(order.kakao_id || "")} map={map} />;
+}
+
+export function ChatLogMatchChip({ bc, nick, kakao, map }: { bc: string; nick: string; kakao?: string; map: ChatMatchMap }) {
+  const n = String(nick || "").trim();
   const m = bc && n ? map[`${bc}\n${n}`] : undefined;
   if (!m) return null;
+  const site = Number(m.site) || 0;
+  // 유튜브엔 없어도 사이트 채팅에 글이 있으면 «사이트 채팅 N»(손님이 사이트 채팅만 쓴 경우)
+  const siteOnly = m.level === "none" && site > 0;
   const st = STYLE[m.level];
-  const label = st.text(m);
-  const title = m.author && m.level !== "same" ? `${st.title} · ${m.author.replace(/^@+/, "")}` : st.title;
+  const label = siteOnly ? `사이트 채팅 ${site}` : st.text(m);
+  const cls = siteOnly ? STYLE.same.cls : st.cls;
+  const baseTitle = siteOnly ? "유튜브 채팅엔 없고, 이 방송 사이트 채팅에 글이 있어요" : st.title;
+  const title = (m.author && m.level !== "same" ? `${baseTitle} · ${m.author.replace(/^@+/, "")}` : baseTitle) + (site > 0 && !siteOnly ? ` · 사이트 채팅 ${site}` : "");
   return (
     <button
       type="button"
       title={title}
       aria-label={`${label} — 채팅 기록 보기`}
-      onClick={(e) => { e.stopPropagation(); openChatLog(n, bc); }}
-      className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-bold hover:opacity-80 ${st.cls}`}
+      onClick={(e) => { e.stopPropagation(); openChatLog(n, bc, kakao || ""); }}
+      className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-bold hover:opacity-80 ${cls}`}
     >
       {label}
     </button>

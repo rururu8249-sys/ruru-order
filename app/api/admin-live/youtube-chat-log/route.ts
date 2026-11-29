@@ -244,12 +244,29 @@ export async function GET(request: NextRequest) {
       const cnt = new Map<string, number>();
       for (const r of all) if (!r.is_owner && !r.is_bot && r.author_name) cnt.set(String(r.author_name), (cnt.get(String(r.author_name)) || 0) + 1);
       const authors = [...cnt].map(([author, count]) => ({ author, count }));
-      const match: Record<string, { level: "same" | "similar" | "maybe" | "none"; count: number; author: string }> = {};
+      // [2026-11-29 사장님 「장바구니에도 표시」] 닉네임\t카카오 로 넘기면 그 계정의 이 방송 사이트 채팅 수도 셈(봇·관리자 정리 글 제외)
+      const kakaoOf = new Map<string, string>();
+      for (const line of String(sp.get("ks") || "").split("\n").slice(0, 60)) {
+        const [n, k] = line.split("\t");
+        if (n?.trim() && k?.trim()) kakaoOf.set(n.trim(), k.trim().slice(0, 40));
+      }
+      const siteCnt = new Map<string, number>();
+      const ks = [...new Set(kakaoOf.values())];
+      if (ks.length) {
+        const rows = await fetchAll(() => sb.from(SITE_CHAT_TABLE).select(SITE_CHAT_COLS).eq("broadcast_id", bc).in("kakao_id", ks).order("id", { ascending: true }), 3000);
+        for (const m of siteRowsToMsgs(rows)) {
+          if (m.is_bot || m.is_owner) continue;
+          const k = String(m.channel_id || "").replace(/^k:/, "");
+          if (k) siteCnt.set(k, (siteCnt.get(k) || 0) + 1);
+        }
+      }
+      const match: Record<string, { level: "same" | "similar" | "maybe" | "none"; count: number; author: string; site: number }> = {};
       for (const n of nicks) {
         const sim = similarAuthors(n, authors, 3);
         const top = sim[0];
-        match[n] = !top ? { level: "none", count: 0, author: "" }
-          : { level: top.same ? "same" : top.maybe ? "maybe" : "similar", count: top.count, author: top.author };
+        const site = siteCnt.get(kakaoOf.get(n) || "") || 0;
+        match[n] = !top ? { level: "none", count: 0, author: "", site }
+          : { level: top.same ? "same" : top.maybe ? "maybe" : "similar", count: top.count, author: top.author, site };
       }
       return NextResponse.json({ ok: true, match, total: all.length });
     }
