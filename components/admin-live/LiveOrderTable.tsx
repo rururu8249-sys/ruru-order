@@ -259,14 +259,14 @@ function pickPullBadge(order: LiveOrder) {
   // [2026-10-25 완전 이동] 주문서 전부를 옮긴 주문 — 옮겨 온 곳에선 「○○에서 옮김」(원래 자리엔 안 보임)
   if (order.pickPull?.whole) {
     return (
-      <span className="inline-flex shrink-0 items-center rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-soft" title={`원래 주문일 ${order.createdAt || ""} · 이 주문은 여기로 옮겨 왔어요(원래 자리 화면에선 빠짐)`}>
+      <span className="inline-flex max-w-full items-center whitespace-normal break-keep rounded-[8px] text-left leading-snug border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-soft" title={`원래 주문일 ${order.createdAt || ""} · 이 주문은 여기로 옮겨 왔어요(원래 자리 화면에선 빠짐)`}>
         {pickPullMovedFromText(order.pickPull.fromLabel, order.pickPull.reason)}
       </span>
     );
   }
   if (order.pickPull) {
     return (
-      <span className="inline-flex shrink-0 items-center rounded-full border border-ink bg-ink px-2 py-0.5 text-[11px] font-black text-white" title={`원래 주문일 ${order.createdAt || ""} · ${order.pickPull.reason || "직접 선택"} · 이 출고 때 같이 챙겨 보내는 주문(금액은 원래 주문에)`}>
+      <span className="inline-flex max-w-full items-center whitespace-normal break-keep rounded-[8px] text-left leading-snug border border-ink bg-ink px-2 py-0.5 text-[11px] font-black text-white" title={`원래 주문일 ${order.createdAt || ""} · ${order.pickPull.reason || "직접 선택"} · 이 출고 때 같이 챙겨 보내는 주문(금액은 원래 주문에)`}>
         {pickPullBadgeText(order.createdAt, order.pickPull.reason)}
       </span>
     );
@@ -276,7 +276,7 @@ function pickPullBadge(order: LiveOrder) {
   const pulledQty = (order.items || []).filter((it) => it.pickPulledFor || it.pickPulledAt).length;
   const movedWhole = targets.length === 1 && pulledQty >= (order.items || []).length;
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-soft" title="이 주문 상품을 다른 출고로 넘겨 그때 챙겨 보냅니다">
+    <span className="inline-flex max-w-full items-center whitespace-normal break-keep rounded-[8px] text-left leading-snug border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-soft" title="이 주문 상품을 다른 출고로 넘겨 그때 챙겨 보냅니다">
       {movedWhole
         ? pickPullMovedToText(/^\d{4}-\d{2}-\d{2}$/.test(targets[0]) ? targets[0] : "", /^\d{4}-\d{2}-\d{2}$/.test(targets[0]) ? "" : targets[0])
         : <>{targets.map((t) => pickPullAwayText(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t : "", /^\d{4}-\d{2}-\d{2}$/.test(t) ? "" : t)).join(" · ")}{pulledQty < (order.items || []).length ? ` (${pulledQty}개)` : ""}</>}
