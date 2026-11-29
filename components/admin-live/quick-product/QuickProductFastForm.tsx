@@ -576,6 +576,18 @@ function ImagePicker({
   // [2026-11-29 사장님] 「위젯 가리기」 체크 → 다음에 넣는 사진은 흐릴 자리를 맞춘 뒤 올림, 올리면 체크 저절로 풀림.
   const [blurOn, setBlurOn] = useState(false);
   const [blurPending, setBlurPending] = useState<File[] | null>(null);
+  // [2026-11-29 사장님] 올린 사진 누르면 크게 보기(← → 넘기기·Esc/바깥 닫기)
+  const [zoomAt, setZoomAt] = useState<number | null>(null);
+  useEffect(() => {
+    if (zoomAt === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setZoomAt(null);
+      else if (e.key === "ArrowRight") setZoomAt((i) => (i === null || value.length === 0 ? i : (i + 1) % value.length));
+      else if (e.key === "ArrowLeft") setZoomAt((i) => (i === null || value.length === 0 ? i : (i - 1 + value.length) % value.length));
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [zoomAt, value.length]);
   const takeFiles = (files: FileList | File[]) => {
     const list = Array.from(files);
     if (mode === "strip" && blurOn) {
@@ -690,7 +702,7 @@ function ImagePicker({
         <div style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}>
           {value.map((image, index) => (
             <div key={`${image}-${index}`} style={{ position: "relative", width: "74px", height: "74px", flexShrink: 0 }}>
-              <img src={resolveProductImageUrl(image)} alt="" style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "8px", border: index === 0 ? "2px solid var(--color-rose-deep)" : "1px solid var(--color-line)", boxSizing: "border-box" }} />
+              <img src={resolveProductImageUrl(image)} alt="" title="누르면 크게 보기" onClick={() => setZoomAt(index)} style={{ width: "100%", height: "100%", objectFit: "cover", borderRadius: "8px", border: index === 0 ? "2px solid var(--color-rose-deep)" : "1px solid var(--color-line)", boxSizing: "border-box", cursor: "zoom-in" }} />
               {index === 0 ? (
                 <span style={{ position: "absolute", top: "4px", left: "4px", background: "var(--color-rose-deep)", color: "#fff", fontSize: "11px", fontWeight: 900, borderRadius: "9999px", padding: "2px 6px", pointerEvents: "none" }}>★ 대표</span>
               ) : (
@@ -717,6 +729,18 @@ function ImagePicker({
           </label>
           {compact ? null : <span style={{ fontSize: "12px", color: "var(--color-ink-mute)" }}>첫 장이 대표 사진 · 다른 사진의 ☆을 누르면 대표가 바뀝니다</span>}
         </div>
+        {zoomAt !== null && value[zoomAt] && typeof document !== "undefined" ? createPortal(
+          <div onClick={() => setZoomAt(null)} style={{ position: "fixed", inset: 0, zIndex: 120, background: "rgba(0,0,0,0.85)", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", padding: "16px", gap: "12px" }}>
+            <img src={resolveProductImageUrl(value[zoomAt])} alt="" onClick={(e) => e.stopPropagation()} style={{ maxWidth: "100%", maxHeight: "80vh", objectFit: "contain", borderRadius: "8px", background: "#fff" }} />
+            <div onClick={(e) => e.stopPropagation()} style={{ display: "flex", alignItems: "center", gap: "12px", color: "#fff", fontSize: "14px", fontWeight: 600 }}>
+              {value.length > 1 ? <button type="button" aria-label="이전 사진" onClick={() => setZoomAt((zoomAt - 1 + value.length) % value.length)} style={{ width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "rgba(255,255,255,0.2)", color: "#fff", fontSize: "20px", cursor: "pointer" }}>‹</button> : null}
+              <span>{zoomAt + 1} / {value.length}{zoomAt === 0 ? " · 대표" : ""}</span>
+              {value.length > 1 ? <button type="button" aria-label="다음 사진" onClick={() => setZoomAt((zoomAt + 1) % value.length)} style={{ width: "44px", height: "44px", borderRadius: "50%", border: "none", background: "rgba(255,255,255,0.2)", color: "#fff", fontSize: "20px", cursor: "pointer" }}>›</button> : null}
+              <button type="button" onClick={() => setZoomAt(null)} style={{ height: "40px", padding: "0 16px", borderRadius: "8px", border: "none", background: "#fff", color: "#111", fontSize: "14px", fontWeight: 700, cursor: "pointer" }}>닫기</button>
+            </div>
+          </div>,
+          document.body,
+        ) : null}
         {blurPending && typeof document !== "undefined" ? createPortal(
           <WidgetBlurModal
             files={blurPending}
@@ -3525,7 +3549,6 @@ export default function QuickProductFastForm({
           </div>
 
           <div className="flex shrink-0 justify-end gap-2 border-t border-line bg-surface px-4 py-3">
-            <button type="button" onClick={() => { void requestClose(); }} disabled={saving} className="h-[52px] rounded-xl border border-line bg-surface px-6 text-sm font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">취소</button>
             <button type="button" onClick={() => void saveProduct()} disabled={saving} className="h-[52px] rounded-xl bg-ink px-8 text-sm font-bold text-white disabled:opacity-50">{saving ? "저장 중…" : "저장"}</button>
           </div>
         </div>
@@ -4006,7 +4029,6 @@ export default function QuickProductFastForm({
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 16px", borderTop: "1px solid var(--color-line)", background: "var(--color-surface-2)", flexShrink: 0 }}>
           <div style={{ fontSize: "12px", color: "var(--color-ink-mute)" }}><span style={{ color: "var(--color-warn-tx)" }}>빠른등록:</span> 사진·이름·가격만 넣고 바로 — 나머지는 [자세히]에서 필요할 때만</div>
           <div style={{ display: "flex", gap: "8px" }}>
-            <button type="button" onClick={() => { void requestClose(); }} disabled={saving} style={{ padding: "8px 16px", borderRadius: "8px", border: "1px solid var(--color-line)", background: "var(--color-surface)", fontSize: "13px", cursor: saving ? "default" : "pointer", color: "var(--color-ink)", opacity: saving ? 0.5 : 1 }}>취소</button>
             <button type="button" onClick={() => void saveProduct()} disabled={saving} style={{ padding: "8px 24px", borderRadius: "8px", background: saving ? "var(--color-line)" : isEditMode ? "var(--color-ok-tx)" : "var(--color-rose-deep)", color: "#fff", border: "none", fontSize: "13px", fontWeight: 500, cursor: saving ? "not-allowed" : "pointer" }}>{saving ? "저장 중..." : isEditMode ? "저장" : "등록"}</button>
           </div>
         </div>
