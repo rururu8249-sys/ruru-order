@@ -18,6 +18,7 @@ import { showAdminConfirm } from "@/lib/adminConfirm";
 import { resolveProductImageUrl } from "./productImageUrl";
 import { compressProductImage, isHeicLikeImage } from "./compressProductImage";
 import ProductImageNoticeToggle from "./ProductImageNoticeToggle";
+import WidgetBlurModal from "./WidgetBlurModal";
 import { noticeBatchLabel } from "./productImageNoticeClient";
 import {
   addDetailRow as addDetailRowState,
@@ -572,8 +573,19 @@ function ImagePicker({
 
   // [2026-11-29 사장님] 캡처(⌘⇧5 → 클립보드)한 사진을 폼 아무 데서나 ⌘V 로 넣기 — 대표 사진 줄(strip)만.
   //   세부상품 표가 먼저 받아 쓰면(preventDefault) 여기선 안 받는다.
-  const uploadFilesRef = useRef(uploadFiles);
-  uploadFilesRef.current = uploadFiles;
+  // [2026-11-29 사장님] 「위젯 가리기」 체크 → 다음에 넣는 사진은 흐릴 자리를 맞춘 뒤 올림, 올리면 체크 저절로 풀림.
+  const [blurOn, setBlurOn] = useState(false);
+  const [blurPending, setBlurPending] = useState<File[] | null>(null);
+  const takeFiles = (files: FileList | File[]) => {
+    const list = Array.from(files);
+    if (mode === "strip" && blurOn) {
+      const imgs = list.filter((file) => file.type.startsWith("image/") && !isHeicLikeImage(file));
+      if (imgs.length > 0) { setBlurPending(imgs.slice(0, maxFiles)); return; }
+    }
+    void uploadFiles(list);
+  };
+  const uploadFilesRef = useRef(takeFiles);
+  uploadFilesRef.current = takeFiles;
   useEffect(() => {
     if (mode !== "strip") return;
     const onPaste = (event: ClipboardEvent) => {
@@ -589,7 +601,7 @@ function ImagePicker({
 
   const handleFileChange = (event: ChangeEvent<HTMLInputElement>) => {
     if (event.target.files) {
-      void uploadFiles(event.target.files);
+      takeFiles(event.target.files);
     }
 
     event.target.value = "";
@@ -599,7 +611,7 @@ function ImagePicker({
     event.preventDefault();
 
     if (event.dataTransfer.files) {
-      void uploadFiles(event.dataTransfer.files);
+      takeFiles(event.dataTransfer.files);
     }
   };
 
@@ -699,8 +711,20 @@ function ImagePicker({
             촬영하기
             <input type="file" accept="image/*" capture="environment" hidden onChange={handleFileChange} />
           </label>
+          <label title="체크한 뒤 넣는 사진은 위젯 자리를 흐리게 해서 올려요 · 올리면 체크가 풀려요" style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px", fontWeight: 700, color: blurOn ? "#111" : "var(--color-ink-mute)", border: blurOn ? "2px solid #111" : "1px solid var(--color-line)", borderRadius: "8px", padding: blurOn ? "5px 8px" : "6px 9px", cursor: "pointer", background: "#fff" }}>
+            <input type="checkbox" checked={blurOn} onChange={(e) => setBlurOn(e.target.checked)} style={{ width: "14px", height: "14px", accentColor: "#111" }} />
+            위젯 가리기
+          </label>
           {compact ? null : <span style={{ fontSize: "12px", color: "var(--color-ink-mute)" }}>첫 장이 대표 사진 · 다른 사진의 ☆을 누르면 대표가 바뀝니다</span>}
         </div>
+        {blurPending && typeof document !== "undefined" ? createPortal(
+          <WidgetBlurModal
+            files={blurPending}
+            onCancel={() => setBlurPending(null)}
+            onConfirm={(blurred) => { setBlurPending(null); setBlurOn(false); void uploadFiles(blurred); }}
+          />,
+          document.body,
+        ) : null}
       </div>
     );
   }
