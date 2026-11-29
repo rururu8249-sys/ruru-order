@@ -56,7 +56,7 @@ function MsgRow({ m, focus, onOpen }: { m: Msg; focus?: boolean; onOpen?: () => 
   );
 }
 
-export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcastId = "", initialKakaoId = "" }: { initialNick?: string; initialBroadcastId?: string; initialKakaoId?: string }) {
+export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcastId = "", initialKakaoId = "", initialPhone = "" }: { initialNick?: string; initialBroadcastId?: string; initialKakaoId?: string; initialPhone?: string }) {
   const [src, setSrc] = useState<Src>("youtube");
   // 주문상세에서 열면 그 주문의 카카오 계정 — 닉네임 칸을 고치기 전까지만 «그 계정 기준»으로 찾음
   const [kakao, setKakao] = useState(initialKakaoId.trim());
@@ -80,6 +80,8 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
   // 주문서는 «사장님이 적은 닉네임» 기준 — 비슷한 닉네임 칩을 눌러도 원래 주문서가 남게
   const [orderQ, setOrderQ] = useState(initialNick.replace(/^@+/, ""));
   const chipPickRef = useRef(false);
+  // [2026-11-29 사장님 「닉네임 바꿨다는데 연결해 주는 기능」] 주문서에서 연 경우에만 — 이 채팅 닉네임을 그 손님 회원 닉네임으로
+  const [link, setLink] = useState<{ open: boolean; busy: boolean; done: string; err: string; doneNick: string }>({ open: false, busy: false, done: "", err: "", doneNick: "" });
   const reqRef = useRef(0);
 
   // 방송 목록(처음 한 번) — 기본: 받은 방송, 없으면 채팅이 저장된 가장 최근 방송
@@ -239,6 +241,43 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
               <button type="button" onClick={() => setQLive(orderQ)} className="h-9 rounded-full px-3 text-sm text-ink-mute hover:bg-surface-2">처음 닉네임으로</button>
             ) : null}
           </div>
+        </div>
+      ) : null}
+
+      {(initialKakaoId || initialPhone) && orderQ && q && q !== orderQ && msgs.length > 0 && view !== "suspect" ? (
+        <div className="rounded-xl border border-line bg-surface p-3">
+          {link.doneNick === q ? (
+            <p className="text-[13px] text-ok-tx">{link.done}</p>
+          ) : !link.open ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="min-w-0 flex-1 text-[13px] text-ink-soft">「{q}」이(가) 이 주문 손님(「{orderQ}」)이 맞나요?</span>
+              <button type="button" onClick={() => setLink({ open: true, busy: false, done: "", err: "", doneNick: "" })}
+                className="h-9 rounded-full bg-ink px-4 text-sm font-bold text-white">연결하고 닉네임 바꾸기</button>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <p className="text-[13px] text-ink">회원 닉네임을 「{orderQ}」 → 「{q}」로 바꿔요. 손님 사이트 닉네임도 같이 바뀌어요.</p>
+              <p className="text-xs text-ink-mute">결제 끝난 주문서 이름도 같이 바뀌고, 입금 전 주문서는 그대로 둬요(입금 자동매칭이 깨지지 않게).</p>
+              {link.err ? <p className="text-[13px] text-danger-tx">{link.err}</p> : null}
+              <div className="flex justify-end gap-2">
+                <button type="button" disabled={link.busy} onClick={() => setLink((v) => ({ ...v, open: false, err: "" }))} className="h-9 rounded-full border border-line px-4 text-sm text-ink">취소</button>
+                <button type="button" disabled={link.busy} onClick={async () => {
+                  setLink((v) => ({ ...v, busy: true, err: "" }));
+                  try {
+                    const res = await fetch("/api/admin-live/chat-nick-link", { method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+                      body: JSON.stringify({ kakaoId: initialKakaoId, phone: initialPhone, nickname: q }) });
+                    const j = await res.json().catch(() => ({}));
+                    if (!res.ok || !j?.ok) throw new Error(j?.message || `연결 실패(${res.status})`);
+                    const left = Number(j.unpaidLeft) || 0;
+                    const msg = `연결했어요 · 회원 닉네임 「${q}」${Number(j.ordersUpdated) ? ` · 결제 끝난 주문서 ${j.ordersUpdated}줄도 바꿈` : ""}${left ? ` · 입금 전 주문서 ${left}건은 「${orderQ}」 그대로(입금자명이 다르면 입금매칭에서 연결)` : ""}${j.warning ? ` · ${j.warning}` : ""}`;
+                    setLink({ open: false, busy: false, done: msg, err: "", doneNick: q });
+                  } catch (e) {
+                    setLink((v) => ({ ...v, busy: false, err: String((e as Error).message || e) }));
+                  }
+                }} className="h-9 rounded-full bg-ink px-4 text-sm font-bold text-white disabled:opacity-50">{link.busy ? "바꾸는 중…" : "연결"}</button>
+              </div>
+            </div>
+          )}
         </div>
       ) : null}
 

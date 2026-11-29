@@ -2279,7 +2279,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
             <button
               type="button"
               title="이 손님 유튜브 채팅 기록 보기"
-              onClick={() => openChatLog(clean(orderForView.nickname), orderForView.broadcastId, orderForView.kakao_id)}
+              onClick={() => openChatLog(clean(orderForView.nickname), orderForView.broadcastId, orderForView.kakao_id, orderForView.phone)}
               className="h-11 shrink-0 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-surface-2"
             >
               채팅 기록

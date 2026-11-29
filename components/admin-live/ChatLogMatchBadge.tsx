@@ -74,10 +74,10 @@ const STYLE: Record<Level, { text: (m: MatchRow) => string; cls: string; title: 
 };
 
 export function ChatLogMatchBadge({ order, map }: { order: LiveOrder; map: ChatMatchMap }) {
-  return <ChatLogMatchChip bc={String(order.broadcastId || "")} nick={nickOf(order)} kakao={String(order.kakao_id || "")} map={map} />;
+  return <ChatLogMatchChip bc={String(order.broadcastId || "")} nick={nickOf(order)} kakao={String(order.kakao_id || "")} phone={String(order.phone || "")} map={map} />;
 }
 
-export function ChatLogMatchChip({ bc, nick, kakao, map }: { bc: string; nick: string; kakao?: string; map: ChatMatchMap }) {
+export function ChatLogMatchChip({ bc, nick, kakao, phone, map }: { bc: string; nick: string; kakao?: string; phone?: string; map: ChatMatchMap }) {
   const n = String(nick || "").trim();
   const m = bc && n ? map[`${bc}\n${n}`] : undefined;
   if (!m) return null;
@@ -94,7 +94,7 @@ export function ChatLogMatchChip({ bc, nick, kakao, map }: { bc: string; nick: s
       type="button"
       title={title}
       aria-label={`${label} — 채팅 기록 보기`}
-      onClick={(e) => { e.stopPropagation(); openChatLog(n, bc, kakao || ""); }}
+      onClick={(e) => { e.stopPropagation(); openChatLog(n, bc, kakao || "", phone || ""); }}
       className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[11px] font-bold hover:opacity-80 ${cls}`}
     >
       {label}
