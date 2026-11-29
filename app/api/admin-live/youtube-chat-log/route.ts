@@ -235,6 +235,25 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ ok: true, messages: data || [] });
     }
 
+    // [2026-11-29 사장님 「주문서에서도 채팅 기록 확인 표시」] 주문 닉네임들이 그 방송 유튜브 채팅에 있는지(읽기만)
+    //   GET ?mode=match&bc=&nicks=a\nb → { match: { 닉네임: { level: same|similar|maybe|none, count, author } } }
+    if (mode === "match") {
+      if (!bc) return NextResponse.json({ ok: false, message: "방송을 골라 주세요." }, { status: 400 });
+      const nicks = [...new Set(String(sp.get("nicks") || "").split("\n").map((n) => n.trim()).filter(Boolean))].slice(0, 60);
+      const all = await fetchAll(() => sb.from(YOUTUBE_CHAT_LOG_TABLE).select("author_name,is_owner,is_bot").eq("broadcast_id", bc).order("published_at", { ascending: true }), 8000);
+      const cnt = new Map<string, number>();
+      for (const r of all) if (!r.is_owner && !r.is_bot && r.author_name) cnt.set(String(r.author_name), (cnt.get(String(r.author_name)) || 0) + 1);
+      const authors = [...cnt].map(([author, count]) => ({ author, count }));
+      const match: Record<string, { level: "same" | "similar" | "maybe" | "none"; count: number; author: string }> = {};
+      for (const n of nicks) {
+        const sim = similarAuthors(n, authors, 3);
+        const top = sim[0];
+        match[n] = !top ? { level: "none", count: 0, author: "" }
+          : { level: top.same ? "same" : top.maybe ? "maybe" : "similar", count: top.count, author: top.author };
+      }
+      return NextResponse.json({ ok: true, match, total: all.length });
+    }
+
     if (mode === "suspects") {
       if (!bc) return NextResponse.json({ ok: false, message: "방송을 골라 주세요." }, { status: 400 });
       const w = await broadcastWindow(sb, bc);

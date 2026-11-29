@@ -24,6 +24,7 @@ import { pickingProgress, isPickingComplete, pickingScope } from "@/lib/orderPic
 import ProductPagination from "./ProductPagination";
 import { pickPullBadgeText, pickPullAwayText, pickPullMovedFromText, pickPullMovedToText } from "@/lib/orderPickPull";
 import { pulledAwayTargets } from "./liveOrderPickPull";
+import { ChatLogMatchBadge, useChatLogMatch } from "./ChatLogMatchBadge";
 import { issueMarkKind, issueTargetItemIds, isStrikeKind, targetTextFromReturnReason } from "@/lib/orderIssueMarks";
 
 // 총금액 표시 전용: 포인트 사용 주문은 실결제금액(상품금액 + 택배비 - 사용포인트)으로 표시한다.
@@ -875,6 +876,7 @@ export default function LiveOrderTable({
   const totalPages = Math.max(1, Math.ceil(workFilteredOrders.length / pageSize));
   const safePage = Math.min(page, totalPages);
   const visibleOrders = workFilteredOrders.slice((safePage - 1) * pageSize, safePage * pageSize);
+  const chatMatch = useChatLogMatch(visibleOrders);
   // [2026-11-26 VER3 시안 Main] 주문 줄 사진 — 이 화면에 보이는 주문의 첫 상품만, 주문상세와 같은 규칙(resolveOrderItemPhoto). 상품 행은 한 번 읽으면 기억. 표시 전용.
   const [orderPhotos, setOrderPhotos] = useState<Record<string, string>>({});
   const productRowCache = useRef<Map<string, Record<string, unknown> | null>>(new Map());
@@ -1680,6 +1682,7 @@ export default function LiveOrderTable({
                         <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           {pickPullBadge(order)}
                           {subscribeBadge(order)}
+                          <ChatLogMatchBadge order={order} map={chatMatch} />
                           {statusBadge(order, {
                             onMatch: onSelectForMatch ? () => onSelectForMatch(order) : undefined,
                             onCardPay: onOpenCardPay ? () => { openPaysterRightHalf(); onOpenCardPay(order); } : undefined,
@@ -1751,15 +1754,14 @@ export default function LiveOrderTable({
                           </button>
                         </div>
                         )}
-                        {(inventoryStatusBadge(order) || testOrderBadge(order) || returnBadge(order) || pickPullBadge(order) || subscribeBadge(order)) && (
-                          <div className="flex flex-wrap gap-1 mt-0.5">
+                        <div className="flex flex-wrap gap-1 mt-0.5">
+                            <ChatLogMatchBadge order={order} map={chatMatch} />
                             {pickPullBadge(order)}
                             {subscribeBadge(order)}
                             {inventoryStatusBadge(order)}
                             {testOrderBadge(order)}
                             {returnBadge(order)}
                           </div>
-                        )}
                       </div>
                       {/* 주문 — 사진 · 첫 상품(외 N개) · 옵션 · 개수 */}
                       <div className="flex min-w-0 items-center gap-2.5 px-2 py-2">
