@@ -196,7 +196,15 @@ function nickVariants(k: string): string[] {
 export function similarAuthors(query: string, authors: Array<{ author: string; count: number }>, limit = 8): SimilarAuthor[] {
   const strip = (s: string) => chatNickKey(s).replace(/[^\p{L}\p{N}]/gu, "");
   const qk = strip(query);
-  if (qk.length < 2) return [];
+  if (!qk) return [];
+  // [2026-11-29 사장님 「꿀 도 못 찾음」] 한 글자 닉네임은 꾸밈(@·꼬리표 -z8e)만 다른 «같은» 닉네임만 찾음
+  if (qk.length < 2) {
+    return authors
+      .filter((a) => strip(a.author) === qk)
+      .map((a) => ({ author: a.author, count: a.count, same: true }))
+      .sort((x, y) => y.count - x.count)
+      .slice(0, limit);
+  }
   const qv = nickVariants(qk);
   const out: SimilarAuthor[] = [];
   for (const a of authors) {
