@@ -1621,7 +1621,7 @@ export default function OrderPage() {
     setPreviewS6(readCustomerUiPreview("s6"));
     setPreviewS7(readCustomerUiPreview("s7"));
     { const tb = readCustomerUiPreview("tb"); const tc = readCustomerUiPreview("tc");
-      let explicit = false; try { explicit = window.localStorage.getItem("ruru_preview_tb") != null || window.localStorage.getItem("ruru_preview_tc") != null; } catch { /* 기본 */ }
+      let explicit = false; try { explicit = window.localStorage.getItem("ruru_preview_tb") === "1" || window.localStorage.getItem("ruru_preview_tc") === "1"; /* [2026-11-29 사장님 PC 트리 안 보임] 예전 ?preview=notheme(0·0) 기록이 관리자 테마를 막던 것 — 켠 것만 우선 */ } catch { /* 기본 */ }
       themePickRef.current = { explicit, tb, tc };
       setThemePreview(resolveCustomerThemeAttr(themeSettingRef.current, explicit, tb, tc)); }
     setPreviewPc(readCustomerUiPreview("pc"));
