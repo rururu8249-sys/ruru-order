@@ -126,7 +126,9 @@ export async function POST(request: NextRequest) {
     const ordersPatch: Record<string, unknown> = {};
     if (patch.youtube_nickname !== undefined) ordersPatch.youtube_nickname = patch.youtube_nickname;
     if (patch.customer_name !== undefined) ordersPatch.customer_name = patch.customer_name;
-    if (Object.keys(ordersPatch).length > 0) {
+    // [2026-11-29] 주문상세에서 이미 그 주문서만 고친 경우 — 회원 정본만 맞추고 지난 주문은 안 건드린다(ordersSync:false).
+    const ordersSync = body.ordersSync !== false;
+    if (ordersSync && Object.keys(ordersPatch).length > 0) {
       const { data: oRows, error: oErr } = await sb
         .from("orders")
         .update(ordersPatch)

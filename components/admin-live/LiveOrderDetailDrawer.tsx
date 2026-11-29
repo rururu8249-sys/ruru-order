@@ -1190,6 +1190,31 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
         originalPhoneRef.current = phoneDigits;
       }
 
+      // [2026-11-29 사장님 지시] 닉네임을 고쳤으면 회원정보 닉네임도 같이 바꾼다.
+      //   예전엔 이 주문서만 바뀌어서, 손님이 다시 들어오거나 다음 주문을 넣으면 회원정보의 옛 닉네임이 도로 실렸다.
+      //   회원 정본(customers)만 맞춘다 — 지난 주문들의 닉네임(입금 매칭 키)은 건드리지 않는다(ordersSync:false).
+      if (nickChanged && nextNick && phoneDigits) {
+        try {
+          const res = await fetch("/api/admin-live/customer-update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            cache: "no-store",
+            body: JSON.stringify({ phone: phoneDigits, youtube_nickname: nextNick, ordersSync: false }),
+          });
+          const j = await res.json().catch(() => ({}));
+          if (!res.ok || !j?.ok) {
+            showAdminToast(
+              "이 주문서 닉네임은 바뀌었습니다.\n\n회원정보 닉네임은 못 바꿨습니다:\n" +
+                (j?.message || `요청 실패(${res.status})`) +
+                "\n\n고객 › 회원 상세에서 닉네임을 한 번 더 고쳐 주세요.",
+              "error",
+            );
+          }
+        } catch (e) {
+          showAdminToast("회원정보 닉네임은 못 바꿨습니다:\n" + (e instanceof Error ? e.message : String(e)), "error");
+        }
+      }
+
       await onAfterStatusChange?.();
     } finally {
       setSavingCustomer(false);

@@ -4093,7 +4093,7 @@ export default function OrderPage() {
     }
 
     try {
-      await saveCustomer(customerInfoEditSnapshot?.customerPhone);
+      await saveCustomer(customerInfoEditSnapshot?.customerPhone, { profileEdit: true });
       // [2026-08-31] 닉네임 재확인 완료 → 깃발 내리기(다음 로그인부터 다시 안 물음)
       if (nicknameReconfirmRequired()) {
         try {
@@ -5024,6 +5024,7 @@ export default function OrderPage() {
   //   닉네임은 자동입금매칭 키라서: 가입 때와 동일한 중복 검사를 통과할 때만 변경, 실패 시 정보수정 안내.
   const [chatNameChanged, setChatNameChanged] = useState<string | null>(null);
   const chatNameChangeDismissedRef = useRef(false);
+  const customerChangedNicknameRef = useRef(false);
   const applyChatNameChange = async () => {
     const newNick = String(chatNameChanged || "").trim().replace(/^@/, "");
     setChatNameChanged(null);
@@ -5032,6 +5033,7 @@ export default function OrderPage() {
     const dupMsg = await getDuplicateYoutubeNicknameMessage(newNick, customerPhone);
     if (dupMsg) { showCustomerNotice("이미 사용 중인 닉네임이라 자동으로 바꿀 수 없어요. 상단 [정보수정]에서 직접 바꿔 주세요."); return; }
     setYoutubeNickname(newNick);
+    customerChangedNicknameRef.current = true; // [2026-11-29] 손님이 직접 바꾼 것 — 다음 주문 때 회원정보에도 저장
     try { localStorage.setItem("ruru_youtube_nickname", newNick); } catch { /* 표시용 */ }
     void syncYoutubeNicknameToServer(newNick);
     showCustomerNotice(`닉네임을 '${newNick}'(으)로 바꿨어요! 입금하실 때도 이 이름으로 해 주세요.`, "success");
@@ -5411,7 +5413,7 @@ export default function OrderPage() {
     });
   };
 
-  const saveCustomer = async (previousPhone?: string) => {
+  const saveCustomer = async (previousPhone?: string, opts?: { profileEdit?: boolean }) => {
     const cleanPhone = normalizePhone(customerPhone);        // 표시/localStorage용(하이픈)
     // DB customer_phone 키는 숫자만(2026-06-16 정규화 + 주문 RPC 정합). 번호변경 시 옛 키로 조회해 중복 방지.
     const phoneKey = onlyNumber(customerPhone);
@@ -5441,21 +5443,26 @@ export default function OrderPage() {
     })();
 
     let targetRowId: number | string | null = null;
+    let targetRowNick = ""; // [2026-11-29] 회원정보에 지금 저장된 닉네임(관리자가 고친 값일 수 있음)
     // [2026-08-31 재검수] 조회가 "에러"인데 "없음"으로 취급하면 일시 오류가 중복 회원을 만든다.
     let kakaoLookupFailed = false;
 
     if (kakaoIdForSave) {
       const { data: byKakao, error: kakaoErr } = await supabase
         .from("customers")
-        .select("id, customer_phone")
+        .select("id, customer_phone, youtube_nickname")
         .eq("kakao_id", kakaoIdForSave)
         .order("created_at", { ascending: false })
         .limit(1);
       if (kakaoErr) kakaoLookupFailed = true;
-      if (Array.isArray(byKakao) && byKakao.length > 0) targetRowId = (byKakao[0] as any).id;
+      if (Array.isArray(byKakao) && byKakao.length > 0) {
+        targetRowId = (byKakao[0] as any).id;
+        targetRowNick = String((byKakao[0] as any).youtube_nickname || "").trim();
+      }
     }
 
     let adoptKakaoId = false; // 폴백으로 찾은 줄에 카카오 계정이 비어 있으면 이번에 심는다
+    let effectiveNick = youtubeNickname.trim();
 
     if (targetRowId === null) {
       const { data: rows, error: findError } = await supabase
@@ -5466,6 +5473,7 @@ export default function OrderPage() {
       if (findError) throw findError;
       if (rows && rows.length > 0) {
         targetRowId = (rows[0] as any).id;
+        targetRowNick = String((rows[0] as any).youtube_nickname || "").trim();
         // [2026-08-31 재검산 보강] 옛 회원(카카오 도입 전) 줄을 번호로 찾았을 때
         //   카카오 계정을 안 심으면 다음에도 계속 번호로만 찾게 되어 갈라질 여지가 남는다.
         //   비어 있을 때만 심는다 — 다른 카카오 계정이 이미 있으면 남의 줄이므로 건드리지 않는다.
@@ -5490,6 +5498,14 @@ export default function OrderPage() {
 
       const patch: any = { ...customerData };
       if (Array.isArray(conflict) && conflict.length > 0) delete patch.customer_phone;
+      // [2026-11-29 사장님 지시] 관리자가 고친 닉네임은 손님이 직접 바꾸기 전까지 유지한다.
+      //   주문 제출 때 화면에 남은 옛 닉네임(관리자가 고치기 전에 열어 둔 화면)이 회원정보를 도로 덮던 것.
+      //   손님이 직접 바꾼 경우(정보수정 저장·채팅 이름 바꾸기 «네»)만 덮어쓴다. 회원정보가 비어 있으면 채운다.
+      if (!opts?.profileEdit && !customerChangedNicknameRef.current && targetRowNick && targetRowNick !== patch.youtube_nickname) {
+        delete patch.youtube_nickname;
+        effectiveNick = targetRowNick;
+        setYoutubeNickname(targetRowNick);
+      }
       if (adoptKakaoId) patch.kakao_id = kakaoIdForSave;
 
       const { error } = await supabase.from("customers").update(patch).eq("id", targetRowId);
@@ -5507,7 +5523,7 @@ export default function OrderPage() {
     }
 
     if (autoSaveInfo) {
-      localStorage.setItem("ruru_youtube_nickname", youtubeNickname.trim());
+      localStorage.setItem("ruru_youtube_nickname", effectiveNick);
       localStorage.setItem("ruru_customer_name", customerName.trim());
       localStorage.setItem("ruru_customer_phone", cleanPhone);
       localStorage.setItem("ruru_customer_zipcode", zipcode.trim());
