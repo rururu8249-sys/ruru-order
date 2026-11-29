@@ -94,9 +94,7 @@ export default function MyOrderResultCard({
   const optionAndQuantity = optionText ? `${optionText} · ${quantityText}` : quantityText;
 
   const statusChipClass =
-    deliveryStatus === "출고완료"
-      ? "bg-blue-600 text-white"
-      : paymentStatus === "입금확인"
+    paymentStatus === "입금확인"
         ? "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-100"
         : paymentStatus === "입금대기"
           ? "bg-orange-50 text-orange-700 ring-1 ring-orange-100"
@@ -115,8 +113,8 @@ export default function MyOrderResultCard({
             <span className={v2 ? "rounded-full border border-[#CACACB] bg-white px-2.5 py-1 text-[13px] font-semibold text-[#39393B]" : "rounded-full bg-slate-100 px-2 py-1 text-[11px] font-black tracking-[-0.04em] text-slate-600"}>
               {paymentLabel}
             </span>
-            <span className={v2 ? `rounded-full px-2.5 py-1 text-[13px] font-semibold ${statusChipClassV2(deliveryStatus === "출고완료" ? "출고완료" : paymentStatus)}` : `rounded-full px-2 py-1 text-[11px] font-black tracking-[-0.04em] ${statusChipClass}`}>
-              {deliveryStatus === "출고완료" ? "출고완료" : paymentStatus}
+            <span className={v2 ? `rounded-full px-2.5 py-1 text-[13px] font-semibold ${statusChipClassV2(paymentStatus)}` : `rounded-full px-2 py-1 text-[11px] font-black tracking-[-0.04em] ${statusChipClass}`}>
+              {paymentStatus}
             </span>
           </div>
 
@@ -190,7 +188,7 @@ export default function MyOrderResultCard({
       {showBandTrackingNotice ? (
         <div className={v2 ? "mt-2 rounded-[8px] bg-[#F5F5F5] p-3" : "mt-2 rounded-[16px] bg-blue-50 p-3 ring-1 ring-blue-100"}>
           <p className={v2 ? "break-keep text-[14px] font-normal leading-relaxed text-[#39393B]" : "break-keep text-[12px] font-bold leading-relaxed tracking-[-0.04em] text-slate-600"}>
-            출고완료 후 당일 늦은 오후~저녁 사이 밴드에서 송장조회가 가능합니다.
+            택배 송장은 출고 당일 늦은 오후~저녁에 밴드에서 확인할 수 있어요.
           </p>
           <a
             href="https://band.us/@ruru8249"

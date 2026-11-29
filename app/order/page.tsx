@@ -6394,7 +6394,7 @@ export default function OrderPage() {
         dateText: ruruOrderLookupDateText(head?.created_at),
         statusLabel: status.filterKey,
         statusDisplayText: status.displayText,
-        deliveryLabel: status.filterKey === "출고완료" ? "출고완료" : "확인 중",
+        deliveryLabel: "확인 중",
         paymentMethodLabel: ruruOrderLookupPaymentMethod(head),
         bankAccountStatus: groupBank.status,
         bankAccount: groupBank.bankAccount,

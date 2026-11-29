@@ -7,7 +7,7 @@ const cases = [
   { name: '입금대기', order: { order_manage_status: '주문확인전', order_status: '주문완료', payment_method: '무통장입금' }, filter: '입금대기', badge: '입금대기' },
   { name: '입금확인', order: { order_manage_status: '자동입금확인', order_status: '주문완료', payment_method: '무통장입금' }, filter: '입금확인', badge: '입금확인' },
   { name: '카드 결제완료', order: { order_manage_status: '카드결제완료', payment_method: '카드결제' }, filter: '입금확인', badge: '입금확인' },
-  { name: '출고완료', order: { order_manage_status: '출고완료', shipping_status: '택배출고', payment_method: '무통장입금' }, filter: '출고완료', badge: '출고완료' },
+  { name: '출고완료', order: { order_manage_status: '출고완료', shipping_status: '택배출고', payment_method: '무통장입금' }, filter: '입금확인', badge: '입금확인' },
   { name: '환불', order: { order_manage_status: '환불', refund_type: '', payment_method: '무통장입금' }, filter: '주문취소', badge: '환불완료' },
   { name: '부분환불', order: { order_manage_status: '환불', refund_type: '부분환불', payment_method: '무통장입금' }, filter: '주문취소', badge: '부분환불' },
 ];

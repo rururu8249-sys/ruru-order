@@ -44,7 +44,7 @@ export function myOrderStatusLabel(order: any): string {
 /** /myorder 필터 칸 — 취소·환불은 「주문취소」(예전엔 입금대기로 섞였다). */
 export function myOrderFilterOf(label: string): CustomerOrderFilter {
   if (isCancelLabel(label) || isRefundLabel(label)) return "주문취소";
-  if (label === "배송출발" || label === "출고완료") return "출고완료";
+  if (label === "배송출발" || label === "출고완료") return "입금확인"; // [2026-11-29] 출고완료 표시 없앰 — 입금확인으로
   if (PAID_LABELS.has(label)) return "입금확인";
   return "입금대기";
 }
@@ -58,7 +58,7 @@ export function myOrderChipView(label: string): { paymentStatus: string; deliver
     label === "배송출발" || label === "출고완료" ? "출고완료"
       : label === "출고준비중" || label === "확인완료" ? "출고준비"
         : canceled ? "주문취소" : refunded ? label : "확인중";
-  return { paymentStatus, deliveryStatus, chipText: deliveryStatus === "출고완료" ? "출고완료" : paymentStatus };
+  return { paymentStatus, deliveryStatus, chipText: paymentStatus };
 }
 
 /** 주문서 화면 「주문내역」 창 상태(원래 app/order/page.tsx ruruOrderLookupStatus 판정 그대로 옮김).
@@ -70,11 +70,11 @@ export function orderLookupStatusView(order: any): { filterKey: CustomerOrderFil
   if (/주문서취소|주문취소|취소|환불|cancel|refund/i.test(cancelText)) {
     return { filterKey: "주문취소", displayText: refundLabelOf(order) ?? "주문취소" };
   }
-  // 2) 출고완료
+  // 2) 출고된 주문 — [2026-11-29 사장님] 「출고완료」 표시 없앰, 입금확인으로 보임
   const deliveryText = [order?.delivery_status, order?.shipping_status, order?.tracking_number, order?.invoice_number, order?.waybill_number, order?.order_manage_status, order?.admin_status]
     .map(text).join(" ");
   if (/출고완료|택배출고|배송출발|배송완료|송장|shipped/i.test(deliveryText)) {
-    return { filterKey: "출고완료", displayText: "출고완료" };
+    return { filterKey: "입금확인", displayText: "입금확인" };
   }
   // 3) 결제상태 (무통장 vs 카드)
   const paymentText = [order?.payment_status, order?.deposit_status, order?.admin_order_status_v2, order?.order_manage_status, order?.order_status, order?.admin_status, order?.status]
