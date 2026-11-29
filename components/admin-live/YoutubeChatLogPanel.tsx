@@ -76,7 +76,7 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
   const [loading, setLoading] = useState(false);
   const [err, setErr] = useState("");
   const [around, setAround] = useState<{ id: string; list: Msg[] } | null>(null);
-  const [similar, setSimilar] = useState<{ author: string; count: number; same: boolean }[]>([]);
+  const [similar, setSimilar] = useState<{ author: string; count: number; same: boolean; maybe?: boolean }[]>([]);
   // 주문서는 «사장님이 적은 닉네임» 기준 — 비슷한 닉네임 칩을 눌러도 원래 주문서가 남게
   const [orderQ, setOrderQ] = useState(initialNick.replace(/^@+/, ""));
   const chipPickRef = useRef(false);
@@ -231,7 +231,7 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
                   className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:bg-surface-2"}`}>
                   {s.author.replace(/^@+/, "")}
                   <span className={`tabular-nums text-xs ${on ? "text-white/80" : "text-ink-mute"}`}>{s.count}</span>
-                  {!s.same ? <span className={`text-xs ${on ? "text-white/80" : "text-warn-tx"}`}>비슷</span> : null}
+                  {!s.same ? <span className={`text-xs ${on ? "text-white/80" : "text-warn-tx"}`}>{s.maybe ? "확인 필요" : "비슷"}</span> : null}
                 </button>
               );
             })}

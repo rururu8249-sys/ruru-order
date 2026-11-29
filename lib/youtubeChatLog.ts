@@ -160,7 +160,21 @@ function withinOneEdit(a: string, b: string): boolean {
   return diff + (a.length - i) + (b.length - j) <= 1;
 }
 
-export type SimilarAuthor = { author: string; count: number; same: boolean };
+/** 느슨한 비슷함(확인 필요) — 짧은 쪽 글자가 순서대로 긴 쪽에 다 들어 있고 첫 글자 같음, 또는 앞부분 3글자 이상 같음 */
+function looselySimilar(a: string, b: string): boolean {
+  const short = a.length <= b.length ? a : b;
+  const long = short === a ? b : a;
+  if (short.length < 3 || short[0] !== long[0]) return false;
+  let pre = 0;
+  while (pre < short.length && short[pre] === long[pre]) pre++;
+  if (pre >= 3) return true;
+  if (long.length - short.length > 4) return false;
+  let i = 0;
+  for (const ch of long) if (i < short.length && ch === short[i]) i++;
+  return i === short.length;
+}
+
+export type SimilarAuthor = { author: string; count: number; same: boolean; maybe?: boolean };
 
 /** [2026-11-28 사장님 「주문서 눌렀을 때 비슷한 닉네임 찾기 쉽게」]
  *  그 방송 채팅 닉네임 중 찾는 닉네임과 같은 사람일 수 있는 것(공백·@·꼬리표·특수문자 무시,
@@ -191,7 +205,11 @@ export function similarAuthors(query: string, authors: Array<{ author: string; c
     const same = k === qk;
     const kv = nickVariants(k);
     const ok = same || kv.some((x) => qv.some((y) => x === y || nickMatches(x, y) || (y.length >= 3 && x.length >= 3 && withinOneEdit(x, y))));
-    if (ok) out.push({ author: a.author, count: a.count, same });
+    if (ok) { out.push({ author: a.author, count: a.count, same }); continue; }
+    // [2026-11-29 사장님 「choi_xx · choida_xx 못 찾음 — 확정 못 해도 확인 필요 표시라도」] 느슨하게: 확인 필요
+    if (kv.some((x) => qv.some((y) => looselySimilar(x, y)))) out.push({ author: a.author, count: a.count, same: false, maybe: true });
   }
-  return out.sort((x, y) => Number(y.same) - Number(x.same) || y.count - x.count).slice(0, limit);
+  return out
+    .sort((x, y) => Number(y.same) - Number(x.same) || Number(!!x.maybe) - Number(!!y.maybe) || y.count - x.count)
+    .slice(0, limit);
 }

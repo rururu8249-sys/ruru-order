@@ -62,6 +62,9 @@ assert.deepEqual(similarAuthors("꽃님", au).map((x) => x.author), ["@꽃님이
   const au2 = [{ author: "@바니upup", count: 5 }, { author: "@바나나우유", count: 3 }, { author: "@업업이", count: 2 }];
   assert.deepEqual(similarAuthors("바니업", au2).map((x) => x.author), ["@바니upup"], "바니업 ↔ 바니upup");
   assert.deepEqual(similarAuthors("바니upup", [{ author: "바니업", count: 1 }]).map((x) => x.author), ["바니업"], "거꾸로도");
+  const c = similarAuthors("choi_xx", [{ author: "@choida_xx", count: 1 }, { author: "@오로라-r4j", count: 2 }, { author: "@김선경0", count: 1 }]);
+  assert.deepEqual(c.map((x) => [x.author, !!x.maybe]), [["@choida_xx", true]], "choi_xx → choida_xx 확인 필요");
+  assert.deepEqual(similarAuthors("보라해쥬", [{ author: "@꾸리꾸리_s", count: 3 }, { author: "@오로라-r4j", count: 1 }]), [], "엉뚱한 닉네임은 안 뜸");
 }
 // [2026-11-29] 보여 달라는 부탁은 주문 아님 · 주문은 그대로
 for (const t of ["바지한번 올려주세요", "뒤에도 보여주세요", "총장 재주세요", "한번 입어봐주세요"]) assert.equal(orderLikeReasons(t).orderLike, false, `주문 아님: ${t}`);
