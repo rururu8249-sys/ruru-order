@@ -174,6 +174,39 @@ function looselySimilar(a: string, b: string): boolean {
   return i === short.length;
 }
 
+// [2026-11-29 사장님 「루비79 · ruby79 못 찾음 — 유도리 있게」] 한글 닉네임과 영어 닉네임을 소리로 비교
+const RR_I = ["g","kk","n","d","tt","r","m","b","pp","s","ss","","j","jj","ch","k","t","p","h"];
+const RR_V = ["a","ae","ya","yae","eo","e","yeo","ye","o","wa","wae","oe","yo","u","wo","we","wi","yu","eu","ui","i"];
+const RR_F = ["","k","k","k","n","n","n","t","l","k","m","l","l","l","p","l","m","p","p","t","t","ng","t","t","k","t","p","t"];
+function romanizeHangul(s: string): string {
+  let out = "";
+  for (const ch of s) {
+    const c = ch.codePointAt(0)! - 0xac00;
+    if (c >= 0 && c < 11172) out += RR_I[Math.floor(c / 588)] + RR_V[Math.floor((c % 588) / 28)] + RR_F[c % 28];
+    else out += ch;
+  }
+  return out;
+}
+/** 소리 열쇠 — 영어 철자 차이(y/i·l/r·f/p·b/p·g/k·d/t·oo/u·ee/i)를 하나로, 숫자는 따로 */
+function soundKey(k: string): { letters: string; digits: string } | null {
+  const digits = (k.match(/\d/g) || []).join("");
+  let s = romanizeHangul(k).toLowerCase().replace(/[^a-z]/g, "");
+  if (/[^a-z]/.test(s)) return null;
+  s = s.replace(/eo/g, "o").replace(/eu/g, "u").replace(/ae/g, "e").replace(/ph/g, "p").replace(/ck/g, "k")
+    .replace(/oo/g, "u").replace(/ee/g, "i").replace(/y/g, "i").replace(/l/g, "r").replace(/f/g, "p")
+    .replace(/v/g, "b").replace(/b/g, "p").replace(/[cqg]/g, "k").replace(/d/g, "t").replace(/z/g, "j")
+    .replace(/(.)\1+/g, "$1");
+  return s.length >= 3 ? { letters: s, digits } : null;
+}
+function crossScriptSimilar(a: string, b: string): boolean {
+  const ha = /[\uac00-\ud7a3]/.test(a), hb = /[\uac00-\ud7a3]/.test(b);
+  const la = /[a-z]/.test(a), lb = /[a-z]/.test(b);
+  if (!((ha && lb && !hb) || (hb && la && !ha))) return false; // 한쪽 한글 · 다른 쪽 영어일 때만
+  const x = soundKey(a), y = soundKey(b);
+  if (!x || !y || x.digits !== y.digits) return false;
+  return x.letters === y.letters || (Math.min(x.letters.length, y.letters.length) >= 5 && withinOneEdit(x.letters, y.letters));
+}
+
 export type SimilarAuthor = { author: string; count: number; same: boolean; maybe?: boolean };
 
 /** [2026-11-28 사장님 「주문서 눌렀을 때 비슷한 닉네임 찾기 쉽게」]
@@ -213,7 +246,7 @@ export function similarAuthors(query: string, authors: Array<{ author: string; c
     const same = k === qk;
     const kv = nickVariants(k);
     const ok = same || kv.some((x) => qv.some((y) => x === y || nickMatches(x, y) || (y.length >= 3 && x.length >= 3 && withinOneEdit(x, y))));
-    if (ok) { out.push({ author: a.author, count: a.count, same }); continue; }
+    if (ok || crossScriptSimilar(k, qk)) { out.push({ author: a.author, count: a.count, same }); continue; }
     // [2026-11-29 사장님 「choi_xx · choida_xx 못 찾음 — 확정 못 해도 확인 필요 표시라도」] 느슨하게: 확인 필요
     if (kv.some((x) => qv.some((y) => looselySimilar(x, y)))) out.push({ author: a.author, count: a.count, same: false, maybe: true });
   }
