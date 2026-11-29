@@ -31,6 +31,8 @@ type CustomerInfoEditBottomSheetProps = {
   customerPhone: string;
   youtubeNicknameError?: string;
   onYoutubeNicknameChange: (value: string) => void;
+  /** [2026-11-29] 닉네임 중복확인 — 빈 문자열이면 사용 가능, 아니면 안내 문구 */
+  onCheckYoutubeNickname?: (nickname: string) => Promise<string>;
   onCustomerNameChange: (value: string) => void;
   onCustomerPhoneChange: (value: string) => void;
   onClose: () => void;
@@ -82,6 +84,7 @@ export default function CustomerInfoEditBottomSheet({
   customerPhone,
   youtubeNicknameError,
   onYoutubeNicknameChange,
+  onCheckYoutubeNickname,
   onCustomerNameChange,
   onCustomerPhoneChange,
   onClose,
@@ -93,6 +96,20 @@ export default function CustomerInfoEditBottomSheet({
   saving = false,
   initialScreen,
 }: CustomerInfoEditBottomSheetProps) {
+  // [2026-11-29] 닉네임 중복확인 결과(그 글자에 대해서만 유효 — 글자 바꾸면 다시 확인)
+  const [nickCheck, setNickCheck] = useState<{ nick: string; state: "loading" | "ok" | "dup"; msg: string } | null>(null);
+  const nickTrim = youtubeNickname.trim();
+  const nickCheckNow = nickCheck && nickCheck.nick === nickTrim ? nickCheck : null;
+  const runNickCheck = async () => {
+    if (!onCheckYoutubeNickname || !nickTrim || isExampleHandle(nickTrim)) return;
+    setNickCheck({ nick: nickTrim, state: "loading", msg: "" });
+    try {
+      const msg = await onCheckYoutubeNickname(nickTrim);
+      setNickCheck({ nick: nickTrim, state: msg ? "dup" : "ok", msg: msg ? "이미 다른 분이 쓰는 닉네임이에요. 뒤에 전화번호 끝 4자리를 붙여 보세요." : "" });
+    } catch {
+      setNickCheck(null);
+    }
+  };
   // [㉜ 5단계] ?preview=s5 에서만 새 모양(로즈→흑백·13px 미만→13px·그림자 정리). 꺼지면 원래 스타일 그대로.
   const { on: v5, s: s5, c: c5 } = useCustomerStageRestyle("s5");
   const [screen, setScreen] = useState<Screen>(initialScreen ?? "info");
@@ -365,16 +382,35 @@ export default function CustomerInfoEditBottomSheet({
             {/* 유튜브 닉네임 */}
             <div style={s5({ borderRadius: "16px", background: "#fff", padding: "14px", border: "1px solid #E8E2DD" })}>
               <label style={s5(labelStyle)}>유튜브 닉네임(@핸들명)</label>
-              <AtPrefixInput
-                value={youtubeNickname}
-                onChange={onYoutubeNicknameChange}
-                placeholder="본인 닉네임(핸들명)"
-                invalid={isExampleHandle(youtubeNickname)}
-                boxStyle={s5({ height: "48px", borderRadius: "12px", border: isExampleHandle(youtubeNickname) ? "2px solid #D30005" : "1px solid #D9C5CC", padding: "0 14px" })}
-                textStyle={s5({ fontSize: "15px", fontWeight: 800, color: "#222" })}
-              />
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <div style={{ flex: 1, minWidth: 0, position: "relative" }}>
+                  <AtPrefixInput
+                    value={youtubeNickname}
+                    onChange={onYoutubeNicknameChange}
+                    placeholder="본인 닉네임(핸들명)"
+                    invalid={isExampleHandle(youtubeNickname) || nickCheckNow?.state === "dup"}
+                    boxStyle={s5({ height: "48px", borderRadius: "12px", border: isExampleHandle(youtubeNickname) || nickCheckNow?.state === "dup" ? "2px solid #D30005" : nickCheckNow?.state === "ok" ? "2px solid #0F6E56" : "1px solid #D9C5CC", padding: nickCheckNow?.state === "ok" ? "0 44px 0 14px" : "0 14px" })}
+                    textStyle={s5({ fontSize: "15px", fontWeight: 800, color: "#222" })}
+                  />
+                  {nickCheckNow?.state === "ok" ? (
+                    <span aria-label="사용 가능" style={{ position: "absolute", right: "12px", top: "50%", transform: "translateY(-50%)", width: "24px", height: "24px", borderRadius: "9999px", background: "#0F6E56", display: "inline-flex", alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+                      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+                    </span>
+                  ) : null}
+                </div>
+                {onCheckYoutubeNickname ? (
+                  <button type="button" onClick={() => void runNickCheck()} disabled={!nickTrim || isExampleHandle(nickTrim) || nickCheckNow?.state === "loading"}
+                    style={{ flexShrink: 0, height: "48px", padding: "0 14px", borderRadius: "12px", border: "1px solid #111111", background: "#FFFFFF", color: "#111111", fontSize: "14px", fontWeight: 700, fontFamily: "inherit", cursor: "pointer", opacity: !nickTrim || isExampleHandle(nickTrim) ? 0.4 : 1, whiteSpace: "nowrap" }}>
+                    {nickCheckNow?.state === "loading" ? "확인 중…" : "중복확인"}
+                  </button>
+                ) : null}
+              </div>
               {isExampleHandle(youtubeNickname) ? (
                 <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#e74c3c", fontWeight: 600 })}>{EXAMPLE_HANDLE_MESSAGE}</div>
+              ) : nickCheckNow?.state === "dup" ? (
+                <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#e74c3c", fontWeight: 600 })}>{nickCheckNow.msg}</div>
+              ) : nickCheckNow?.state === "ok" ? (
+                <div style={{ marginTop: "6px", fontSize: "13px", color: "#0F6E56", fontWeight: 700 }}>사용할 수 있는 닉네임이에요</div>
               ) : youtubeNicknameError ? (
                 <div style={s5({ marginTop: "6px", fontSize: "12px", color: "#e74c3c", fontWeight: 600 })}>{youtubeNicknameError}</div>
               ) : (

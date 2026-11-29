@@ -108,7 +108,7 @@ type Props = {
   /** 처음 쓰는 법 창이 열렸는지 — 다른 안내 팝업이 그동안 기다리게 */
   onGuideOpenChange?: (open: boolean) => void;
   /** 오른쪽 세로 메뉴(공지·주문내역·내정보·문의) — 주문서 아래 메뉴와 같은 동작 */
-  menu?: { key: string; label: string; badge?: number; onClick: () => void }[];
+  menu?: { key: string; label: string; badge?: number; sub?: string; onClick: () => void }[];
   /** [2026-11-10 ③] 사이트 채팅 — 없으면(꺼짐) 채팅 줄·입력 안 보임 */
   chat?: {
     messages: LiveChatMessage[];
@@ -1870,7 +1870,7 @@ export default function LiveWatchView(props: Props) {
             ) : null}
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
               {(() => {
-                const base = (props.menu || []).map((m) => ({ key: m.key, label: m.key === "inquiry" ? "문의하기" : m.key === "notice" ? "공지\u2060·\u2060쪽지" : m.label, onClick: m.onClick, badge: m.key === "notice" ? noticeBadge : 0 }));
+                const base = (props.menu || []).map((m) => ({ key: m.key, label: m.key === "inquiry" ? "문의하기" : m.key === "notice" ? "공지\u2060·\u2060쪽지" : m.label, onClick: m.onClick, badge: m.key === "notice" ? noticeBadge : 0, sub: m.sub }));
                 const rank = (k: string) => { const i = ["orders", "notice", "me", "inquiry"].indexOf(k); return i < 0 ? 9 : i; };
                 return [
                   ...base.slice().sort((x, y) => rank(x.key) - rank(y.key)),
@@ -1886,7 +1886,7 @@ export default function LiveWatchView(props: Props) {
               })().map((m) => (
                 <button key={m.key} type="button" onClick={() => { setMoreOpen(false); m.onClick(); }} style={{ display: "flex", alignItems: "center", gap: "10px", minHeight: "56px", padding: "0 12px", border: "none", borderRadius: "12px", background: "#2C2C2E", color: "#FFFFFF", fontSize: "15px", fontWeight: 600, fontFamily: "inherit", textAlign: "left", cursor: "pointer" }}>
                   <MenuIcon k={m.key} />
-                  <span style={{ flex: 1, minWidth: 0, wordBreak: "keep-all" }}>{m.label}</span>
+                  <span style={{ flex: 1, minWidth: 0, wordBreak: "keep-all" }}>{m.label}{"sub" in m && m.sub ? <span style={{ display: "block", marginTop: "2px", fontSize: "13px", fontWeight: 700, color: "#FFD400" }}>{m.sub}</span> : null}</span>
                   {m.badge ? <span aria-label={`새 글 ${m.badge}개`} style={{ flexShrink: 0, minWidth: "22px", height: "22px", padding: "0 6px", boxSizing: "border-box", borderRadius: "9999px", background: "#D30005", color: "#FFFFFF", fontSize: "13px", fontWeight: 700, lineHeight: "22px", textAlign: "center" }}>{m.badge > 99 ? "99+" : m.badge}</span> : null}
                 </button>
               ))}

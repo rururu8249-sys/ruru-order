@@ -8696,7 +8696,7 @@ export default function OrderPage() {
               menu={[
                 { key: "notice", label: "공지", badge: noteUnread, onClick: () => { window.dispatchEvent(new Event("ruru-open-notice-box")); } },
                 { key: "orders", label: "주문내역", onClick: () => openOrderLookupBottomSheet() },
-                { key: "me", label: "내정보", onClick: () => openCustomerInfoEditBottomSheet() },
+                { key: "me", label: "내정보", sub: !customerPointLoading && !customerPointLoadFailed ? `포인트 ${Math.max(0, Number(customerPointBalance || 0)).toLocaleString()}P` : undefined, onClick: () => openCustomerInfoEditBottomSheet() },
                 { key: "inquiry", label: "문의", onClick: () => setInquirySheetOpen(true) },
               ]}
               chat={liveChatEnabled && broadcast?.id ? {
@@ -10738,6 +10738,7 @@ export default function OrderPage() {
           customerPhone={formatPhone(customerPhone)}
           youtubeNicknameError={youtubeNicknameError}
           onYoutubeNicknameChange={setYoutubeNickname}
+          onCheckYoutubeNickname={(nick) => getDuplicateYoutubeNicknameMessage(nick, customerPhone)}
           onCustomerNameChange={setCustomerName}
           onCustomerPhoneChange={(value) => setCustomerPhone(normalizePhone(value))}
           shippingAddresses={shippingAddresses}
