@@ -139,7 +139,7 @@ export function findSuspects(input: SuspectInput): Suspect[] {
     if (s.channelId && chSet.has(s.channelId)) continue;
     const ck = chatNickKey(s.author);
     if (orderKeys.some((o) => o.key === ck)) continue;
-    const similar = orderKeys.filter((o) => nickMatches(ck, o.key)).map((o) => o.raw);
+    const similar = orderKeys.filter((o) => nickMatches(ck, o.key) || similarAuthors(o.key, [{ author: ck, count: 1 }], 1).length > 0).map((o) => o.raw);
     const { key: _k, ...rest } = s;
     void _k;
     out.push({ ...rest, similar: [...new Set(similar)].slice(0, 3) });
@@ -165,16 +165,32 @@ export type SimilarAuthor = { author: string; count: number; same: boolean };
 /** [2026-11-28 사장님 「주문서 눌렀을 때 비슷한 닉네임 찾기 쉽게」]
  *  그 방송 채팅 닉네임 중 찾는 닉네임과 같은 사람일 수 있는 것(공백·@·꼬리표·특수문자 무시,
  *  한쪽이 다른 쪽을 품거나 3글자 이상이면 한 글자 차이까지). same = 꾸밈 글자만 다른 완전 같은 닉네임. */
+// [2026-11-29 사장님 「바니업 · 바니upup 비슷한데 못 찾음」] 영어로 쓴 말을 한글 읽기로 바꾸고 반복(upup·업업)은 하나로
+const LATIN_READ: Array<[RegExp, string]> = [
+  [/up/g, "업"], [/love/g, "러브"], [/mom/g, "맘"], [/baby/g, "베이비"], [/happy/g, "해피"], [/lucky/g, "럭키"],
+  [/sweet/g, "스위트"], [/candy/g, "캔디"], [/honey/g, "허니"], [/bunny/g, "바니"], [/star/g, "스타"], [/sun/g, "썬"],
+  [/moon/g, "문"], [/rose/g, "로즈"], [/lily/g, "릴리"], [/mimi/g, "미미"], [/coco/g, "코코"], [/lulu/g, "루루"],
+  [/ruru/g, "루루"], [/jjang/g, "짱"], [/ss/g, "쓰"],
+];
+function nickVariants(k: string): string[] {
+  const collapse = (s: string) => s.replace(/(.{1,3}?)\1+/gu, "$1");
+  let r = k;
+  for (const [re, ko] of LATIN_READ) r = r.replace(re, ko);
+  return [...new Set([k, collapse(k), r, collapse(r)].filter((v) => v.length >= 2))];
+}
+
 export function similarAuthors(query: string, authors: Array<{ author: string; count: number }>, limit = 8): SimilarAuthor[] {
   const strip = (s: string) => chatNickKey(s).replace(/[^\p{L}\p{N}]/gu, "");
   const qk = strip(query);
   if (qk.length < 2) return [];
+  const qv = nickVariants(qk);
   const out: SimilarAuthor[] = [];
   for (const a of authors) {
     const k = strip(a.author);
     if (!k) continue;
     const same = k === qk;
-    const ok = same || nickMatches(k, qk) || (qk.length >= 3 && k.length >= 3 && withinOneEdit(k, qk));
+    const kv = nickVariants(k);
+    const ok = same || kv.some((x) => qv.some((y) => x === y || nickMatches(x, y) || (y.length >= 3 && x.length >= 3 && withinOneEdit(x, y))));
     if (ok) out.push({ author: a.author, count: a.count, same });
   }
   return out.sort((x, y) => Number(y.same) - Number(x.same) || y.count - x.count).slice(0, limit);
