@@ -642,6 +642,21 @@ export default function AdminLiveDashboard() {
   // [2026-10-21 a1-3] 관리자 새 색 미리보기 — ?preview=a1 켬 / ?preview=off 끔(그 브라우저만). 색 토큰만 바뀜(app/globals.css)
   const [previewA1, setPreviewA1] = useState<boolean>(ADMIN_PREVIEW_DEFAULTS.a1);
   useEffect(() => { setPreviewA1(readAdminUiPreview("a1")); }, []);
+  // [2026-12-02 사장님 「유튜브 연결 안 끊기게」] 1분 기록기가 남긴 유튜브 연결 상태 — 끊기면 화면 위 빨간 띠(2분마다 가볍게 읽음, 구글 호출 없음)
+  const [youtubeAuthDown, setYoutubeAuthDown] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const check = async () => {
+      try {
+        const res = await fetch("/api/youtube/admin?state=1", { cache: "no-store" });
+        const json = await res.json().catch(() => null);
+        if (alive) setYoutubeAuthDown(json?.auth?.ok === false);
+      } catch { /* 네트워크 실패는 띠 판단에 안 씀 */ }
+    };
+    void check();
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") void check(); }, 120_000);
+    return () => { alive = false; window.clearInterval(timer); };
+  }, []);
   // <html> 에 단다 — 바깥에 붙는 창(portal)·토스트도 같은 색을 받게. 관리자 화면을 떠나면 뗀다.
   useEffect(() => {
     document.documentElement.setAttribute("data-ruru-admin-ui", previewA1 ? "v2" : "v1");
@@ -1972,6 +1987,13 @@ export default function AdminLiveDashboard() {
                 </div>
                 {/* [2026-10-21 입금 통합] 머리줄 「입금매칭 열기」 버튼 삭제 — 「입금」 탭 하나로 연다 */}
               </div>
+
+              {youtubeAuthDown ? (
+                <div role="alert" className="mb-3 flex shrink-0 items-center justify-between gap-3 rounded-2xl border border-danger-tx/40 bg-danger-bg px-4 py-3 text-sm font-black text-danger-tx">
+                  <span>유튜브 연결이 끊겼어요 — 채팅 기록·주문 감사 글·시청자 수가 멈춰 있어요.</span>
+                  <a href="/api/youtube/oauth-start" className="inline-flex h-11 shrink-0 items-center rounded-xl bg-danger-tx px-4 text-sm font-black text-white">다시 연결</a>
+                </div>
+              ) : null}
 
               {loadError && activeMenu === "orders" ? (
                 <div className="mb-3 shrink-0 rounded-2xl border border-danger-tx/40 bg-danger-bg px-4 py-3 text-sm font-black text-danger-tx">

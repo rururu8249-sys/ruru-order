@@ -51,6 +51,8 @@ export async function writeSetting(sb: SupabaseClient, key: string, value: strin
 // ---- refresh token (서버 전용 테이블) ----
 export async function saveRefreshToken(refreshToken: string): Promise<void> {
   const sb = getServiceClient();
+  // 다시 연결하면 「끊김」 띠를 바로 내림(새 토큰 저장 직후)
+  try { await writeSetting(sb, SETTING_AUTH_STATE, JSON.stringify({ ok: true, err: "", at: new Date().toISOString() })); } catch { /* 무시 */ }
   const { data: existing } = await sb.from("youtube_integration").select("id").eq("id", 1).limit(1);
   if (Array.isArray(existing) && existing.length > 0) {
     await sb.from("youtube_integration").update({ refresh_token: refreshToken, updated_at: new Date().toISOString() }).eq("id", 1);
@@ -77,23 +79,73 @@ export async function readActiveBroadcastLiveUrl(sb: SupabaseClient): Promise<st
   return data ? String((data as any).youtube_live_url ?? "").trim() : "";
 }
 
-export async function getConnectionStatus(): Promise<{ connected: boolean; liveUrl: string; notifyEnabled: boolean; messageTemplate: string }> {
+// [2026-12-02 사장님 「연결 안 끊기게 제대로」] 12/1 방송 중 refresh token 만료(Token has been expired or revoked)로
+//   채팅 기록·주문 감사 글·시청자 수가 조용히 멈췄는데 설정은 「● 연결됨」(토큰이 «있기만» 하면 연결로 봄)이었다.
+//   → 연결 = 실제로 access token 발급이 되는지. 실패/회복은 settings 에 상태로 남겨 관리자 화면 빨간 띠로 알린다.
+export const SETTING_AUTH_STATE = "youtube_auth_state";
+export type YoutubeAuthState = { ok: boolean; err: string; at: string };
+export function parseYoutubeAuthState(raw: string): YoutubeAuthState | null {
+  try {
+    const j = JSON.parse(raw || "null");
+    if (!j || typeof j.ok !== "boolean") return null;
+    return { ok: j.ok, err: String(j.err || "").slice(0, 300), at: String(j.at || "") };
+  } catch {
+    return null;
+  }
+}
+/** 토큰 성공/실패 기록 — 상태가 바뀔 때만 저장. 절대 throw 안 함(호출측 보호). */
+export async function markYoutubeAuth(sb: SupabaseClient, ok: boolean, err = ""): Promise<void> {
+  try {
+    const prev = parseYoutubeAuthState(await readSetting(sb, SETTING_AUTH_STATE));
+    if (prev && prev.ok === ok && (ok || prev.err === err)) return;
+    if (!prev && ok) return; // 처음부터 정상이면 쓸 필요 없음
+    await writeSetting(sb, SETTING_AUTH_STATE, JSON.stringify({ ok, err: String(err || "").slice(0, 300), at: new Date().toISOString() }));
+  } catch {
+    /* 기록 실패는 무시 */
+  }
+}
+async function readTokenUpdatedAt(sb: SupabaseClient): Promise<string> {
+  try {
+    const { data } = await sb.from("youtube_integration").select("updated_at").eq("id", 1).limit(1).maybeSingle();
+    return data ? String((data as any).updated_at ?? "") : "";
+  } catch {
+    return "";
+  }
+}
+
+export async function getConnectionStatus(): Promise<{ connected: boolean; hasToken: boolean; tokenError: string; connectedAt: string; liveUrl: string; notifyEnabled: boolean; messageTemplate: string }> {
   try {
     const sb = getServiceClient();
-    const [token, liveUrl, notify, template] = await Promise.all([
+    const [token, liveUrl, notify, template, connectedAt] = await Promise.all([
       readRefreshToken(sb),
       readActiveBroadcastLiveUrl(sb),
       readSetting(sb, SETTING_NOTIFY_ENABLED),
       readSetting(sb, SETTING_MESSAGE_TEMPLATE),
+      readTokenUpdatedAt(sb),
     ]);
+    let tokenOk = false;
+    let tokenError = "";
+    if (token) {
+      try {
+        await getAccessToken(token);
+        tokenOk = true;
+        await markYoutubeAuth(sb, true);
+      } catch (e) {
+        tokenError = e instanceof Error ? e.message : String(e);
+        await markYoutubeAuth(sb, false, tokenError);
+      }
+    }
     return {
-      connected: !!token,
+      connected: tokenOk,
+      hasToken: !!token,
+      tokenError,
+      connectedAt,
       liveUrl,
       notifyEnabled: notify === "true",
       messageTemplate: template || DEFAULT_MESSAGE_TEMPLATE,
     };
   } catch {
-    return { connected: false, liveUrl: "", notifyEnabled: false, messageTemplate: DEFAULT_MESSAGE_TEMPLATE };
+    return { connected: false, hasToken: false, tokenError: "", connectedAt: "", liveUrl: "", notifyEnabled: false, messageTemplate: DEFAULT_MESSAGE_TEMPLATE };
   }
 }
 

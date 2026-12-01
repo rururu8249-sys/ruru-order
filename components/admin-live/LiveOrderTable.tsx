@@ -158,18 +158,13 @@ function orderTimeText(src?: string | null) {
   const md = `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
   return `${d.getFullYear() === now.getFullYear() ? "" : `${d.getFullYear()}.`}${md} ${hh}:${mi}`;
 }
-// 첫 상품 옵션(「없음」 빼고 「블랙 / 240」)
-function firstOptionText(order: LiveOrder) {
-  const it = order.items?.[0];
-  if (!it) return "";
-  const parts = [it.color, it.size].map((v) => String(v ?? "").trim()).filter((v) => v && v !== "없음");
-  return parts.length ? parts.join(" / ") : String(it.optionText || "").replace(/없음/g, "").replace(/^[\s/·]+|[\s/·]+$/g, "").trim();
-}
 // [2026-12-01 사장님 「주문내역 칸이 남아도는데 표시할 수 있는 만큼」] 상품을 줄마다(최대 3줄) — 이름 · 옵션 · 개수. 넘치면 「외 N개」. 표시 전용.
 const ORDER_LINE_MAX = 3;
 function itemOptionText(it: NonNullable<LiveOrder["items"]>[number]) {
   const parts = [it.color, it.size].map((v) => String(v ?? "").trim()).filter((v) => v && v !== "없음");
-  return parts.length ? parts.join(" / ") : String(it.optionText || "").replace(/없음/g, "").replace(/^[\s/·]+|[\s/·]+$/g, "").trim();
+  // [2026-12-02 사장님] 색·사이즈 없는 상품의 자리표시 「옵션」 글자는 빼고 개수만
+  const raw = String(it.optionText || "").replace(/없음/g, "").replace(/^[\s/·]+|[\s/·]+$/g, "").trim();
+  return parts.length ? parts.join(" / ") : (raw === "옵션" ? "" : raw);
 }
 function OrderItemLines({ order }: { order: LiveOrder }) {
   const items = order.items || [];
@@ -178,12 +173,22 @@ function OrderItemLines({ order }: { order: LiveOrder }) {
   }
   const shown = items.slice(0, ORDER_LINE_MAX);
   const rest = items.length - shown.length;
+  // [2026-12-02 사장님 「아보카도는 왜 표시되다 말아」] 고객이슈(교환·반품·환불·기타) 표시 주문도 상품 줄마다 — 유형 배지는 첫 줄 앞, 취소선은 대상 줄에만(renderOrderSummary 와 같은 판정)
+  const mark = (() => {
+    const returnStatus = String((order as any).returnStatus ?? "");
+    if (!returnStatus) return null;
+    const kind = issueMarkKind({ returnStatus });
+    const ids = new Set(issueTargetItemIds(items.map((it) => ({ id: String(it.id), productId: it.productId, productName: it.productName, color: it.color, size: it.size, qty: it.qty })), { targetText: targetTextFromReturnReason((order as any).returnReason) }));
+    return { kind, ids, strike: isStrikeKind(kind) };
+  })();
   return (
     <>
       {shown.map((it, i) => {
         const opt = itemOptionText(it);
+        const struck = !!mark && mark.strike && mark.ids.has(String(it.id ?? ""));
         return (
-          <div key={String(it.id ?? i)} className="min-w-0 truncate text-[14px] font-medium leading-[20px] text-ink" title={`${String(it.productName || "").trim()}${opt ? ` · ${opt}` : ""} · ${Number(it.qty || 1)}개`}>
+          <div key={String(it.id ?? i)} className={`min-w-0 truncate text-[14px] font-medium leading-[20px] ${struck ? "text-ink-mute line-through" : "text-ink"}`} title={`${String(it.productName || "").trim()}${opt ? ` · ${opt}` : ""} · ${Number(it.qty || 1)}개`}>
+            {i === 0 && mark ? <span className={`mr-1.5 inline-block rounded px-1 align-middle text-[11px] font-black leading-[18px] no-underline ${mark.kind === "교환" ? "bg-warn-bg text-warn-tx" : mark.kind === "출고" ? "bg-surface-2 text-ink-soft" : "bg-danger-bg text-danger-tx"}`}>{mark.kind}{mark.ids.size > 1 ? ` ${mark.ids.size}` : ""}</span> : null}
             {String(it.productName || "-").trim()}
             <span className="text-[12px] font-normal text-ink-mute"> · {opt ? `${opt} · ` : ""}{Number(it.qty || 1)}개</span>
           </div>
@@ -1792,12 +1797,7 @@ export default function LiveOrderTable({
                           <img src={orderPhotos[String(order.id)]} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-surface-2 object-cover" loading="lazy" />
                         ) : <span aria-hidden="true" className="h-9 w-9 shrink-0 rounded-lg bg-surface-2" />}
                         <div className="min-w-0">
-                          {(order as any).returnStatus ? (
-                            <>
-                              <div className="min-w-0 truncate text-[14px] font-medium text-ink">{renderOrderSummary(order)}</div>
-                              <div className="truncate text-[12px] text-ink-mute">{firstOptionText(order)}{firstOptionText(order) ? " · " : ""}{getTotalQty(order)}개</div>
-                            </>
-                          ) : <OrderItemLines order={order} />}
+                          <OrderItemLines order={order} />
                         </div>
                       </div>
                       {/* 금액 */}

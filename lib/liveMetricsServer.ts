@@ -3,7 +3,7 @@
 //   방송 OFF 면 유튜브를 아예 안 부름. 켜져 있으면 1분에 videos.list 1번(1점) + liveChatMessages.list 1번(5점).
 //   채팅은 youtube_chat_log 에 저장(관리자 「채팅 기록」), 주문·장바구니·봇 답장 무접촉.
 //   절대 throw 로 cron 을 죽이지 않음.
-import { getServiceClient, readSetting, writeSetting, readRefreshToken, getAccessToken, extractVideoId } from "@/lib/youtube";
+import { getServiceClient, readSetting, writeSetting, readRefreshToken, getAccessToken, extractVideoId, markYoutubeAuth } from "@/lib/youtube";
 import { parseWidgetRotation, widgetRotationSettingKey } from "@/lib/widgetProductLibrary";
 import { appendSample, extractCodes, liveMetricsKey, minuteIso, parseSamples, rotationStateOf, type LiveSample } from "@/lib/liveMetrics";
 import { chatLogRowFromApi, YOUTUBE_CHAT_LOG_TABLE, type ChatLogRow } from "@/lib/youtubeChatLog";
@@ -60,7 +60,15 @@ export async function recordLiveMetricsTick(nowMs = Date.now()): Promise<TickRes
       const videoId = extractVideoId(String((bc as Record<string, unknown>).youtube_live_url || ""));
       const refreshToken = videoId ? await readRefreshToken(sb) : "";
       if (videoId && refreshToken) {
-        const accessToken = await getAccessToken(refreshToken);
+        // [2026-12-02] 토큰 실패를 «조용히» 넘기지 않고 상태로 남김 → 관리자 화면 빨간 띠(상태 바뀔 때만 저장)
+        let accessToken = "";
+        try {
+          accessToken = await getAccessToken(refreshToken);
+          await markYoutubeAuth(sb, true);
+        } catch (e) {
+          await markYoutubeAuth(sb, false, e instanceof Error ? e.message : String(e));
+          throw e;
+        }
         const vr = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,statistics&id=${encodeURIComponent(videoId)}`, { headers: { Authorization: `Bearer ${accessToken}` } });
         const vj: any = await vr.json().catch(() => ({}));
         const item = vj?.items?.[0];

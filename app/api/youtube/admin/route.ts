@@ -2,6 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
 import {
   getConnectionStatus,
+  getServiceClient,
+  readSetting,
+  parseYoutubeAuthState,
+  SETTING_AUTH_STATE,
   getYoutubeDiag,
   saveNotifySettings,
   postLiveChatMessage,
@@ -13,6 +17,11 @@ export const runtime = "nodejs";
 export async function GET(request: NextRequest) {
   const session = await verifyAdminSessionFromRequest(request);
   if (!session) return NextResponse.json({ ok: false, error: "관리자 로그인이 필요합니다." }, { status: 401 });
+  // [2026-12-02] ?state=1 → 저장된 연결 상태만(구글 호출 없음) — 관리자 화면 「연결 끊김」 띠용
+  if (request.nextUrl.searchParams.get("state") === "1") {
+    const auth = parseYoutubeAuthState(await readSetting(getServiceClient(), SETTING_AUTH_STATE));
+    return NextResponse.json({ ok: true, auth }, { headers: { "Cache-Control": "no-store" } });
+  }
   const status = await getConnectionStatus();
   // [2026-11-09] ?diag=1 → 연결된 구글 계정이 «어느 채널»인지·이 방송을 소유자로 읽히는지(읽기만). 방송 중 제목 바꾸기 가능 여부 확인용.
   if (request.nextUrl.searchParams.get("diag") === "1") {

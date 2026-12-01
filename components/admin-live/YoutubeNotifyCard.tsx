@@ -19,6 +19,9 @@ export default function YoutubeNotifyCard({onDraftStateChange}:SettingsDraftProp
   const [messageTemplate, setMessageTemplate] = useState("🛒 {{nickname}}님 주문 감사합니다! ({{items}} · {{amount}})");
   const [savingSettings, setSavingSettings] = useState(false);
   const [testing, setTesting] = useState(false);
+  // [2026-12-02] 토큰이 있어도 만료됐으면 「연결 끊김」(예전엔 토큰만 있으면 「연결됨」이라 끊긴 걸 몰랐음)
+  const [hasToken, setHasToken] = useState(false);
+  const [connectedAt, setConnectedAt] = useState("");
 
   const loadStatus = async () => {
     setLoading(true);
@@ -27,6 +30,8 @@ export default function YoutubeNotifyCard({onDraftStateChange}:SettingsDraftProp
       const json = await res.json();
       if (json?.ok) {
         setConnected(!!json.connected);
+        setHasToken(!!json.hasToken);
+        setConnectedAt(String(json.connectedAt || ""));
         setLiveUrl(String(json.liveUrl || ""));
         setNotifyEnabled(!!json.notifyEnabled);
         setMessageTemplate(String(json.messageTemplate || "🛒 {{nickname}}님 주문 감사합니다! ({{items}} · {{amount}})"));
@@ -114,8 +119,8 @@ export default function YoutubeNotifyCard({onDraftStateChange}:SettingsDraftProp
           <h2 className="text-lg font-black text-ink">유튜브 라이브 알림</h2>
           <p className="mt-1 text-xs font-bold text-ink-mute">장바구니 담음·주문 제출 시 라이브 채팅에 알림</p>
         </div>
-        <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-black ${connected ? "bg-ok-bg text-ok-tx" : "bg-surface-2 text-ink-soft"}`}>
-          {loading ? "확인 중..." : connected ? "● 연결됨" : "○ 미연결"}
+        <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-black ${connected ? "bg-ok-bg text-ok-tx" : hasToken ? "bg-danger-bg text-danger-tx" : "bg-surface-2 text-ink-soft"}`}>
+          {loading ? "확인 중..." : connected ? "● 연결됨" : hasToken ? "● 연결 끊김" : "○ 미연결"}
         </span>
       </div>
 
@@ -124,8 +129,14 @@ export default function YoutubeNotifyCard({onDraftStateChange}:SettingsDraftProp
         <div>
           <div className="text-sm font-black text-ink">봇 계정 연결</div>
           <div className="mt-1 text-xs font-bold leading-5 text-ink-mute">
-            알림을 올릴 유튜브(봇) 계정으로 한 번 로그인합니다. 한 번 연결하면 계속 유지됩니다.
+            알림을 올릴 유튜브(봇) 계정으로 로그인합니다. 채팅 기록·주문 감사 글·시청자 수가 이 연결로 움직입니다.
           </div>
+          {!loading && hasToken && !connected ? (
+            <div className="mt-2 text-xs font-black leading-5 text-danger-tx">구글 허가가 만료됐어요. 「다시 연결」을 눌러 주세요.</div>
+          ) : null}
+          {connectedAt ? (
+            <div className="mt-1 text-xs font-bold text-ink-mute">마지막 연결 {new Date(connectedAt).toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false })}</div>
+          ) : null}
         </div>
         <button
           type="button"
