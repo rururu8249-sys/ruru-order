@@ -158,18 +158,40 @@ function orderTimeText(src?: string | null) {
   const md = `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
   return `${d.getFullYear() === now.getFullYear() ? "" : `${d.getFullYear()}.`}${md} ${hh}:${mi}`;
 }
-// 첫 상품 이름 + 「외 N개」(옵션은 아래 줄)
-function firstItemNameText(order: LiveOrder) {
-  const items = order.items || [];
-  const name = String(items[0]?.productName || order.orderSummary || "-").trim();
-  return items.length > 1 ? `${name} 외 ${items.length - 1}개` : name;
-}
 // 첫 상품 옵션(「없음」 빼고 「블랙 / 240」)
 function firstOptionText(order: LiveOrder) {
   const it = order.items?.[0];
   if (!it) return "";
   const parts = [it.color, it.size].map((v) => String(v ?? "").trim()).filter((v) => v && v !== "없음");
   return parts.length ? parts.join(" / ") : String(it.optionText || "").replace(/없음/g, "").replace(/^[\s/·]+|[\s/·]+$/g, "").trim();
+}
+// [2026-12-01 사장님 「주문내역 칸이 남아도는데 표시할 수 있는 만큼」] 상품을 줄마다(최대 3줄) — 이름 · 옵션 · 개수. 넘치면 「외 N개」. 표시 전용.
+const ORDER_LINE_MAX = 3;
+function itemOptionText(it: NonNullable<LiveOrder["items"]>[number]) {
+  const parts = [it.color, it.size].map((v) => String(v ?? "").trim()).filter((v) => v && v !== "없음");
+  return parts.length ? parts.join(" / ") : String(it.optionText || "").replace(/없음/g, "").replace(/^[\s/·]+|[\s/·]+$/g, "").trim();
+}
+function OrderItemLines({ order }: { order: LiveOrder }) {
+  const items = order.items || [];
+  if (items.length === 0) {
+    return <div className="min-w-0 truncate text-[14px] font-medium text-ink">{String(order.orderSummary || "-")}</div>;
+  }
+  const shown = items.slice(0, ORDER_LINE_MAX);
+  const rest = items.length - shown.length;
+  return (
+    <>
+      {shown.map((it, i) => {
+        const opt = itemOptionText(it);
+        return (
+          <div key={String(it.id ?? i)} className="min-w-0 truncate text-[14px] font-medium leading-[20px] text-ink" title={`${String(it.productName || "").trim()}${opt ? ` · ${opt}` : ""} · ${Number(it.qty || 1)}개`}>
+            {String(it.productName || "-").trim()}
+            <span className="text-[12px] font-normal text-ink-mute"> · {opt ? `${opt} · ` : ""}{Number(it.qty || 1)}개</span>
+          </div>
+        );
+      })}
+      {rest > 0 ? <div className="text-[12px] font-black text-ink-soft">외 {rest}개</div> : null}
+    </>
+  );
 }
 
 function renderOrderSummary(order: LiveOrder, wrap = false) {
@@ -1676,7 +1698,7 @@ export default function LiveOrderTable({
                           <div className="min-w-0 flex-1 text-[14px] leading-snug text-ink [&_*]:!whitespace-normal line-clamp-2">{renderOrderSummary(order,true)}</div>
                           <div className="shrink-0 text-right">
                             <div className="text-[16px] font-bold text-ink tabular-nums">{money(displayPayableAmount(order))}</div>
-                            <div className="text-[12px] text-ink-mute">{getTotalQty(order)}개</div>
+                            <div className="text-[12px] text-ink-mute">{getTotalQty(order)}개 · 택배비 {money(Number(order.shippingFee || 0))}</div>
                           </div>
                         </div>
                         <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
@@ -1770,8 +1792,12 @@ export default function LiveOrderTable({
                           <img src={orderPhotos[String(order.id)]} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-surface-2 object-cover" loading="lazy" />
                         ) : <span aria-hidden="true" className="h-9 w-9 shrink-0 rounded-lg bg-surface-2" />}
                         <div className="min-w-0">
-                          <div className="min-w-0 truncate text-[14px] font-medium text-ink">{(order as any).returnStatus ? renderOrderSummary(order) : firstItemNameText(order)}</div>
-                          <div className="truncate text-[12px] text-ink-mute">{firstOptionText(order)}{firstOptionText(order) ? " · " : ""}{getTotalQty(order)}개</div>
+                          {(order as any).returnStatus ? (
+                            <>
+                              <div className="min-w-0 truncate text-[14px] font-medium text-ink">{renderOrderSummary(order)}</div>
+                              <div className="truncate text-[12px] text-ink-mute">{firstOptionText(order)}{firstOptionText(order) ? " · " : ""}{getTotalQty(order)}개</div>
+                            </>
+                          ) : <OrderItemLines order={order} />}
                         </div>
                       </div>
                       {/* 금액 */}
@@ -1786,6 +1812,8 @@ export default function LiveOrderTable({
                           return <div className="text-[12px] font-black text-[var(--color-cardpay)]">+{money(extra)}</div>;
                         })()}
                         {Number(order.pointUsedAmount || 0) > 0 ? <div className="text-[12px] font-normal text-ok-tx">포인트 -{money(Number(order.pointUsedAmount || 0))}</div> : null}
+                        {/* [2026-12-01 사장님 「배송비 왜 안 나와」] VER3 6칸 표에서 빠진 택배비 — 금액 아래 작게(표시 전용, 계산 무변경) */}
+                        <div className="text-[12px] font-normal text-ink-mute">택배비 {money(Number(order.shippingFee || 0))}</div>
                       </div>
                       {/* 결제 */}
                       <div className="px-2 py-2 text-left">
