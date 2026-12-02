@@ -17,6 +17,22 @@ assert.equal(C.readOrderItemOptionChoices({ product_note: note(HEART, { brand_gr
 assert.equal(C.readOrderItemOptionChoices({ product_note: note(HEART, { combo_mode: true }) }), null);
 assert.equal(C.readOrderItemOptionChoices({ product_note: note(HEART, { stock_management_enabled: false }) }), null);
 assert.equal(C.readOrderItemOptionChoices({ product_note: note([]) }), null);
+// [2026-12-03] 재고표 없는 상품도 등록된 색상·사이즈 목록으로 고르기(재고 숫자 없음)
+{
+  const off = C.readOrderItemOptionChoices({ product_note: JSON.stringify({ stock_management_enabled: false, color_options: ['브라운', '체스트넛'], size_options: '230, 240, 250' }) });
+  assert.equal(off.stockKnown, false);
+  assert.deepEqual(off.colors, ['브라운', '체스트넛']);
+  assert.deepEqual(C.sizesForColor(off, '브라운').map((r) => r.size), ['230', '240', '250']);
+  assert.equal(C.choiceExists(off, '브라운', '240'), true);
+  const emptyVariants = C.readOrderItemOptionChoices({ product_note: JSON.stringify({ stock_variants: [] }), colors: ['블랙'], sizes: ['M', 'L'] });
+  assert.deepEqual(emptyVariants.colors, ['블랙']);
+  assert.equal(C.choiceExists(emptyVariants, '블랙', 'L'), true);
+  const sizeOnly = C.readOrderItemOptionChoices({ product_note: JSON.stringify({ stock_management_enabled: false, sizes: ['S', '없음'] }) });
+  assert.equal(sizeOnly.hasColor, false);
+  assert.deepEqual(sizeOnly.rows.map((r) => r.size), ['S']);
+  assert.equal(C.readOrderItemOptionChoices({ product_note: JSON.stringify({ stock_management_enabled: false, color_options: ['블랙'], brand_group: { enabled: true } }) }), null);
+  assert.equal(C.readOrderItemOptionChoices(ch.stockKnown === true ? { product_note: note(HEART) } : null).stockKnown, true);
+}
 console.log('choices OK');
 
 // 화면

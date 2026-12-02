@@ -201,8 +201,8 @@ export default function LiveOrderItemEditCard({ item, index, disabled = false, o
     if (!editing || !item.productId) return;
     let alive = true;
     void (async () => {
-      const { data } = await supabase.from("products").select("id,product_note").eq("id", Number(item.productId)).maybeSingle();
-      if (alive) setChoices(readOrderItemOptionChoices(data as { product_note?: unknown } | null));
+      const { data } = await supabase.from("products").select("*").eq("id", Number(item.productId)).maybeSingle();
+      if (alive) setChoices(readOrderItemOptionChoices(data as Record<string, any> | null));
     })();
     return () => { alive = false; };
   }, [editing, item.productId]);
@@ -310,7 +310,7 @@ export default function LiveOrderItemEditCard({ item, index, disabled = false, o
                       className="h-11 w-full min-w-0 rounded-lg border border-line bg-surface px-3 text-[16px] font-medium text-ink outline-none focus:border-ink disabled:bg-surface-2 disabled:text-ink-mute"
                     >
                       <option value="">{disabledSize ? `${colorFieldLabel}부터 고르세요` : "사이즈를 고르세요"}</option>
-                      {sizes.map((r) => <option key={r.size} value={r.size}>{r.size} · 재고 {r.stock}</option>)}
+                      {sizes.map((r) => <option key={r.size} value={r.size}>{choices.stockKnown ? `${r.size} · 재고 ${r.stock}` : r.size}</option>)}
                     </select>
                   </label>
                 );
