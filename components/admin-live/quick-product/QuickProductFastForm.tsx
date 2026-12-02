@@ -3929,6 +3929,35 @@ export default function QuickProductFastForm({
               })}
             </div>
           </div>
+          {/* [2026-09-22 사장님] 「특정상품에 개별로」 — 이 상품만의 주문 안내 문구.
+                손님 상품창의 «수량·금액 줄 바로 위»에 한 줄로 뜬다.
+                기본은 «기본값 따름»(설정 → 주문서 표시) → 등록할 때마다 고를 필요가 없고,
+                다른 상품만 골라서 바꾼다. 저장 자리는 product_note JSON(키 2개) — DB 변경 없음.
+                ⚠ 표시 전용 — 주문을 «막지» 않는다. */}
+          <div style={{ marginBottom: "12px" }}>
+            <div style={sectionLabel}>상품명 앞 배지</div>
+            {/* [2026-12-03 00:48 사장님 「상품등록 수정에서 내가 선택할 수 있게」] ③ 「안 건드려도 됩니다」 칸 안에 묻혀 있던 바로구매 버튼을
+                ② 상품 뱃지 바로 아래로 올리고, 버튼 글자를 손님 카드에 붙는 배지 그대로(방송접수 필수 / 바로구매 가능)로. 저장 키·판정 무변경. */}
+            {/* [51 2026-10-20 사장님] 바로구매는 이 버튼 2개로 하나 — 손님 화면 판정(isInstantOrderProduct)·저장 키(order_notice_mode)는 그대로.
+                고른 값: 「바로구매 가능」=instant(+배지 direct) / 「방송 접수 후 구매」=live_only(배지 direct 뺌). 그 외 옛 값(off·custom)은 「방송 접수 후 구매」 쪽으로 보인다. */}
+            {(() => {
+              const instant = orderNoticeMode === "instant";
+              const btn = (on: boolean, tone: string): CSSProperties => ({ flex: 1, height: "44px", boxSizing: "border-box", borderRadius: "8px", fontSize: "14px", fontWeight: on ? 800 : 600, cursor: "pointer", border: on ? `1px solid ${tone}` : "1px solid var(--color-line)", background: on ? tone : "var(--color-surface)", color: on ? "#fff" : "var(--color-ink-soft)" });
+              return (
+                <>
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <button type="button" aria-pressed={!instant} style={btn(!instant, "var(--color-danger-tx)")} onClick={() => { setFormTouched(true); setOrderNoticeMode("live_only"); setBadgeTypes((prev) => prev.filter((x) => x !== "direct")); }}>방송접수 필수</button>
+                    <button type="button" aria-pressed={instant} style={btn(instant, "var(--color-info-tx)")} onClick={() => { setFormTouched(true); setOrderNoticeMode("instant"); setBadgeTypes((prev) => prev.includes("direct") ? prev : [...prev, "direct"]); }}>바로구매 가능</button>
+                  </div>
+                  <div style={{ marginTop: "6px", fontSize: "12px", color: "var(--color-ink-mute)" }}>
+                    {instant ? "손님 상품명 앞 파란 「바로구매 가능」 배지 + 옵션창 「방송 접수 없이 바로 구매 가능!」" : "손님 상품명 앞 빨간 「방송접수 필수」 배지 + 옵션창 「방송 접수 완료 후 구매 가능!」"}
+                  </div>
+                  <div style={{ marginTop: "2px", fontSize: "12px", color: "var(--color-ink-mute)" }}>쇼핑몰에 진열한 상품은 이 설정과 상관없이 항상 「바로 주문」이에요</div>
+                </>
+              );
+            })()}
+          </div>
+
           {groupTitle("③", "설명 · 가끔 쓰는 것", "안 건드려도 됩니다")}
           {/* [2026-09-03 재설계 6단계] 방송 중 안 만지는 것들을 ⚙ 고급 설정 안으로 — 기능은 전부 그대로 */}
           <div style={{ marginBottom: "12px" }}>
@@ -3992,33 +4021,6 @@ export default function QuickProductFastForm({
               );
             })()}
           </div>}
-
-          {/* [2026-09-22 사장님] 「특정상품에 개별로」 — 이 상품만의 주문 안내 문구.
-                손님 상품창의 «수량·금액 줄 바로 위»에 한 줄로 뜬다.
-                기본은 «기본값 따름»(설정 → 주문서 표시) → 등록할 때마다 고를 필요가 없고,
-                다른 상품만 골라서 바꾼다. 저장 자리는 product_note JSON(키 2개) — DB 변경 없음.
-                ⚠ 표시 전용 — 주문을 «막지» 않는다. */}
-          <div style={{ marginBottom: "12px" }}>
-            <div style={sectionLabel}>바로구매</div>
-            {/* [51 2026-10-20 사장님] 바로구매는 이 버튼 2개로 하나 — 손님 화면 판정(isInstantOrderProduct)·저장 키(order_notice_mode)는 그대로.
-                고른 값: 「바로구매 가능」=instant(+배지 direct) / 「방송 접수 후 구매」=live_only(배지 direct 뺌). 그 외 옛 값(off·custom)은 「방송 접수 후 구매」 쪽으로 보인다. */}
-            {(() => {
-              const instant = orderNoticeMode === "instant";
-              const btn = (on: boolean): CSSProperties => ({ flex: 1, height: "40px", boxSizing: "border-box", borderRadius: "8px", fontSize: "13px", fontWeight: on ? 800 : 600, cursor: "pointer", border: on ? "1px solid var(--color-ink)" : "1px solid var(--color-line)", background: on ? "var(--color-ink)" : "var(--color-surface)", color: on ? "#fff" : "var(--color-ink-soft)" });
-              return (
-                <>
-                  <div style={{ display: "flex", gap: "8px" }}>
-                    <button type="button" aria-pressed={instant} style={btn(instant)} onClick={() => { setFormTouched(true); setOrderNoticeMode("instant"); setBadgeTypes((prev) => prev.includes("direct") ? prev : [...prev, "direct"]); }}>바로구매 가능</button>
-                    <button type="button" aria-pressed={!instant} style={btn(!instant)} onClick={() => { setFormTouched(true); setOrderNoticeMode("live_only"); setBadgeTypes((prev) => prev.filter((x) => x !== "direct")); }}>방송 접수 후 구매</button>
-                  </div>
-                  <div style={{ marginTop: "6px", fontSize: "12px", color: "var(--color-ink-mute)" }}>
-                    {instant ? "손님 상품명 앞 파란 「바로구매 가능」 배지 + 옵션창 「방송 접수 없이 바로 구매 가능!」" : "손님 상품명 앞 빨간 「방송접수 필수」 배지 + 옵션창 「방송 접수 완료 후 구매 가능!」"}
-                  </div>
-                  <div style={{ marginTop: "2px", fontSize: "12px", color: "var(--color-ink-mute)" }}>쇼핑몰에 진열한 상품은 이 설정과 상관없이 항상 「바로 주문」이에요</div>
-                </>
-              );
-            })()}
-          </div>
 
           {/* 상세설명 */}
           {!linkedBrandParent && <div style={{ marginBottom: "12px" }}>
