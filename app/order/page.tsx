@@ -8279,6 +8279,9 @@ export default function OrderPage() {
                           : badgeType && badgeType !== "none"
                             ? [badgeType]
                             : [];
+                      // [2026-12-03 사장님 「상품명 앞에 배지식으로 큼지막하게 [방송접수 필수]」] 상품 폼 「방송 접수 후 구매」(바로 주문 아님) 상품만.
+                      //   이름 글자가 아니라 따로 붙는 표시라 카드결제·주문서 복사에 안 섞인다. 판정은 옵션창 빨간 줄과 같은 isInstantOrderProduct. 표시 전용.
+                      const needsClaimBadge = !isInstantOrderProduct((parseProductSuggestionNote(product.product_note) as Record<string, unknown> | null)?.order_notice_mode, badges, productNoticeGlobal.mode, (product as any).in_shop);
                       // [2026-09-03 재설계 5단계] 「신상」 자동 — 배지를 안 골라도 자동 표시(표시 전용)
                       // [2026-09-20 사장님] «모든 상품이 잘 팔리는 느낌 들게» → 7일 → 14일 → 30일로 넓힌다.
                       //   «한 개도 안 팔린 상품도 관심을 갖게» — 판매 실적이 없어도 한 달 동안은
@@ -8548,7 +8551,7 @@ export default function OrderPage() {
                             {/* [2026-09-11 manysell 실측 흡수] 상품명 13→15px(목록)·14px(격자) — 주 고객 중장년, 마켓오리진 16px 대비 우리가 작았다(표시 전용) */}
                             <div style={uiV2 ? { fontSize: listView === "grid" ? "16px" : "17px", fontWeight: 600, color: "#111111", lineHeight: 1.45, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 3, WebkitBoxOrient: "vertical" as const, wordBreak: "keep-all", overflowWrap: "break-word" as const } : listView === "grid"
                               ? { fontSize: "14px", fontWeight: 800, color: "#222", lineHeight: 1.35, overflow: "hidden", display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, wordBreak: "keep-all", overflowWrap: "break-word" as const }
-                              : { fontSize: "15px", fontWeight: 800, color: "#222", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{product.product_name}</div>
+                              : { fontSize: "15px", fontWeight: 800, color: "#222", lineHeight: 1.3, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{needsClaimBadge ? <span style={{ display: "inline-block", marginRight: 6, padding: "1px 7px", borderRadius: 4, background: "#D30005", color: "#FFFFFF", fontSize: 14, fontWeight: 800, lineHeight: 1.45, verticalAlign: "1px", whiteSpace: "nowrap" }}>방송접수 필수</span> : null}{product.product_name}</div>
                             {!brandGroup && !readComboInfoOrderProduct(product) ? (uiV2 ? (() => {
                               const colorLabels = getSelectableRegisteredOptions(product as BroadcastProduct, "color");
                               const adminColors = retainColorSwatches(readProductColorSwatches(product.product_note), colorLabels);
