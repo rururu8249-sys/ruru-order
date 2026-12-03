@@ -248,7 +248,7 @@ export default function AdminLiveSidebar({
               onClick={() => { onOpenAssistant(); onCloseNav?.(); }}
               className="mb-1.5 flex h-10 w-full items-center justify-center rounded-xl bg-ink text-[13px] font-bold text-white transition active:scale-[0.98]"
             >
-              AI 메모장
+              메모
             </button>
           ) : null}
           {onOpenRail ? (

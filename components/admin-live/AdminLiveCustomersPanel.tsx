@@ -4,6 +4,7 @@
 // 목적: 실시간 관리자 고객관리 화면
 // 주의: 1차는 조회/화면 구성 전용. 고객 차단 저장, 메모 저장, 주문/입금/배송/정산 로직 없음.
 
+import AdminMemoBox from "./AdminMemoBox";
 import LinkOldAccountBox from "./LinkOldAccountBox";
 import { useEffect, useMemo, useRef, useState } from "react";
 import AdminLiveAiMembersPanel from "./AdminLiveAiMembersPanel";
@@ -859,6 +860,10 @@ function CustomerDetailDrawer({
             <dt className="text-ink-mute">마지막 주문</dt><dd className="tabular-nums">{fullStats ? fullStats.latestOrderAt ? formatOrderDateTime(fullStats.latestOrderAt) : "없음" : historyState === "error" ? "조회 실패" : "…"}</dd>
             <dt className="text-ink-mute">기본 주소</dt><dd className="break-words">{customer.address || "주소 없음"}</dd>
           </dl> : null}
+          {/* [2026-12-03] 손님 메모(관리자만) — 이 손님 주문서 줄에 「메모」 배지로 다시 보인다 */}
+          {detailTab === "overview" && !editOpen ? (
+            <AdminMemoBox kakaoId={clean(profile?.kakao_id) || clean(customer.kakaoId)} phone={clean(customer.phone)} nickname={clean(customer.nickname)} />
+          ) : null}
           {/* [2026-09-26] 차단 회원일 때만 — 차단 정보 상자(기존 BlockedCardBody 재사용). 새 차단/해제 로직 없음. */}
           {detailTab === "overview" && !editOpen && customer.blocked ? (() => {
             const parts = parseBlockReason(customer.blockReason);

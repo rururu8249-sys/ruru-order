@@ -1,5 +1,6 @@
 "use client";
 
+import AdminMemoBox from "./AdminMemoBox";
 import ExtraDepositLinker from "./ExtraDepositLinker";
 import { openChatLog } from "./YoutubeChatLogDrawer";
 import { showAdminConfirm } from "@/lib/adminConfirm";
@@ -1584,6 +1585,14 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
             <span className="ml-auto text-[22px] font-bold tabular-nums text-ink">{money(pointUsedAmount > 0 ? finalPaymentAmount : cardPaymentExpectedTotal)}</span>
           </div>
         </section>
+        {/* [2026-12-03] 관리자 메모(손님 메모·이 주문 메모) — 관리자만 보는 잠긴 표. 돈·주문 무접촉 */}
+        <AdminMemoBox
+          kakaoId={clean(orderForView.kakao_id)}
+          phone={clean(orderForView.phone)}
+          nickname={clean((orderForView as any).youtubeNickname) || clean(orderForView.nickname)}
+          groupId={clean((orderForView as { groupId?: string }).groupId)}
+          code={clean(order.orderNo)}
+        />
 
 
         {paymentCancelError ? (

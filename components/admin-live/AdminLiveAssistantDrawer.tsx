@@ -6,6 +6,7 @@
 
 import AdminLiveSideDrawer from "./AdminLiveSideDrawer";
 import AdminLiveAssistantMemoBox from "./AdminLiveAssistantMemoBox";
+import AdminQuickMemo from "./AdminQuickMemo";
 
 export default function AdminLiveAssistantDrawer({
   onClose,
@@ -16,9 +17,16 @@ export default function AdminLiveAssistantDrawer({
   onShowInOrders: (keyword: string) => void;
 }) {
   return (
-    <AdminLiveSideDrawer title="AI 메모장" width={560} onClose={onClose}>
+    <AdminLiveSideDrawer title="메모" width={560} onClose={onClose}>
       <div className="p-4">
-        <AdminLiveAssistantMemoBox onFindCustomer={(who) => { onShowInOrders(who); onClose(); }} />
+        {/* [2026-12-03] 빠른 손님 메모가 기본. 예전 AI 메모장은 접어서 보존(기록·코드 그대로) */}
+        <AdminQuickMemo />
+        <details className="mt-5 rounded-xl border border-line bg-surface">
+          <summary className="flex min-h-11 cursor-pointer items-center px-3 text-[13px] font-semibold text-ink-soft">예전 AI 메모장</summary>
+          <div className="border-t border-line-soft p-3">
+            <AdminLiveAssistantMemoBox onFindCustomer={(who) => { onShowInOrders(who); onClose(); }} />
+          </div>
+        </details>
       </div>
     </AdminLiveSideDrawer>
   );

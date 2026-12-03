@@ -19,6 +19,8 @@ import BroadcastCalendarPicker, { type BroadcastCalendarItem } from "./Broadcast
 import { useLiveOrderShipped } from "./useLiveOrderShipped";
 import { buildCustomerOrderCopyText, buildManyOrderItemsCopyText, buildOrderItemsCopyText, buildPaymentRequestNote, buildPaymentRequestKakao, paymentRequestToast } from "./liveOrderCustomerCopy";
 import { showAdminConfirm } from "@/lib/adminConfirm";
+import { useAdminMemoPins } from "./useAdminMemoPins";
+import AdminMemoPin from "./AdminMemoPin";
 import { isAutoTestRow } from "@/lib/autoTestOrder";
 import { pickingProgress, isPickingComplete, pickingScope } from "@/lib/orderPicking";
 import ProductPagination from "./ProductPagination";
@@ -904,6 +906,8 @@ export default function LiveOrderTable({
   const safePage = Math.min(page, totalPages);
   const visibleOrders = workFilteredOrders.slice((safePage - 1) * pageSize, safePage * pageSize);
   const chatMatch = useChatLogMatch(visibleOrders);
+  // [2026-12-03] 손님·주문 메모 배지(읽기 전용)
+  const memosOf = useAdminMemoPins(visibleOrders);
   // [2026-11-26 VER3 시안 Main] 주문 줄 사진 — 이 화면에 보이는 주문의 첫 상품만, 주문상세와 같은 규칙(resolveOrderItemPhoto). 상품 행은 한 번 읽으면 기억. 표시 전용.
   const [orderPhotos, setOrderPhotos] = useState<Record<string, string>>({});
   const productRowCache = useRef<Map<string, Record<string, unknown> | null>>(new Map());
@@ -1697,6 +1701,7 @@ export default function LiveOrderTable({
                           <input type="checkbox" checked={selectedOrderIds.has(String(order.id))} onChange={() => toggleSelectOrder(String(order.id))} onClick={(e) => e.stopPropagation()} className="h-5 w-5 shrink-0 accent-[var(--color-ink)]" />
                           <span className="min-w-0 truncate text-[14px] font-bold text-ink">{order.isTestOrder ? "[테스트]" : ""}{order.nickname}</span>
                           {order.name ? <span className="shrink-0 text-[13px] text-ink-soft">{order.name}</span> : null}
+                          <AdminMemoPin memos={memosOf(order)} expand={false} />
                           <span className="ml-auto shrink-0 text-[12px] text-ink-mute tabular-nums">{when}</span>
                         </div>
                         <div className="mt-1 flex items-start gap-2">
@@ -1760,6 +1765,7 @@ export default function LiveOrderTable({
                         <button type="button" onClick={() => onSelectOrder(order)} className="max-w-full truncate text-left text-[14px] font-bold text-ink underline-offset-2 hover:underline">
                           {order.isTestOrder ? "[테스트]" : ""}{order.nickname}
                         </button>
+                        <AdminMemoPin memos={memosOf(order)} />
                         {order.name ? <div className="truncate text-[12px] text-ink-mute">{order.name}</div> : null}
                         {order.pickPull && !order.pickPull.whole ? null : (
                         <div className="mt-0.5 hidden flex-wrap gap-1 group-hover:flex group-focus-within:flex">
