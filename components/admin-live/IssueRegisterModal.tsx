@@ -8,6 +8,10 @@
 import { useEffect, useMemo, useState } from "react";
 import IssueExtraItems from "./IssueExtraItems";
 import type { IssueExtraItem } from "@/lib/issueTaskPatch";
+import { ISSUE_MEMO_PRESETS } from "@/lib/refundLedger";
+
+// [2026-12-03 고객이슈 재설계 2단계] 사유 = 단순변심 · 상품불량 · 직접입력. 칩은 메모 첫머리만 채운다(주문상세 등록과 같은 문구 — 다시 열면 같은 칩으로 보임).
+const SIMPLE_REASONS = ["단순변심", "상품불량", "직접입력"] as const;
 
 export type CustomerIssueCustomerOption = { key: string; nickname: string; name: string; phone: string };
 
@@ -93,6 +97,7 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
   const [memo, setMemo] = useState("");
   // 유형 = 환불/교환/기타 단일 선택. taskTypes 는 이 하나에서 파생(기타→general).
   const [mode, setMode] = useState<"refund" | "exchange" | "etc">("etc");
+  const [reason, setReason] = useState<string>("");
   const [extra, setExtra] = useState<IssueExtraItem[]>([]);
   const [searchDraft, setSearchDraft] = useState("");
   const [searchKeyword, setSearchKeyword] = useState("");
@@ -100,7 +105,7 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
   useEffect(() => {
     if (!open) return;
     setNickname(""); setName(""); setPhone("");
-    setPriority("normal"); setMemo(""); setMode("etc"); setExtra([]);
+    setPriority("normal"); setMemo(""); setMode("etc"); setExtra([]); setReason("");
     setSearchDraft(""); setSearchKeyword("");
   }, [open]);
 
@@ -117,7 +122,9 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
   const submit = () => {
     // 탭 저장(admin-tasks)은 taskTypes[0] 을 task_type 으로 씀 → 기타=general, 나머지는 mode 그대로.
     const taskTypes = [mode === "etc" ? "general" : mode];
-    void onSubmit({ nickname: clean(nickname), name: clean(name), phone: clean(phone), taskTypes, priority, memo: cleanMultiline(memo), mode, extraItems: mode === "etc" ? extra : undefined });
+    const preset = mode !== "etc" && reason && reason !== "직접입력" ? ISSUE_MEMO_PRESETS[mode].find((p) => p.label === reason)?.memo || "" : "";
+    const body = cleanMultiline(memo);
+    void onSubmit({ nickname: clean(nickname), name: clean(name), phone: clean(phone), taskTypes, priority, memo: preset ? (body ? `${preset} · ${body}` : preset) : body, mode, extraItems: mode === "etc" ? extra : undefined });
   };
 
   return (
@@ -132,13 +139,6 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
 
         {(
           <>
-            {/* ChatGPT 정리 도우미 */}
-            <div className="mt-4 rounded-2xl border border-line bg-surface-2 p-3">
-              <div className="text-xs font-black text-ink">ChatGPT로 내용 정리</div>
-              <button type="button" onClick={() => window.open("https://chatgpt.com/", "_blank", "noopener")} className="mt-2 h-9 rounded-lg bg-rose-deep px-3 text-xs font-black text-white">ChatGPT 열기</button>
-              <div className="mt-1.5 text-[12px] font-bold leading-4 text-ink-mute">ChatGPT 창에 카톡 대화를 붙여넣고 &quot;손님 말만 골라 닉네임/이름/유형/내용으로 정리해줘&quot;라고 하세요. 나온 결과를 아래 메모칸에 붙여넣으면 됩니다.</div>
-            </div>
-
             {/* 고객 검색 */}
             <div className="mt-4">
               <div className="text-xs font-black text-ink-soft">고객 검색</div>
@@ -146,7 +146,7 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
                 <input value={searchDraft} onChange={(e) => { setSearchDraft(e.target.value); setSearchKeyword(""); }}
                   onKeyDown={(e) => { if (e.key === "Enter") setSearchKeyword(searchDraft); }}
                   placeholder="닉네임 / 이름 / 전화번호 검색" className={INPUT_TAB} />
-                <button type="button" onClick={() => setSearchKeyword(searchDraft)} className="h-11 rounded-xl bg-rose-deep px-3 text-sm font-black text-white transition hover:opacity-90">검색</button>
+                <button type="button" onClick={() => setSearchKeyword(searchDraft)} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm font-black text-ink transition hover:bg-surface-2">검색</button>
               </div>
               <div className="mt-2 rounded-2xl border border-dashed border-line bg-surface-2 p-2">
                 {!clean(searchDraft) ? (
@@ -157,9 +157,9 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
                   <div className="space-y-1">
                     {searchResults.map((c) => (
                       <button key={c.key} type="button" onClick={() => { setNickname(c.nickname); setName(c.name); setPhone(c.phone); }}
-                        className="grid w-full grid-cols-[1fr_auto] gap-2 rounded-xl bg-surface px-3 py-2 text-left text-xs font-bold text-ink-soft hover:bg-rose-soft">
+                        className="grid w-full grid-cols-[1fr_auto] gap-2 rounded-xl bg-surface px-3 py-2 text-left text-xs font-bold text-ink-soft hover:bg-surface-2">
                         <span className="min-w-0 truncate"><b className="text-ink">{c.nickname || "-"}</b> · {c.name || "-"}</span>
-                        <span className="font-black text-rose-deep">{formatPhone(c.phone)}</span>
+                        <span className="font-black text-ink-soft">{formatPhone(c.phone)}</span>
                       </button>
                     ))}
                   </div>
@@ -177,19 +177,27 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
               <div className="mb-2 text-xs font-black text-ink-soft">유형</div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {ORDER_ISSUE_TYPES.map(([key, label]) => (
-                  <button key={key} type="button" onClick={() => setMode(key as "refund" | "exchange" | "etc")}
-                    className={`rounded-xl px-3 py-1.5 text-[14px] font-black transition ${mode === key ? (key === "refund" ? "bg-rose-deep text-white" : "bg-[var(--color-ink-soft)] text-white") : "border border-line bg-surface text-ink-mute hover:bg-surface-2"}`}>
+                  <button key={key} type="button" aria-pressed={mode === key} onClick={() => { setMode(key as "refund" | "exchange" | "etc"); setReason(""); }}
+                    className={`h-9 rounded-full px-4 text-[14px] font-semibold transition max-sm:h-11 ${mode === key ? "bg-ink text-white" : "border border-line bg-surface text-ink-soft hover:bg-surface-2"}`}>
                     {label}
                   </button>
                 ))}
               </div>
             </div>
 
-            <div className="mt-3">
-              <select value={priority} onChange={(e) => setPriority(e.target.value)} className="h-11 w-full rounded-xl border border-line px-3 text-sm font-black text-ink outline-none focus:border-info-tx/35 focus:ring-4 focus:ring-info-bg">
-                {PRIORITY_OPTIONS.map(([value, label]) => (<option key={value} value={value}>우선순위: {label}</option>))}
-              </select>
-            </div>
+            {mode !== "etc" ? (
+              <div className="mt-3">
+                <div className="mb-2 text-xs font-black text-ink-soft">사유</div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {SIMPLE_REASONS.map((r) => (
+                    <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(reason === r ? "" : r)}
+                      className={`h-9 rounded-full px-4 text-[14px] font-semibold transition max-sm:h-11 ${reason === r ? "bg-ink text-white" : "border border-line bg-surface text-ink-soft hover:bg-surface-2"}`}>
+                      {r}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
 
             {/* [⑱ E] 기타 이슈일 때만 「관련 상품」 — 등록상품 고르기 + 직접 입력(주문상세와 같은 부품). */}
             {mode === "etc" ? (
@@ -201,15 +209,15 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
 
             <div className="mt-3">
               <div className="mb-1 text-[13px] font-black text-ink-mute">메모</div>
-              <textarea value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="고객이슈 내용을 입력하세요."
-                className="min-h-[180px] w-full resize-none rounded-2xl border border-line p-3 text-sm font-bold leading-6 outline-none focus:border-info-tx/35 focus:ring-4 focus:ring-info-bg" />
+              <textarea value={memo} onChange={(e) => setMemo(e.target.value)} placeholder={reason === "직접입력" ? "사유를 적어 주세요" : "메모 (선택)"}
+                className="min-h-[96px] w-full resize-none rounded-2xl border border-line p-3 text-sm font-bold leading-6 outline-none focus:border-info-tx/35 focus:ring-4 focus:ring-info-bg" />
             </div>
           </>
         )}
 
         <div className="mt-4 grid grid-cols-2 gap-2">
           <button type="button" onClick={onClose} className="h-11 rounded-xl border border-line bg-surface text-sm font-black text-ink-soft hover:bg-surface-2">취소</button>
-          <button type="button" onClick={submit} disabled={saving} className="h-11 rounded-xl bg-rose-deep text-sm font-black text-white hover:opacity-90 disabled:opacity-50">
+          <button type="button" onClick={submit} disabled={saving} className="h-11 rounded-xl bg-ink text-sm font-black text-white hover:opacity-90 disabled:opacity-50">
             {saving ? "접수중…" : "등록"}
           </button>
         </div>

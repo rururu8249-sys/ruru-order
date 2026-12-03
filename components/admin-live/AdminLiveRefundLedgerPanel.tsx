@@ -4,7 +4,7 @@
 //   ⚠️ 돈 무접촉: 포인트/주문/정산 안 건드림. refund_ledger 기록만 읽고 씀(서버 라우트 경유, service_role).
 //   계좌: 목록은 뒷4자리만. 전체 번호는 처리 창 열 때/이체 목록 복사 때만 서버에서 받는다.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { showAdminToast } from "@/lib/adminToast";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
 import IssueExtraItems from "./IssueExtraItems";
@@ -91,6 +91,17 @@ function productText(snapshot: LedgerListRow["product_snapshot"]) {
 
 const ISSUE_KINDS: readonly IssueKind[] = ["refund", "exchange", "ship", "etc"];
 const ISSUE_KIND_LABEL: Record<IssueKind, string> = { refund: "환불", exchange: "교환", ship: "출고", etc: "기타" };
+// [2026-12-03 사장님 「사유는 단순변심·상품불량·직접입력만」] 환불·교환 사유 칩은 3개만 보인다.
+//   나머지(품절·주문취소·오배송)는 옛 기록을 다시 열 때 그 칩이 저장돼 있으면만 보인다. 칩 값·메모·반품비 판정 무변경.
+const SIMPLE_REASON_LABELS = ["단순변심", "상품불량", "기타"];
+function visiblePresets(kind: IssueKind, current: string) {
+  const list = ISSUE_MEMO_PRESETS[kind] || [];
+  if (kind !== "refund" && kind !== "exchange") return list;
+  return list.filter((p) => SIMPLE_REASON_LABELS.includes(p.label) || p.label === current);
+}
+function presetDisplay(kind: IssueKind, label: string) {
+  return (kind === "refund" || kind === "exchange") && label === "기타" ? "직접입력" : label;
+}
 
 // ── 시안 ③ 처리 창 ──
 export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssue = false, repIssueDate = "", issueTypesInitial = [], issueBodyMemo = "", onSaveIssue, onDelete, createMode = false, earnedPoints = 0, extraInitial = [], onCreateIssue, onResolve }: { item: LedgerDetail; onResolve?: () => void; onClose: () => void; onSaved: () => void; openedFromOtherIssue?: boolean; repIssueDate?: string; issueTypesInitial?: string[]; issueBodyMemo?: string; onSaveIssue?: (d: { issueType: IssueKind; memo: string; items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>; extraItems?: IssueExtraItem[] }) => Promise<boolean>; onDelete?: () => void; createMode?: boolean; earnedPoints?: number; extraInitial?: IssueExtraItem[]; onCreateIssue?: (d: { issueType: IssueKind; memo: string; selectedRowIds: number[]; rowQty: Record<string, number> }) => Promise<{ taskId: string } | null> }) {
@@ -112,6 +123,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   const [exchangeOption, setExchangeOption] = useState(clean(item.exchange_option));
   const [memo] = useState(clean(item.memo)); // refund_ledger.memo — 화면에서 편집 안 함(doPatch 로 값 유지). 표시 메모는 issueMemo(이슈 내용).
   const [issueMemo, setIssueMemo] = useState(clean(issueBodyMemo)); // [②] 공통 상단 메모 = admin_tasks 이슈 내용
+  const memoRef = useRef<HTMLTextAreaElement | null>(null);
   const [extra, setExtra] = useState<IssueExtraItem[]>(extraInitial); // [⑱] 기타 이슈에 따로 추가한 관련 상품
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -463,8 +475,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   const memoBlock = (
     <div className="mb-2">
       <label className={`block ${SUB_LABEL}`}>메모 (선택)
-        <textarea value={issueMemo} onChange={(e) => setIssueMemo(e.target.value)}
-          placeholder={presetLabel === "기타" ? "기타 사유를 적어 주세요" : isShip ? "예: 방송 끝나고 주문 — 이번 출고에 같이" : issueType === "etc" ? "예: 차콜 XL 미발송, S 1개로 출고 요청" : isExchange ? "예: 오배송 — 베이지 M 으로 재발송" : "예: 사이즈 작아서 반품"}
+        <textarea ref={memoRef} value={issueMemo} onChange={(e) => setIssueMemo(e.target.value)}
+          placeholder={presetLabel === "기타" ? "사유를 적어 주세요" : isShip ? "예: 방송 끝나고 주문 — 이번 출고에 같이" : issueType === "etc" ? "예: 차콜 XL 미발송, S 1개로 출고 요청" : isExchange ? "예: 오배송 — 베이지 M 으로 재발송" : "예: 사이즈 작아서 반품"}
           className="mt-1.5 h-[72px] w-full resize-none rounded-lg border border-line bg-surface p-3 text-[16px] leading-6 text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink" />
       </label>
     </div>
@@ -496,7 +508,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
             <section className="border-b border-line py-3">
               <div className="mb-2 flex items-center justify-between text-[13px] font-semibold text-ink-mute">
                 <span>{isShip ? "출고할 상품" : issueType === "etc" ? "관련 상품" : isExchange ? "교환할 상품" : "돌려받을 상품"}</span>
-                {issueType !== "etc" && (presetLabel || reasonChip) ? <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-bold text-ink">{presetLabel || reasonChip}</span> : null}
+                {issueType !== "etc" && (presetLabel || reasonChip) ? <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-bold text-ink">{presetLabel ? presetDisplay(issueType, presetLabel) : reasonChip}</span> : null}
               </div>
               {!linesLoaded ? (
                 <div className="text-[13px] text-ink-mute">불러오는 중…</div>
@@ -580,8 +592,9 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
         ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
           {/* 1. 유형 — [2026-10-25] 4칸 한 줄(환불·교환·출고·기타). 아래 칩(사유)과 모양을 달리해 «무엇을 할지»가 먼저 보이게 */}
-          <div role="radiogroup" aria-label="유형" className="mb-5 grid grid-cols-4 gap-1 rounded-lg bg-surface-2 p-1">
-            {ISSUE_KINDS.map((t) => (
+          <div role="radiogroup" aria-label="유형" className={`mb-5 grid ${createMode ? "grid-cols-3" : "grid-cols-4"} gap-1 rounded-lg bg-surface-2 p-1`}>
+            {/* [2026-12-03 고객이슈 재설계 2단계] 새 등록은 환불·교환·기타 3개(출고는 옛 기록 열 때만) */}
+            {(createMode ? ISSUE_KINDS.filter((k) => k !== "ship") : ISSUE_KINDS).map((t) => (
               <button key={t} type="button" role="radio" aria-checked={issueType === t} onClick={() => {
                   if (t === issueType) return;
                   setIssueType(t);
@@ -683,7 +696,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
             <div className="mb-5">
               <div className={SUB_LABEL}>{isShip ? "출고 이유" : "사유"}</div>
               <div className="flex flex-wrap gap-2">
-                {ISSUE_MEMO_PRESETS[issueType].map((p) => {
+                {visiblePresets(issueType, presetLabel).map((p) => {
                   const on = presetLabel === p.label;
                   return (
                     <button key={p.label} type="button" aria-pressed={on} onClick={() => {
@@ -700,13 +713,14 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                         if (p.memo) setIssueMemo(!cur || curIsPrev ? p.memo : `${p.memo} · ${cur}`);
                         else if (curIsPrev) setIssueMemo("");
                         setPresetLabel(p.label);
+                        if (!p.memo) window.setTimeout(() => memoRef.current?.focus(), 0); // 직접입력 → 메모칸으로
                         if (p.reason && !isEtc) {
                           setReasonChip(p.reason); setReasonDirty(true);
                           if (p.reason === "상품문제") setDeductAmount(0); // 상품문제(사업자 귀책) → 반품비 차감 0(전자상거래법 18조)
                         }
                       }}
                       className={CHIP(on)}>
-                      {p.label}
+                      {presetDisplay(issueType, p.label)}
                     </button>
                   );
                 })}
@@ -714,8 +728,9 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               {!isEtc && !presetLabel && reasonChip ? <div className="mt-1.5 text-[12px] text-ink-mute">저장된 사유: {reasonChip}</div> : null}
               {/* [2026-10-26 사장님] 메모는 사유 칩 바로 아래 */}
               <div className="mt-3">{memoBlock}</div>
-              {/* 반품 날짜 — 환불·교환만. 사유 칩과 헷갈리지 않게 칩(동그란 알약) 대신 날짜 칸 모양(8px) */}
-              {!isEtc ? (
+              {/* 반품 날짜 — 환불·교환만. 사유 칩과 헷갈리지 않게 칩(동그란 알약) 대신 날짜 칸 모양(8px)
+                   [2026-12-03] 등록할 땐 숨김(진행하면서 「정보 수정」에서) — 저장값·처리창은 그대로 */}
+              {!isEtc && !createMode ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="text-[12px] text-ink-mute">반품 날짜</span>
                 {([["req", "접수", returnRequestedOn, setReturnRequestedOn], ["recv", "도착", returnReceivedOn, setReturnReceivedOn]] as const).map(([key, label, val, setVal]) => {
@@ -747,7 +762,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
             </div>
           ) : null}
 
-          {!isExchange ? (
+          {/* [2026-12-03] 등록할 땐 금액·방법·계좌를 숨긴다(환불 처리 때 같은 창 「정보 수정」에서). 계산·저장 로직은 그대로 — 손대지 않고 등록한 것과 같음 */}
+          {!isExchange && createMode ? null : !isExchange ? (
             <>
               <div className="mb-4">
                 <div className={SUB_LABEL}>환불 금액</div>

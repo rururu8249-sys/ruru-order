@@ -1,0 +1,20 @@
+// [2026-12-03 고객이슈 재설계 2단계] 등록 창 단순화 — 화면만 바뀌고 돈 계산·저장 경로는 그대로인지 소스로 확인
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const panel = fs.readFileSync('components/admin-live/AdminLiveRefundLedgerPanel.tsx', 'utf8');
+assert.match(panel, /createMode \? ISSUE_KINDS\.filter\(\(k\) => k !== "ship"\) : ISSUE_KINDS/, '새 등록 유형은 환불·교환·기타');
+assert.match(panel, /\{!isExchange && createMode \? null : !isExchange \? \(/, '등록 땐 환불 금액·방법·계좌 숨김');
+assert.match(panel, /\{!isEtc && !createMode \? \(/, '등록 땐 반품 날짜 숨김');
+assert.match(panel, /createMode && !isExchange && earnedPoints > 0/, '포인트 회수 안내는 그대로');
+assert.match(panel, /const SIMPLE_REASON_LABELS = \["단순변심", "상품불량", "기타"\]/, '사유 3개');
+assert.match(panel, /label === "기타" \? "직접입력"/, '기타 칩 이름 = 직접입력');
+// 저장 경로 무변경: 등록은 onCreateIssue(order-return) → doPatch(refund-ledger)
+assert.match(panel, /const created = await onCreateIssue\?\.\(\{ issueType, memo: issueMemo, selectedRowIds: ids, rowQty \}\)/);
+assert.match(panel, /const okLedger = await doPatch\(\{ admin_task_id: created\.taskId \}\)/);
+const reg = fs.readFileSync('components/admin-live/IssueRegisterModal.tsx', 'utf8');
+assert.ok(!/chatgpt\.com/.test(reg), 'ChatGPT 상자 삭제');
+assert.ok(!/우선순위:/.test(reg), '우선순위 칸 삭제');
+assert.match(reg, /const SIMPLE_REASONS = \["단순변심", "상품불량", "직접입력"\]/);
+const presets = fs.readFileSync('lib/refundLedger.ts', 'utf8');
+assert.match(presets, /label: "상품불량", memo: "상품불량 환불", reason: "상품문제"/, '상품불량 = 반품비 0 판정 그대로');
+console.log('test-issue-register-simple OK');
