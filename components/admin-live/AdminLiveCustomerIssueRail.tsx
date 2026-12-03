@@ -67,6 +67,14 @@ type Props = {
 
 // [2026-09-23] 「지운 건」 탭 추가 — hide 는 DB 삭제가 아니라 status='deleted' 라 되살릴 수 있다.
 type IssueTab = "open" | "all" | "resolved" | "deleted";
+// [2026-12-03] 진행 중 이슈 경과일 — 실제 해결까지 중앙값 3~5일(운영 DB 실측) → 7일 넘으면 빨간 글자
+const ISSUE_LATE_DAYS = 7;
+function issueElapsedDays(createdAt: unknown, now: number = Date.now()): number | null {
+  const t = Date.parse(String(createdAt ?? ""));
+  if (!Number.isFinite(t)) return null;
+  const kstDay = (ms: number) => Math.floor((ms + 9 * 3600 * 1000) / 86400000);
+  return Math.max(0, kstDay(now) - kstDay(t));
+}
 
 
 // [2026-09-26] 고객이슈 표의 «단 하나의» grid 템플릿 — 머리글·모든 줄이 이 상수를 그대로 써서 칸이 어긋나지 않는다.
@@ -529,6 +537,10 @@ export function IssueCard({
         </div>
         <div className="text-[12px] xl:truncate text-ink-mute">
           <span title={dateLabel(task.created_at)}>{dateShortLabel(task.created_at)}</span>
+          {!done && !deleted ? (() => {
+            const days = issueElapsedDays(task.created_at);
+            return days === null ? null : <span className={days >= ISSUE_LATE_DAYS ? "font-semibold text-danger-tx" : ""}> · {days === 0 ? "오늘" : `${days}일째`}</span>;
+          })() : null}
           {orderNo ? (
             <>
               <span> · </span>
@@ -709,6 +721,9 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   //     필요해지면 칩 한 줄만 더 붙이면 되게 만들어 뒀다.
   const [keyword, setKeyword] = useState("");
   const [typeFilter, setTypeFilter] = useState("");   // "" = 전체
+  // [2026-12-03 고객이슈 재설계 3단계] 정렬 — 진행 중은 오래된 순(묵은 것부터), 완료·삭제함은 최근 순이 기본(Zendesk 방식)
+  const [sortMode, setSortMode] = useState<"" | "oldest" | "newest">("");
+  const effectiveSort: "oldest" | "newest" = sortMode || (activeTab === "open" ? "oldest" : "newest");
   useEffect(() => {
     if (!undoTarget) return;
     const timer = window.setTimeout(() => setUndoTarget(null), 5000);
@@ -799,7 +814,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
 
   const visibleTasks = useMemo(() => {
     const word = searchKey(keyword);
-    return tabTasks.filter((task) => {
+    const filtered = tabTasks.filter((task) => {
       if (typeFilter && !matchesIssueFilterChip(task, typeFilter)) return false;
       if (!word) return true;
       const haystack = searchKey(
@@ -815,11 +830,18 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
       );
       return haystack.includes(word);
     });
-  }, [tabTasks, keyword, typeFilter]);
+    // 진행 중 = 등록일 기준, 완료 = 완료일(없으면 등록일) 기준
+    const when = (task: AdminIssueTask) => {
+      const raw = activeTab === "resolved" ? clean(task.resolved_at) || clean(task.created_at) : clean(task.created_at);
+      const t = Date.parse(raw);
+      return Number.isFinite(t) ? t : 0;
+    };
+    return [...filtered].sort((a, b) => (effectiveSort === "oldest" ? when(a) - when(b) : when(b) - when(a)));
+  }, [tabTasks, keyword, typeFilter, activeTab, effectiveSort]);
 
   const filterOn = Boolean(clean(keyword) || typeFilter);
 
-  useEffect(() => { setIssuePage(1); }, [keyword, typeFilter, activeTab]);
+  useEffect(() => { setIssuePage(1); }, [keyword, typeFilter, activeTab, sortMode]);
 
   const issueTotalPages = Math.max(1, Math.ceil(visibleTasks.length / issuePageSize));
   const safeIssuePage = Math.min(Math.max(1, issuePage), issueTotalPages);
@@ -1178,7 +1200,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
     if (items.length === 0) { showAdminToast("되살릴 건이 선택되지 않았어요."); return; }
     const fromReturnCancel = items.filter((t) => clean(t.resolved_note).startsWith("반품/교환 등록 취소")).length;
     const ok = await showAdminConfirm(
-      `선택한 ${items.length}건을 되살릴까요?\n「해야 할 일」에서 다시 보입니다.` +
+      `선택한 ${items.length}건을 되살릴까요?\n「진행 중」에서 다시 보입니다.` +
         (fromReturnCancel > 0 ? `\n\n⚠ ${fromReturnCancel}건은 «반품 등록 취소»로 삭제된 건이라 손님께 돌려드린 포인트·반품기록은 돌아오지 않고 이슈 줄만 되살아납니다.` : ""),
       { title: "일괄 되살리기", confirmText: `${items.length}건 되살리기`, cancelText: "그만두기", tone: "warning" },
     );
@@ -1550,7 +1572,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
     setReloadKey((value) => value + 1);
     window.dispatchEvent(new Event("ruru-admin-task-updated"));
     if (!silent) {
-      showAdminToast("고객이슈를 되돌렸습니다. 「해야 할 일」에서 다시 보입니다.", "success");
+      showAdminToast("고객이슈를 되돌렸습니다. 「진행 중」에서 다시 보입니다.", "success");
     }
     return true;
   };
@@ -1627,8 +1649,8 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
           {/* [2026-11-26 VER3 시안] 상태 칩 = 해야 할 일 · 끝난 일 · 삭제함, 검색·등록을 같은 줄로 */}
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="고객이슈 상태">
             {([
-              ["open", "해야 할 일", openCount],
-              ["resolved", "끝난 일", resolvedCount],
+              ["open", "진행 중", openCount],
+              ["resolved", "완료", resolvedCount],
               ["deleted", "삭제함", deletedTasks.length],
             ] as const).map(([key, label, count]) => (
               <button
@@ -1636,7 +1658,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
                 type="button"
                 role="tab"
                 aria-selected={activeTab === key}
-                onClick={() => { setActiveTab(key as IssueTab); setIssuePage(1); }}
+                onClick={() => { setActiveTab(key as IssueTab); setSortMode(""); setIssuePage(1); }}
                 className={`h-10 rounded-full border px-4 text-[14px] font-semibold outline-none focus-visible:ring-2 focus-visible:ring-ink ${activeTab === key ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink hover:bg-surface-2"}`}
               >
                 {label} <span className="tabular-nums">{count}</span>
@@ -1719,6 +1741,16 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
             );
           })}
         </div>
+
+        <select
+          value={effectiveSort}
+          onChange={(e) => setSortMode(e.target.value as "oldest" | "newest")}
+          aria-label="정렬"
+          className="ml-auto h-9 rounded-lg border border-line bg-surface px-2 text-[13px] font-semibold text-ink outline-none focus-visible:border-ink max-sm:h-11"
+        >
+          <option value="oldest">{activeTab === "resolved" ? "완료 오래된 순" : "오래된 순"}</option>
+          <option value="newest">{activeTab === "resolved" ? "최근 완료순" : "최근 등록순"}</option>
+        </select>
 
         {filterOn ? (
           <button

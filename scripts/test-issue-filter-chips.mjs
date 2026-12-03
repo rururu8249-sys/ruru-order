@@ -38,4 +38,11 @@ ok(matchesIssueFilterChip({ task_type: "bad_customer" }, "etc"), "진상은 기�
 ok(matchesIssueFilterChip({ task_type: "purchase" }, "etc"), "구매는 기타 필터에");
 ok(!matchesIssueFilterChip({ task_type: "bad_customer" }, "return_refund"), "진상은 반품·환불에 안 잡힘");
 
+// [2026-12-03] 칩 = 전체·교환·환불·기타 — 옛 출고 이슈는 기타 칩에 같이
+import { ISSUE_FILTER_CHIPS } from "../lib/issueFilter.ts";
+eq(ISSUE_FILTER_CHIPS.map(([, l]) => l).join(","), "전체,교환,환불,기타", "칩 4개");
+ok(matchesIssueFilterChip({ task_type: "shipping" }, "etc"), "출고는 기타 칩에");
+ok(!matchesIssueFilterChip({ task_type: "shipping" }, "return_refund"), "출고는 환불 칩에 없음");
+eq(issueFilterBucket({ task_type: "shipping" }), "shipping", "저장 버킷은 그대로");
+
 console.log(`✅ issue-filter-chips ${pass}건 통과`);

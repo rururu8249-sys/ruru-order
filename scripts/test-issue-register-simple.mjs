@@ -18,3 +18,11 @@ assert.match(reg, /const SIMPLE_REASONS = \["단순변심", "상품불량", "직
 const presets = fs.readFileSync('lib/refundLedger.ts', 'utf8');
 assert.match(presets, /label: "상품불량", memo: "상품불량 환불", reason: "상품문제"/, '상품불량 = 반품비 0 판정 그대로');
 console.log('test-issue-register-simple OK');
+// [3단계] 목록 — 진행 중/완료 탭, 정렬 기본값, 경과일 7일 빨강
+const rail = fs.readFileSync('components/admin-live/AdminLiveCustomerIssueRail.tsx', 'utf8');
+assert.match(rail, /\["open", "진행 중", openCount\]/);
+assert.match(rail, /\["resolved", "완료", resolvedCount\]/);
+assert.match(rail, /sortMode \|\| \(activeTab === "open" \? "oldest" : "newest"\)/, '진행 중=오래된 순 기본');
+assert.match(rail, /const ISSUE_LATE_DAYS = 7;/);
+assert.match(rail, /\{!done && !deleted \? \(\(\) => \{/, '경과일은 진행 중만');
+console.log('test-issue-list OK');

@@ -24,14 +24,16 @@ export function issueFilterBucket(task: { task_type?: unknown; taskTypes?: unkno
 /** 선택 칩과 매칭. chip 이 "" 면 전체. */
 export function matchesIssueFilterChip(task: { task_type?: unknown; taskTypes?: unknown }, chip: string): boolean {
   if (!chip) return true;
-  return issueFilterBucket(task) === chip;
+  const bucket = issueFilterBucket(task);
+  // [2026-12-03 고객이슈 재설계] 칩은 교환·환불·기타 3개 — 옛 「출고」 이슈는 「기타」 칩에 같이 보인다(저장값 무변경).
+  if (chip === "etc") return bucket === "etc" || bucket === "shipping";
+  return bucket === chip;
 }
 
 /** 필터 칩 정의 — 화면·테스트 공용 */
 export const ISSUE_FILTER_CHIPS: Array<[string, string]> = [
   ["", "전체"],
   ["exchange", "교환"],
-  ["return_refund", "반품·환불"],
-  ["shipping", "출고"],
+  ["return_refund", "환불"],
   ["etc", "기타"],
 ];
