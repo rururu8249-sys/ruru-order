@@ -27,6 +27,7 @@ type LedgerRow = {
   card_total: number; adjustments: Array<{ label: string; amount: number }>;
   product_snapshot: Array<{ productId?: string; productName?: string; color?: string; size?: string; qty?: number }>;
   return_requested_on: string; return_received_on: string;
+  transferred_at?: string;
 };
 import { bankDisplayName } from "@/lib/parseBankAccount";
 import { ISSUE_FILTER_CHIPS, matchesIssueFilterChip } from "@/lib/issueFilter";
@@ -394,7 +395,7 @@ export function IssueCard({
   photos?: string[];
   onPhotoZoom?: (url: string) => void;
   /** [2026-09-26] 교환·환불 건의 장부 요약(있을 때만). 진행단계·최종환불액·방법. */
-  ledgerInfo?: { id?: string; stage?: string; kind?: string; amount_final?: number; method?: string; done_at?: string; bank?: string; account_holder?: string; exchange_option?: string; account_number?: string; account_last4?: string; card_total?: number; adjustments?: Array<{ label: string; amount: number }>; return_requested_on?: string; return_received_on?: string } | null;
+  ledgerInfo?: { id?: string; stage?: string; kind?: string; amount_final?: number; method?: string; done_at?: string; bank?: string; account_holder?: string; exchange_option?: string; account_number?: string; account_last4?: string; card_total?: number; adjustments?: Array<{ label: string; amount: number }>; return_requested_on?: string; return_received_on?: string; transferred_at?: string } | null;
   /** [2026-09-26] 이 이슈가 주문의 «대표» 환불 기록인가(대표만 금액 요약, 나머지는 「같은 주문 처리 중」). */
   isRepresentativeIssue?: boolean;
   /** 대표 기록(대표 이슈) 등록일 — 다른 이슈 줄의 「M/D 이슈에서 처리 중」 표기용. */
@@ -427,9 +428,9 @@ export function IssueCard({
   //   회수가 없는 환불(품절·주문 취소 사유)에는 안 보인다. 날짜·단계만 기록, 금액·포인트 무접촉.
   const nextStep: "requested" | "received" | null = (() => {
     if (done || deleted || !isRefund || !isRepresentativeIssue || !ledgerInfo?.id) return null;
-    if (["완료", "거절·취소"].includes(clean(ledgerInfo.stage))) return null;
+    if (["완료", "거절·취소"].includes(clean(ledgerInfo.stage)) || clean(ledgerInfo.transferred_at)) return null; // 이미 보냈거나 끝난 기록
     const first = getFullMemo(task).split("\n")[0].trim();
-    if (/^(품절 상품 환불|주문 취소 환불|물건 챙기기 전 환불)/.test(first)) return null;
+    if (/품절|주문\s?취소|챙기기 전/.test(first)) return null; // 돌려받을 물건이 없는 환불(옛 메모 「품절상품주문 - …」 포함)
     if (!clean(ledgerInfo.return_requested_on) && !clean(ledgerInfo.return_received_on)) return "requested";
     if (!clean(ledgerInfo.return_received_on)) return "received";
     return null;
@@ -908,6 +909,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
           card_total: Number(r.card_total) || 0, adjustments: Array.isArray(r.adjustments) ? (r.adjustments as Array<{ label: string; amount: number }>) : [],
           product_snapshot: Array.isArray(r.product_snapshot) ? (r.product_snapshot as LedgerRow["product_snapshot"]) : [],
           return_requested_on: String(r.return_requested_on ?? ""), return_received_on: String(r.return_received_on ?? ""),
+          transferred_at: String(r.transferred_at ?? ""),
         });
       }
       setLedgerByOrder(map);
