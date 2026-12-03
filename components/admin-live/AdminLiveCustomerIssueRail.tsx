@@ -369,6 +369,7 @@ export function IssueCard({
   repIssueDate = "",
   amount = null,
   onPull,
+  onStep,
 }: {
   task: AdminIssueTask;
   index: number;
@@ -379,6 +380,8 @@ export function IssueCard({
   onProcess: (task: AdminIssueTask) => void;
   /** [2026-10-22] 「오늘 챙기기」 — 이 이슈의 대상 상품 줄을 오늘 주문서·송장·물건챙기기에 넣는 창 열기 */
   onPull?: (task: AdminIssueTask) => void;
+  /** [2026-12-03 4단계] 진행 단계 버튼 — 회수 신청함 / 도착(그날 날짜 자동 기록, 금액 무접촉) */
+  onStep?: (task: AdminIssueTask, ledgerId: string, step: "requested" | "received") => void | Promise<void>;
   onResolve: (task: AdminIssueTask) => void | Promise<void>;
   /** [2026-09-23] 「지운 건」 탭에서 되살리기 */
   onRestore?: (task: AdminIssueTask) => void | Promise<void>;
@@ -391,7 +394,7 @@ export function IssueCard({
   photos?: string[];
   onPhotoZoom?: (url: string) => void;
   /** [2026-09-26] 교환·환불 건의 장부 요약(있을 때만). 진행단계·최종환불액·방법. */
-  ledgerInfo?: { stage?: string; kind?: string; amount_final?: number; method?: string; done_at?: string; bank?: string; account_holder?: string; exchange_option?: string; account_number?: string; account_last4?: string; card_total?: number; adjustments?: Array<{ label: string; amount: number }>; return_requested_on?: string; return_received_on?: string } | null;
+  ledgerInfo?: { id?: string; stage?: string; kind?: string; amount_final?: number; method?: string; done_at?: string; bank?: string; account_holder?: string; exchange_option?: string; account_number?: string; account_last4?: string; card_total?: number; adjustments?: Array<{ label: string; amount: number }>; return_requested_on?: string; return_received_on?: string } | null;
   /** [2026-09-26] 이 이슈가 주문의 «대표» 환불 기록인가(대표만 금액 요약, 나머지는 「같은 주문 처리 중」). */
   isRepresentativeIssue?: boolean;
   /** 대표 기록(대표 이슈) 등록일 — 다른 이슈 줄의 「M/D 이슈에서 처리 중」 표기용. */
@@ -420,6 +423,17 @@ export function IssueCard({
     return [rp, `같은 주문 — ${md ? `${md} ` : ""}이슈에서 처리 중`].filter(Boolean).join(" · ");
   })();
   // 반품/교환 등록으로 만들어진 건인가 — 지울 때 포인트·반품기록까지 되돌려야 한다
+  // [2026-12-03 고객이슈 재설계 4단계] 다음 단계 버튼 — 대표 환불·교환 기록이 있고 진행 중일 때만.
+  //   회수가 없는 환불(품절·주문 취소 사유)에는 안 보인다. 날짜·단계만 기록, 금액·포인트 무접촉.
+  const nextStep: "requested" | "received" | null = (() => {
+    if (done || deleted || !isRefund || !isRepresentativeIssue || !ledgerInfo?.id) return null;
+    if (["완료", "거절·취소"].includes(clean(ledgerInfo.stage))) return null;
+    const first = getFullMemo(task).split("\n")[0].trim();
+    if (/^(품절 상품 환불|주문 취소 환불|물건 챙기기 전 환불)/.test(first)) return null;
+    if (!clean(ledgerInfo.return_requested_on) && !clean(ledgerInfo.return_received_on)) return "requested";
+    if (!clean(ledgerInfo.return_received_on)) return "received";
+    return null;
+  })();
   const issueTypes = getIssueTypes(task);
   const nickname = getNickname(task);
   const name = getName(task);
@@ -614,6 +628,13 @@ export function IssueCard({
             <div className="mt-0.5 flex min-w-0 items-start gap-1.5 text-[13px]">
               <span className="shrink-0 text-ink-mute" aria-hidden>처리</span>
               <span className="min-w-0 xl:truncate font-semibold text-ink" title={ledgerLine}>{String(ledgerLine).replace(/📦\s?/gu, "")}</span>
+              {nextStep && onStep && ledgerInfo?.id ? (
+                <button type="button" onClick={(e) => { e.stopPropagation(); void onStep(task, String(ledgerInfo.id), nextStep); }} disabled={busy}
+                  title="누르면 오늘 날짜로 기록돼요(날짜는 처리창 「정보 수정」에서 고칠 수 있어요)"
+                  className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-ink bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
+                  {nextStep === "requested" ? "회수 신청함" : "도착"}
+                </button>
+              ) : null}
               {transferText ? (
                 <button type="button" onClick={async (e) => { e.stopPropagation(); try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }} title={transferText} className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
               ) : null}
@@ -946,6 +967,25 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
       return lines.filter((l) => (restored[clean(l.id)] || 0) > 0);
     }
     return pickIssueProductRows(lines, extractBodyField(t, "대상상품:") || clean(t.related_product));
+  };
+
+  // [2026-12-03 고객이슈 재설계 4단계] 「회수 신청함」「도착」 — 환불 기록의 날짜·단계만 바꾼다(PATCH 는 금액을 안 보내면 금액을 안 건드림).
+  const markIssueStep = async (task: AdminIssueTask, ledgerId: string, step: "requested" | "received") => {
+    const kst = new Date(Date.now() + 9 * 3600 * 1000);
+    const today = `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, "0")}-${String(kst.getUTCDate()).padStart(2, "0")}`;
+    const body = step === "requested"
+      ? { id: ledgerId, stage: "회수 대기", return_requested_on: today }
+      : { id: ledgerId, stage: "도착·검수", return_received_on: today };
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin-live/refund-ledger", { method: "PATCH", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify(body) });
+      const p = await res.json().catch(() => null);
+      if (!res.ok || !p?.ok) { showAdminToast("기록하지 못했어요: " + (clean(p?.message) || `오류 ${res.status}`), "error"); return; }
+      showAdminToast(`${getNickname(task) || "손님"} ${step === "requested" ? "회수 신청" : "상품 도착"} ${today.slice(5).replace("-", ".")} 기록`, "success");
+      setRefundReloadTick((v) => v + 1);
+    } finally {
+      setSaving(false);
+    }
   };
 
   // [2026-10-22 사장님] 「출고 넘기기」 창(2026-10-23 이름 변경) — 이슈 대상 줄 미리 체크, 교환이면 사유 「교환 재발송」. 저장은 PickingPullModal(picking-pull 라우트).
@@ -1847,6 +1887,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
               onPhotoZoom={setIssuePhotoPreview}
               onProcess={openProcess}
               onPull={openPull}
+              onStep={markIssueStep}
               onResolve={resolveIssueTask}
               onRestore={(t) => { void restoreIssueTask(t); }}
               onUnresolve={(t) => { void restoreIssueTask(t, true).then((ok) => { if (ok) showAdminToast("미해결로 되돌렸습니다.", "success"); }); }}

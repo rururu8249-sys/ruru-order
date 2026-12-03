@@ -26,3 +26,11 @@ assert.match(rail, /sortMode \|\| \(activeTab === "open" \? "oldest" : "newest"\
 assert.match(rail, /const ISSUE_LATE_DAYS = 7;/);
 assert.match(rail, /\{!done && !deleted \? \(\(\) => \{/, '경과일은 진행 중만');
 console.log('test-issue-list OK');
+// [4단계] 단계 버튼 — 날짜·단계만 PATCH(금액 필드 없음), 회수 없는 환불엔 안 보임
+assert.match(rail, /\? \{ id: ledgerId, stage: "회수 대기", return_requested_on: today \}/);
+assert.match(rail, /: \{ id: ledgerId, stage: "도착·검수", return_received_on: today \}/);
+assert.ok(!/stage: "회수 대기"[^}]*amount/.test(rail), '단계 버튼은 금액을 안 보냄');
+assert.match(rail, /품절 상품 환불\|주문 취소 환불\|물건 챙기기 전 환불/);
+const ledgerRoute = fs.readFileSync('app/api/admin-live/refund-ledger/route.ts', 'utf8');
+assert.match(ledgerRoute, /if \(!partial \|\| body\.amount_base !== undefined \|\| body\.adjustments !== undefined\)/, 'PATCH 는 금액 안 보내면 금액 유지');
+console.log('test-issue-steps OK');
