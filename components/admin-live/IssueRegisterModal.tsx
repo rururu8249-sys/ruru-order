@@ -19,25 +19,11 @@ export type CustomerIssueCustomerOption = { key: string; nickname: string; name:
 export const ISSUE_TYPE_LABEL: Record<string, string> = {
   refund: "환불", exchange: "교환", return: "반품", shipping: "출고", ship: "출고", general: "기타", etc: "기타",
 };
-// 탭 등록·편집 셀렉터가 보여주는 유형(진상/구매 제외).
-export const REGISTER_TYPE_OPTIONS: Array<[string, string]> = [
-  ["exchange", ISSUE_TYPE_LABEL.exchange],
-  ["return", ISSUE_TYPE_LABEL.return],
-  ["refund", ISSUE_TYPE_LABEL.refund],
-  ["general", ISSUE_TYPE_LABEL.general],
-];
 // 주문상세 등록(단일 선택) — 환불 / 교환 / 기타.
 export const ORDER_ISSUE_TYPES: Array<[string, string]> = [
   ["refund", ISSUE_TYPE_LABEL.refund],
   ["exchange", ISSUE_TYPE_LABEL.exchange],
   ["etc", ISSUE_TYPE_LABEL.etc],
-];
-
-export const PRIORITY_OPTIONS: Array<[string, string]> = [
-  ["normal", "보통"],
-  ["high", "중요"],
-  ["urgent", "긴급"],
-  ["low", "낮음"],
 ];
 
 const clean = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
@@ -49,24 +35,6 @@ function formatPhone(v: unknown) {
   if (d.length === 11) return `${d.slice(0, 3)}-${d.slice(3, 7)}-${d.slice(7)}`;
   if (d.length === 10) return `${d.slice(0, 3)}-${d.slice(3, 6)}-${d.slice(6)}`;
   return String(v ?? "");
-}
-
-export function IssueTypeChips({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
-  const selected = value.length > 0 ? value : ["general"];
-  return (
-    <div className="flex flex-wrap gap-2">
-      {REGISTER_TYPE_OPTIONS.map(([key, label]) => {
-        const active = selected.includes(key);
-        return (
-          <button key={key} type="button"
-            onClick={() => { const next = active ? selected.filter((i) => i !== key) : [...selected, key]; onChange(next.length > 0 ? next : ["general"]); }}
-            className={`h-9 rounded-xl px-3 text-sm font-black ${active ? "bg-rose-deep text-white" : "bg-surface-2 text-ink-soft hover:bg-surface-3"}`}>
-            {active ? "✓ " : ""}{label}
-          </button>
-        );
-      })}
-    </div>
-  );
 }
 
 // [2026-09-29 ⑬] 주문상세 등록은 처리창(RefundProcessModal) 초안 모드로 이동 → 이 모달은 «고객이슈 탭 등록»만 담당.

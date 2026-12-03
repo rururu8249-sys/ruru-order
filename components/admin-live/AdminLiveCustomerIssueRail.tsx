@@ -101,22 +101,6 @@ const ISSUE_TYPE_OPTIONS: Array<[string, string]> = [
   ["general", "기타"],
 ];
 
-// [2026-09-26] 등록·편집 셀렉터가 «보여주는» 유형 — 진상/구매 제외(교환·반품·환불·기타).
-//   ⚠️ 저장값·기존데이터 라벨 인식용 ISSUE_TYPE_OPTIONS 는 그대로 둔다(진상/구매 건도 정상 표시).
-const REGISTER_TYPE_OPTIONS: Array<[string, string]> = [
-  ["exchange", "교환"],
-  ["return", "반품"],
-  ["refund", "환불"],
-  ["general", "기타"],
-];
-
-const PRIORITY_OPTIONS: Array<[string, string]> = [
-  ["normal", "보통"],
-  ["high", "중요"],
-  ["urgent", "긴급"],
-  ["low", "낮음"],
-];
-
 function clean(value: unknown) {
   return String(value ?? "").replace(/\s+/g, " ").trim();
 }
@@ -232,13 +216,6 @@ function getIssueTypeLabel(value: unknown) {
   return found?.[1] || raw;
 }
 
-function getPriorityLabel(value: unknown) {
-  const raw = clean(value) || "normal";
-  const found = PRIORITY_OPTIONS.find(([key]) => key === raw);
-
-  return found?.[1] || raw;
-}
-
 function getIssueText(task: AdminIssueTask) {
   const text = cleanMultiline(task.body);
 
@@ -304,42 +281,6 @@ function extractBodyField(task: AdminIssueTask, prefix: string) {
 // [2026-09-21] issueRows / IssueRow 제거 — 카드가 «6줄 표»를 그리던 함수들이다.
 //   NN/g 「Accordions on Desktop」: 펼치는 데 드는 상호작용 비용이 쌓이고,
 //   접힌 줄은 «내용을 알려주는 제목»이어야 한다. 표를 접어두는 건 둘 다 어긴 구조였다.
-
-function IssueTypeChips({
-  value,
-  onChange,
-}: {
-  value: string[];
-  onChange: (nextValue: string[]) => void;
-}) {
-  const selected = value.length > 0 ? value : ["general"];
-
-  return (
-    <div className="flex flex-wrap gap-2">
-      {REGISTER_TYPE_OPTIONS.map(([key, label]) => {
-        const active = selected.includes(key);
-
-        return (
-          <button
-            key={key}
-            type="button"
-            onClick={() => {
-              const next = active ? selected.filter((item) => item !== key) : [...selected, key];
-
-              onChange(next.length > 0 ? next : ["general"]);
-            }}
-            className={`h-9 rounded-xl px-3 text-sm font-black ${
-              active ? "bg-rose-deep text-white" : "bg-surface-2 text-ink-soft hover:bg-surface-3"
-            }`}
-          >
-            {active ? "✓ " : ""}
-            {label}
-          </button>
-        );
-      })}
-    </div>
-  );
-}
 
 // [2026-09-24] 줄 버튼 생김새는 여기서만 정한다 — 탭마다 제각각이던 것을 하나로.
 //   보조(수정·지우기·영구삭제): 흰 바탕 + 테두리, 글자색만 다르다.
@@ -449,7 +390,6 @@ export function IssueCard({
   //   목록에선 아예 넘어오지 않았고, 수정창(getFullMemo)에서만 보였다.
   //   → 목록도 수정창과 «같은 함수»를 쓴다. 기준이 갈라지면 또 이런다.
   const memo = getFullMemo(task);
-  const priority = getPriorityLabel(task.priority);
   // [2026-10-23 사장님 「환불건은 안 열어보고 밖에서 바로 복사 · 내용도 같이」] 미완료·계좌이체·금액·계좌번호 있는 대표 기록만
   const transferText = (() => {
     if (!isRefund || !isRepresentativeIssue || !ledgerInfo) return "";
@@ -512,16 +452,13 @@ export function IssueCard({
         />
       </label>
 
-      {/* [③] 유형 60px — 배지 세로로 쌓기, 우선순위(보통 제외)는 아래 작은 배지 */}
+      {/* [③] 유형 60px — 배지 세로로 쌓기. [2026-12-03] 우선순위 배지 삭제(164건 중 4건만 사용 — 저장값은 그대로) */}
       <div className="flex flex-wrap gap-1 self-center max-md:hidden xl:flex-col xl:self-start">
         {issueTypes.map((type) => (
           <span key={type} className={`w-fit rounded px-1.5 py-0.5 text-[12px] font-semibold ${typeTone(type)}`}>
             {getIssueTypeLabel(type)}
           </span>
         ))}
-        {priority !== "보통" ? (
-          <span className="w-fit rounded bg-surface-2 px-1.5 py-0.5 text-[11px] font-black text-ink-soft">{priority}</span>
-        ) : null}
       </div>
 
       {/* [③] 고객 184px — 닉네임 / 이름·전화 / 등록일·주문번호 세 줄 */}
@@ -531,7 +468,6 @@ export function IssueCard({
           {issueTypes.map((type) => (
             <span key={type} className={`w-fit rounded px-1.5 py-0.5 text-[12px] font-semibold md:hidden ${typeTone(type)}`}>{getIssueTypeLabel(type)}</span>
           ))}
-          {priority !== "보통" ? <span className="w-fit rounded bg-surface-2 px-1.5 py-0.5 text-[12px] font-bold text-ink-soft md:hidden">{priority}</span> : null}
           <div className="text-[14px] xl:truncate xl:text-[13px] font-black text-ink" title={nickname}>{nickname || "-"}</div>
         </div>
         <div className="text-[12px] xl:truncate text-ink-soft">
