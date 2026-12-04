@@ -8103,7 +8103,25 @@ export default function OrderPage() {
                   });
             // 방송/쇼핑몰 상품 목록은 전부 표시(무한스크롤이 일부 기기에서 10개에서 멈추던 문제 해결).
             //   상품 수(방송 담긴분/카탈로그 ≤ 80)라 한 번에 렌더해도 가벼움.
-            const visibleItems = sorted;
+            // [2026-12-04 사장님 「베베픽 좋은 건 갖다 쓰자」] 품절 상품은 어떤 정렬이든 맨 아래로(베베픽 상품 목록과 같은 방식).
+            //   품절 판정은 카드 「품절」 덮개와 같은 isSoldOutOrderProduct(재고관리 ON + 재고 0)만 — 내 장바구니·다른 손님 선점으로는 안 옮긴다(담다가 카드가 튀지 않게).
+            //   방송에서 소개 중인 고정 상품은 품절이어도 제자리. 공개예정은 안 옮긴다. 순서 안에서는 원래 순서 유지(안정 정렬). 표시 순서만 — 재고·주문 무관.
+            const visibleItems = (() => {
+              const live: typeof sorted = [];
+              const out: typeof sorted = [];
+              for (const p of sorted) {
+                const isPinnedNow = Boolean(livePinnedProductId) && String((p as any)?.id ?? "").trim() === livePinnedProductId;
+                if (!isPinnedNow && !isComingSoonOrderProduct(p) && isSoldOutOrderProduct(p)) out.push(p); else live.push(p);
+              }
+              return out.length ? [...live, ...out] : sorted;
+            })();
+            // [2026-12-04] 카드 사진 위 「N개 담음」 — 내 장바구니(items)에 이 상품을 몇 개 담았는지. 표시 전용(금액·재고·제출 무관).
+            const cartQtyByProductId = new Map<string, number>();
+            for (const it of items) {
+              const pid = String(it?.product_id ?? "").trim();
+              const q = Math.max(0, Math.floor(Number(it?.qty) || 0));
+              if (pid && q > 0) cartQtyByProductId.set(pid, (cartQtyByProductId.get(pid) || 0) + q);
+            }
             return (
               <section id="ruru-shop-top" style={uiPc ? { margin: "12px auto 0", width: "100%", maxWidth: pageMax, scrollMarginTop: "70px", paddingBottom: "48px", display: "flex", alignItems: "flex-start", gap: "32px" } : { margin: "12px auto 0", width: "100%", maxWidth: pageMax, scrollMarginTop: "70px", paddingBottom: "calc(150px + env(safe-area-inset-bottom))" }}>
                 <div style={uiPc ? { flex: 1, minWidth: 0 } : undefined}>
@@ -8382,6 +8400,13 @@ export default function OrderPage() {
                             {sold ? (
                               <span style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.55)", borderRadius: "inherit", display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center" }}>
                                 <span style={uiV2 ? { color: "white", fontSize: "15px", fontWeight: 700 } : { color: "white", fontSize: "11px", fontWeight: 800, letterSpacing: "0.1em" }}>{comingSoon ? "공개예정" : uiV2 ? "품절" : "SOLD OUT"}</span>
+                              </span>
+                            ) : null}
+                            {/* [2026-12-04 베베픽 참고] 담은 상품은 사진 오른쪽 위에 「N개 담음」 — 몇 개 담았는지 목록에서 바로 보이게. 품절 덮개가 있으면 안 띄움. */}
+                            {uiV2 && !sold && (cartQtyByProductId.get(String(product.id ?? "").trim()) || 0) > 0 ? (
+                              <span aria-label={`장바구니에 ${cartQtyByProductId.get(String(product.id ?? "").trim())}개 담음`} style={{ position: "absolute", top: "8px", right: "8px", zIndex: 2, display: "inline-flex", alignItems: "center", gap: "4px", height: "28px", padding: "0 10px", boxSizing: "border-box", borderRadius: "9999px", border: "1.5px solid #FFFFFF", background: "#111111", color: "#FFFFFF", fontSize: "13px", fontWeight: 700, lineHeight: 1, whiteSpace: "nowrap" }}>
+                                <svg aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none"><path d="M2.5 6.2 5 8.6l4.5-5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>
+                                {cartQtyByProductId.get(String(product.id ?? "").trim())}개 담음
                               </span>
                             ) : null}
                             {/* [2026-09-02 사장님 지시] 방송 중 고정(위젯) 상품은 썸네일 사진 위에 「라이브 소개중」 뱃지 */}
