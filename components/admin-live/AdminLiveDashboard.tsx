@@ -680,14 +680,22 @@ export default function AdminLiveDashboard() {
   //   → 항상 떠 있는 대시보드에서 감지: 주문 목록 갱신 시 "새로 자동입금확인된" 주문이 보이면 1회 알림.
   const knownAutoPaidRef = useRef<Set<string> | null>(null);
   const watchStartedAtRef = useRef(0);
+  // [2026-12-04 사장님 「주문서 제출·카드결제 완료·무통장 수동·자동입금확인 때 소리가 잘 안 난다」]
+  //   주문 띵동이 실시간 소식(INSERT) «하나에만» 기대고 있어, 소식이 끊기면(노트북 잠자기·연결 끊김) 목록엔 떠도 소리가 없었다.
+  //   → 목록 갱신 때도 «처음 보는 최근 주문서»면 울린다. 실시간·목록 두 길이 같은 기록(아래 Set)을 봐서 한 주문서는 한 번만.
+  const rungOrderGroupsRef = useRef<Set<string>>(new Set());
+  const knownOrderGroupsRef = useRef<Set<string> | null>(null);
+  const orderWatchStartedAtRef = useRef(0);
   useEffect(() => {
     // [2026-09-13 사장님 제보] 02:28:36 에 확인된 입금이 02:33 에 울렸다 — 그때 화면을 새로 열었기 때문.
     //   원인: 주문목록이 «빈 배열»인 채로 이 효과가 먼저 돌아 «첫 로드 기준»을 빈 목록으로 잡았다.
     //         그 뒤 진짜 목록이 들어오면 최근 5분 안에 확인된 건이 전부 «새 건»으로 보여 울렸다.
     //   수정: ① 첫 조회가 «끝난 뒤»에 기준을 잡고 ② 그 시각 이후에 확인된 건만 울린다(새로고침해도 지난 건은 조용).
     if (loading) return;
+    // [2026-12-04 사장님] 자동입금확인뿐 아니라 무통장 수동 입금확인·카드결제 완료로 바뀐 순간에도 같은 입금 소리.
+    //   판정은 화면 배지와 같은 paymentStatus 코드만 읽는다(돈·상태 변경 없음 — 소리 전용).
     const autoPaidRows = orders
-      .filter((o) => o.paymentStatus === "auto_paid")
+      .filter((o) => o.paymentStatus === "auto_paid" || o.paymentStatus === "manual_paid" || o.paymentStatus === "card_paid")
       .map((o) => ({ id: String(o.id), paidAtFull: String(o.paidAtFull || "") }));
     if (knownAutoPaidRef.current === null) {
       knownAutoPaidRef.current = new Set(autoPaidRows.map((r) => r.id)); // 첫 로드 — 기존 건은 조용히 기억만
@@ -714,6 +722,34 @@ export default function AdminLiveDashboard() {
       if (window.localStorage.getItem("ruru_admin_sound_on") === "false") return;
     } catch { /* 무시 */ }
     playDepositAlert(recentFresh[0].id); // 띵동(크게) + 음성 "입금!" — 탭 2개여도 같은 건은 한 번만
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [orders, loading]);
+  // [2026-12-04] 새 주문서 소리 — 목록 갱신 쪽 «보조 길». 실시간 소식으로 이미 울린 주문서(rungOrderGroupsRef)는 건너뛴다.
+  //   화면을 연 뒤(orderWatchStartedAt)에 만들어진 최근 5분 주문서만 — 새로고침·필터 변경으로 지난 주문이 울리지 않게. 소리 전용.
+  useEffect(() => {
+    if (loading) return;
+    const rows = orders.filter((o) => !o.pickPull && o.paymentStatus !== "canceled");
+    if (knownOrderGroupsRef.current === null) {
+      knownOrderGroupsRef.current = new Set(rows.map((o) => String(o.groupId || o.id)));
+      orderWatchStartedAtRef.current = Date.now();
+      return;
+    }
+    const known = knownOrderGroupsRef.current;
+    const fresh = rows.filter((o) => !known.has(String(o.groupId || o.id)));
+    rows.forEach((o) => known.add(String(o.groupId || o.id)));
+    if (fresh.length === 0) return;
+    const now = Date.now();
+    const since = orderWatchStartedAtRef.current - 5000;
+    const recent = fresh.filter((o) => {
+      const t = new Date(String(o.createdAt || "")).getTime();
+      return Number.isFinite(t) && now - t < 5 * 60 * 1000 && t >= since && !rungOrderGroupsRef.current.has(String(o.groupId || o.id));
+    });
+    if (recent.length === 0) return;
+    recent.forEach((o) => rungOrderGroupsRef.current.add(String(o.groupId || o.id)));
+    try {
+      if (window.localStorage.getItem("ruru_admin_sound_on") === "false") return;
+    } catch { /* 무시 */ }
+    playOrderAlert(String(recent[0].groupId || recent[0].id));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orders, loading]);
   // [표시 전용] 금액 단독 추천(amount_only_suggestions). 읽기 전용 dry_run으로만 채우며 확정/쓰기 없음.
@@ -1183,7 +1219,7 @@ export default function AdminLiveDashboard() {
     };
     // [2026-08-31 사장님 제보] 상품 2개짜리 주문서 = DB에 2행 INSERT → 띵동이 2번 났다
     //   → 같은 주문서(order_group_id)면 한 번만. 그룹값이 없으면 3초 안 연속 울림 방지로 대체.
-    const seenToneGroups = new Set<string>();
+    const seenToneGroups = rungOrderGroupsRef.current; // [2026-12-04] 목록 쪽 보조 길과 같은 기록 — 한 주문서 한 번만
     let lastToneAt = 0;
     const playNewOrderTone = (payload?: any) => {
       try {
