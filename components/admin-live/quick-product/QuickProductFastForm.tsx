@@ -1010,6 +1010,9 @@ export default function QuickProductFastForm({
   //   담김은 cart_reservations(표시용 선점)에서 읽는다. 읽기 전용 — 재고·주문·돈 로직 무접촉.
   const [heldByVariant, setHeldByVariant] = useState<Record<string, number>>({});
   const limitLoadedRef = useRef<Record<string, { qty: number; at: string | null }>>({});
+  // [2026-12-04 사장님 「1개 팔렸는데 왜 1로 보여」] 칸에는 «남은 수량»을 보여 준다. 사장님이 칸을 직접 고친 줄만 여기 기록 —
+  //   고친 줄은 저장 때 «지금부터 그 숫자만큼»(입력 시각 = 지금)으로 저장(예전 수량과 같은 숫자를 넣어도 새로 시작).
+  const [limitEditedKeys, setLimitEditedKeys] = useState<Record<string, true>>({});
   const [heldTotal, setHeldTotal] = useState(0);
   useEffect(() => {
     if (!editingProductId) return;
@@ -1113,6 +1116,7 @@ export default function QuickProductFastForm({
     const productNote = parseProductNote(initialProduct);
     // [2026-11-26 사장님 긴급] 판매 가능 수량은 «입력한 시각»부터 센다 — 불러온 수량·입력 시각을 기억(저장 때 바뀐 줄만 새 시각)
     limitLoadedRef.current = {};
+    setLimitEditedKeys({});
     for (const row of productNote?.stock_variants || []) {
       if (typeof row?.limit_qty !== "number") continue;
       limitLoadedRef.current[limitKeyOf(row.color, row.size)] = { qty: Math.floor(row.limit_qty), at: typeof row.limit_qty_at === "string" ? row.limit_qty_at : null };
@@ -2055,7 +2059,7 @@ export default function QuickProductFastForm({
         ...(typeof row.limit_qty === "number" && row.limit_qty >= 0 ? (() => {
           const qty = Math.floor(row.limit_qty);
           const before = limitLoadedRef.current[limitKeyOf(row.color, row.size)];
-          const at = before && before.qty === qty ? before.at : limitSavedAt;
+          const at = limitEditedKeys[limitKeyOf(row.color, row.size)] ? limitSavedAt : before && before.qty === qty ? before.at : limitSavedAt;
           return at ? { limit_qty: qty, limit_qty_at: at } : { limit_qty: qty };
         })() : {}),
       }));
@@ -2364,7 +2368,7 @@ export default function QuickProductFastForm({
                         <input style={{ fontSize: "12px", padding: "4px 6px", border: "1px solid var(--color-line)", borderRadius: "4px", textAlign: "right", width: "46px" }} type="text" inputMode="numeric" value={bulkStockText} onFocus={(e) => { const t = e.currentTarget; requestAnimationFrame(() => t.select()); }} onChange={(e) => setBulkStockText(e.target.value.replace(/[^0-9]/g, ""))} />
                         개
                         <button type="button" onClick={applyBulkStock} style={{ border: "1.5px dashed var(--color-rose-deep)", background: "var(--color-surface)", color: "var(--color-rose-deep)", fontSize: "12px", fontWeight: 800, borderRadius: "8px", padding: "4px 8px", cursor: "pointer" }}>일괄적용</button>
-                      </span> : <span style={{ fontSize: "12px", color: "var(--color-ink-mute)" }}>수량 칸: 비우면 무제한 · 숫자를 넣으면 그만큼만 판매</span>}
+                      </span> : <span style={{ fontSize: "12px", color: "var(--color-ink-mute)" }}>남은 수량 칸: 비우면 무제한 · 숫자를 넣으면 지금부터 그만큼만 판매</span>}
                     </div>
 
                     <div style={{ background: "var(--color-surface-2)", borderRadius: "8px", padding: "8px", maxHeight: "260px", overflowY: "auto", border: "1px solid var(--color-line)" }}>
@@ -2452,7 +2456,7 @@ export default function QuickProductFastForm({
                                 <span style={{ fontSize: "12px", color: soldOut ? "var(--color-danger-tx)" : "var(--color-ink)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                                   {label || (group.detail ? "재고" : "기본")}
                                 </span>
-                                {stockManagementEnabled ? <input aria-label={`${label || "기본"} 재고 수량`} style={{ fontSize: "12px", padding: "4px 8px", border: "1px solid var(--color-line)", borderRadius: "8px", textAlign: "right", width: "100%" }} type="number" min={0} inputMode="numeric" value={row.stock} onFocus={(e) => { const t = e.currentTarget; requestAnimationFrame(() => t.select()); }} onChange={(e) => updateVariantStock(row.key, Math.max(0, Number(e.target.value) || 0))} /> : <input aria-label={`${[group.detail, label].filter(Boolean).join(" / ") || "기본"} 판매 가능 수량`} title="비우면 무제한 · 숫자를 넣으면 그 수량만 팔려요" placeholder="무제한" style={{ fontSize: "12px", padding: "4px 8px", border: "1px solid var(--color-line)", borderRadius: "8px", textAlign: "right", width: "100%" }} type="text" inputMode="numeric" value={typeof row.limit_qty === "number" ? String(row.limit_qty) : ""} onChange={(e) => { const raw = e.target.value.replace(/[^0-9]/g, ""); const next = raw === "" ? null : Math.min(9999, Number(raw)); setVariantRows(resolvedVariantRows.map(v => v.key === row.key ? { ...v, limit_qty: next } : v)); }} />}
+                                {stockManagementEnabled ? <input aria-label={`${label || "기본"} 재고 수량`} style={{ fontSize: "12px", padding: "4px 8px", border: "1px solid var(--color-line)", borderRadius: "8px", textAlign: "right", width: "100%" }} type="number" min={0} inputMode="numeric" value={row.stock} onFocus={(e) => { const t = e.currentTarget; requestAnimationFrame(() => t.select()); }} onChange={(e) => updateVariantStock(row.key, Math.max(0, Number(e.target.value) || 0))} /> : <input aria-label={`${[group.detail, label].filter(Boolean).join(" / ") || "기본"} 판매 가능 수량`} title="비우면 무제한 · 숫자를 넣으면 그 수량만 팔려요" placeholder="무제한" style={{ fontSize: "12px", padding: "4px 8px", border: "1px solid var(--color-line)", borderRadius: "8px", textAlign: "right", width: "100%" }} type="text" inputMode="numeric" value={(() => { if (typeof row.limit_qty !== "number") return ""; const lk = limitKeyOf(row.color, row.size); if (limitEditedKeys[lk] || !editingProductId) return String(row.limit_qty); const la = limitLoadedRef.current[lk]; const since = la && la.qty === row.limit_qty ? la.at : null; return String(Math.max(0, row.limit_qty - soldOf(String(group.detail || ""), String(row.color ?? row.colorOnly ?? ""), String(row.size ?? ""), since))); })()} onChange={(e) => { const raw = e.target.value.replace(/[^0-9]/g, ""); const next = raw === "" ? null : Math.min(9999, Number(raw)); setLimitEditedKeys((prev) => ({ ...prev, [limitKeyOf(row.color, row.size)]: true })); setVariantRows(resolvedVariantRows.map(v => v.key === row.key ? { ...v, limit_qty: next } : v)); }} />}
                                 <label style={{ minHeight: "36px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", borderRadius: "8px", background: row.manual_soldout ? "var(--color-danger-bg)" : "transparent", color: row.manual_soldout ? "var(--color-danger-tx)" : "var(--color-ink-mute)", fontSize: "12px", fontWeight: 700, cursor: "pointer" }}>
                                   <input type="checkbox" aria-label={`${[group.detail, label].filter(Boolean).join(" / ") || "기본"} 품절`} checked={row.manual_soldout === true}
                                     onChange={(e) => { const checked = e.target.checked; setVariantRows(resolvedVariantRows.map(v => v.key === row.key ? {...v, manual_soldout: checked} : v)); }}
@@ -2460,15 +2464,17 @@ export default function QuickProductFastForm({
                                   품절
                                 </label>
                                 {!row.manual_soldout && stockManagementEnabled && sellable <= 0 ? <span style={{ gridColumn: "1 / -1", fontSize: "12px", color: "var(--color-danger-tx)" }}>재고 소진 · 자동 품절</span> : null}
-                                {!stockManagementEnabled && typeof row.limit_qty === "number" && editingProductId ? (() => {
+                                {!stockManagementEnabled && typeof row.limit_qty === "number" && limitEditedKeys[limitKeyOf(row.color, row.size)] ? (
+                                  <span style={{ gridColumn: "1 / -1", fontSize: "12px", color: "var(--color-ink-mute)", paddingLeft: group.detail ? "12px" : "2px" }}>저장하면 지금부터 {row.limit_qty}개 판매</span>
+                                ) : null}
+                                {!stockManagementEnabled && typeof row.limit_qty === "number" && editingProductId && !limitEditedKeys[limitKeyOf(row.color, row.size)] ? (() => {
                                   const limitAt = limitLoadedRef.current[limitKeyOf(row.color, row.size)];
                                   const sinceAt = limitAt && limitAt.qty === row.limit_qty ? limitAt.at : null;
                                   const sold = soldOf(String(group.detail || ""), String(row.color ?? row.colorOnly ?? ""), String(row.size ?? ""), sinceAt);
                                   const left = Math.max(0, row.limit_qty - sold - heldQty);
                                   return (
-                                    <span style={{ gridColumn: "1 / -1", fontSize: "12px", fontWeight: 700, color: left <= 0 ? "var(--color-danger-tx)" : "var(--color-ink-soft)", paddingLeft: group.detail ? "12px" : "2px" }}>
-                                      {left <= 0 ? `수량 ${row.limit_qty}개 다 팔림 · 자동 품절` : `${sinceAt ? "입력 후 " : ""}팔림 ${sold} / 수량 ${row.limit_qty}${heldQty > 0 ? ` · 담김 ${heldQty}` : ""} · 남은 ${left}`}
-                                      {left <= 0 ? " (더 팔려면 수량을 올려 주세요)" : ""}
+                                    <span style={{ gridColumn: "1 / -1", fontSize: "12px", fontWeight: left <= 0 ? 700 : 400, color: left <= 0 ? "var(--color-danger-tx)" : "var(--color-ink-mute)", paddingLeft: group.detail ? "12px" : "2px" }}>
+                                      {left <= 0 ? `다 팔림 · 자동 품절 (처음 적은 수량 ${row.limit_qty}개 · 팔림 ${sold}개${heldQty > 0 ? ` · 담김 ${heldQty}개` : ""}) — 더 팔려면 칸에 숫자를 넣어 주세요` : `처음 적은 수량 ${row.limit_qty}개 · 팔림 ${sold}개${heldQty > 0 ? ` · 담김 ${heldQty}개(지금 판매가능 ${left}개)` : ""}`}
                                     </span>
                                   );
                                 })() : null}
