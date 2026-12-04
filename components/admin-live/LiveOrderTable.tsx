@@ -188,8 +188,12 @@ function OrderItemLines({ order }: { order: LiveOrder }) {
       {shown.map((it, i) => {
         const opt = itemOptionText(it);
         const struck = !!mark && mark.strike && mark.ids.has(String(it.id ?? ""));
+        // [2026-12-04 사장님 「단톤만 넘겼는데 다른 상품도 같이 넘어와」] DB는 고른 줄만 넘어가 있었음(실측) — 원래 주문 쪽에서 어느 줄을 넘겼는지 안 보였던 게 문제.
+        //   원래 주문(가상 묶음 아님)에서 다른 출고로 넘긴 줄만 회색 + 「넘김」 표시. 표시 전용.
+        const pulledAway = !order.pickPull && Boolean(it.pickPulledFor || it.pickPulledAt);
         return (
-          <div key={String(it.id ?? i)} className={`min-w-0 truncate text-[14px] font-medium leading-[20px] ${struck ? "text-ink-mute line-through" : "text-ink"}`} title={`${String(it.productName || "").trim()}${opt ? ` · ${opt}` : ""} · ${Number(it.qty || 1)}개`}>
+          <div key={String(it.id ?? i)} className={`min-w-0 truncate text-[14px] font-medium leading-[20px] ${struck ? "text-ink-mute line-through" : pulledAway ? "text-ink-mute" : "text-ink"}`} title={`${String(it.productName || "").trim()}${opt ? ` · ${opt}` : ""} · ${Number(it.qty || 1)}개${pulledAway ? " · 다른 출고로 넘긴 상품" : ""}`}>
+            {pulledAway ? <span className="mr-1.5 inline-block rounded bg-surface-2 px-1 align-middle text-[11px] font-black leading-[18px] text-ink-soft">넘김</span> : null}
             {i === 0 && mark ? <span className={`mr-1.5 inline-block rounded px-1 align-middle text-[11px] font-black leading-[18px] no-underline ${mark.kind === "교환" ? "bg-warn-bg text-warn-tx" : mark.kind === "출고" ? "bg-surface-2 text-ink-soft" : "bg-danger-bg text-danger-tx"}`}>{mark.kind}{mark.ids.size > 1 ? ` ${mark.ids.size}` : ""}</span> : null}
             {String(it.productName || "-").trim()}
             <span className="text-[12px] font-normal text-ink-mute"> · {opt ? `${opt} · ` : ""}{Number(it.qty || 1)}개</span>
