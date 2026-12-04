@@ -160,8 +160,9 @@ export default function WorkScopePickerModal({
       <footer className="shrink-0 border-t border-line px-4 pb-4 pt-3">
         {work === 'picking' ? <section aria-label="선택 범위 상품 수량" aria-live="polite" className="rounded-lg bg-surface-2 px-3 py-2">
           <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-            <strong className="text-[16px] font-black text-ink tabular-nums">총 챙길 물건 {quantity.total}개</strong>
-            <span className="text-[12px] font-semibold text-ink-soft tabular-nums">결제완료 <b className="text-ink">{quantity.paid}개</b> <span className="mx-1">·</span> <span className={quantity.unpaid>0?'text-danger-tx':''}>미결제 {quantity.unpaid}개</span></span>
+            <strong className="text-[16px] font-black text-ink tabular-nums">총 챙길 물건 {quantity.total}개 <span className="text-[12px] font-semibold text-ink-soft">(주문서 {summary.eligible}건)</span></strong>
+            {/* [2026-12-04 사장님 「미입금 2개인데 물건챙기기는 왜 3개야」] 주문서 칩은 «주문서 건수», 여기는 «물건 개수»(한 주문서에 2개면 2). 둘 다 보여 줘 헷갈리지 않게 — 숫자 계산 무변경. */}
+            <span className="text-[12px] font-semibold text-ink-soft tabular-nums">결제완료 <b className="text-ink">{quantity.paid}개</b> <span className="mx-1">·</span> <span className={quantity.unpaid>0?'text-danger-tx':''}>미결제 {quantity.unpaid}개{summary.unpaid>0?` (주문서 ${summary.unpaid}건)`:''}</span></span>
           </div>
           {(summary.canceled>0 || summary.excluded>0) ? <p className="mt-0.5 text-[12px] text-ink-mute">{summary.canceled>0?`취소 주문서 ${summary.canceled}건 별도 제외`:''}{summary.canceled>0&&summary.excluded>0?' · ':''}{summary.excluded>0?`작업 제외 ${summary.excluded}건`:''}</p> : null}
         </section> : <section aria-label="송장 출력 범위 요약" aria-live="polite" className="rounded-lg bg-surface-2 px-3 py-2">
