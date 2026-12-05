@@ -51,7 +51,7 @@ export default function YoutubeChatMirrorCard() {
           <div className="min-w-0 text-xs font-bold leading-5 text-ink-mute">
             <div className="text-sm font-black text-ink">시험용 유튜브 연결</div>
             {st?.connectedAt ? <div>연결 {kst(st.connectedAt)}</div> : <div>채팅을 읽을 다른 구글 계정으로 로그인해요(읽기 권한만).</div>}
-            {st ? <div>오늘 사용 {st.unitsToday.toLocaleString("ko-KR")} / 10,000 ({pct}%) · 9,000부터 20초마다로 늦추고 9,800에서 그날 멈춤</div> : null}
+            {st ? <div>오늘 사용 {st.unitsToday.toLocaleString("ko-KR")} / 10,000 ({pct}%) · 9,000부터 20초마다로 늦추고 10,000 다 쓰면 그날 멈춤</div> : null}
             {st?.last?.at ? <div>마지막 받기 {kst(st.last.at)} · {st.last.mode === "poll" ? "20초마다" : "밀어주기"} · 받은 글 {st.last.received ?? 0} · 사이트에 넣은 글 {st.last.inserted ?? 0}</div> : null}
           </div>
           <div className="flex shrink-0 flex-col gap-2">

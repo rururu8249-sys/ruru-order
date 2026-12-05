@@ -28,12 +28,12 @@ for (let trial = 0; trial < 300; trial += 1) {
 // 반쪽 객체는 기다림
 { const { objects, rest } = extractJsonObjects('[{"a":1},{"b":"x}'); assert.deepEqual(objects, ['{"a":1}']); assert.equal(rest, '{"b":"x}'); }
 
-// ② 한도 단계 — 9,000 전 밀어주기, 9,000~9,799 20초 묻기, 9,800부터 멈춤
+// ② 한도 단계 — 9,000 전 밀어주기, 9,000~9,999 20초 묻기, 10,000부터 멈춤
 assert.equal(mirrorModeFor(0), "stream");
 assert.equal(mirrorModeFor(8999), "stream");
 assert.equal(mirrorModeFor(9000), "poll");
-assert.equal(mirrorModeFor(9799), "poll");
-assert.equal(mirrorModeFor(9800), "stop");
+assert.equal(mirrorModeFor(9999), "poll");
+assert.equal(mirrorModeFor(10000), "stop");
 assert.equal(mirrorModeFor(NaN), "stream");
 
 // ③ 오늘 쓴 점수 — test: 줄만, 채팅 5점·영상 1점, 기존 A 줄은 안 셈

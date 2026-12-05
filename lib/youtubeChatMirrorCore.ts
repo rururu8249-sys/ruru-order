@@ -38,7 +38,9 @@ export function extractJsonObjects(buf: string): { objects: string[]; rest: stri
 export type MirrorMode = "stream" | "poll" | "stop";
 export const MIRROR_DAILY_LIMIT = 10_000;
 export const MIRROR_POLL_FROM = 9_000;
-export const MIRROR_STOP_FROM = 9_800;
+// [2026-12-05 12:29 사장님 「10000점 다 채우고 멈춰야지」] B 는 따로 쓰는 시험 계정이라 한도를 다 써도 A(실방송 봇·알림)엔 영향 없음 → 끝까지 씀.
+//   우리 셈이 구글 셈과 조금 달라도, 구글이 한도 초과(403)로 거절하면 그 자리에서 멈춤.
+export const MIRROR_STOP_FROM = 10_000;
 export function mirrorModeFor(unitsToday: number): MirrorMode {
   const u = Math.max(0, Number(unitsToday) || 0);
   if (u >= MIRROR_STOP_FROM) return "stop";
