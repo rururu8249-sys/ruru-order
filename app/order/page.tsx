@@ -1502,6 +1502,8 @@ export default function OrderPage() {
   // [2026-11-10 ③] 사이트 채팅(방송 보며 주문 화면 안에서만)
   const [liveChatMessages, setLiveChatMessages] = useState<LiveChatMessage[]>([]);
   const [liveChatNotice, setLiveChatNotice] = useState("");
+  // [2026-12-05 셀빗 참고] 방송 입장 전 필독 공지(서버 live_chat_v1.entry) — 비면 안 뜸
+  const [liveEntryNotice, setLiveEntryNotice] = useState("");
   const [liveChatPinned, setLiveChatPinned] = useState<LiveChatMessage | null>(null);
   const [liveChatEnabled, setLiveChatEnabled] = useState(false);
   // [2026-11-10] 채팅 이모티콘 — 켜진 목록(그림 그리기) + 이 손님이 쓸 수 있는지(서버 판정)
@@ -6186,6 +6188,12 @@ export default function OrderPage() {
   const confirmFirstInfo = () => {
     try { localStorage.removeItem("ruru_first_info_confirm"); } catch { /* 무시 */ }
     setFirstInfoConfirm(false);
+    // [2026-12-05 셀빗 참고] 가입 확인 바로 뒤 — 아직 방송 알림을 안 받는 손님에게 기존 방송 알림 창을 한 번 연다(닫으면 다시 안 물음 · 저장은 기존 함수).
+    if (!liveAlertOptin) {
+      try {
+        if (localStorage.getItem("ruru_signup_alert_asked") !== "1") { localStorage.setItem("ruru_signup_alert_asked", "1"); window.setTimeout(() => setAlertSheetOpen(true), 350); }
+      } catch { /* 저장소 못 쓰면 묻지 않음 */ }
+    }
   };
 
   const nicknameReconfirmRequired = () => {
@@ -7015,6 +7023,7 @@ export default function OrderPage() {
         const wasOn = liveChatEnabledRef.current;
         setLiveChatEnabled(on);
         setLiveChatNotice(String(json.notice ?? ""));
+        setLiveEntryNotice(String(json.entryNotice ?? ""));
         if (on && !wasOn) void loadChatFull();
       } catch { /* 다음에 다시 */ } finally { chatMetaBusy = false; }
     };
@@ -7027,6 +7036,7 @@ export default function OrderPage() {
         if (!active || !json?.ok) return;
         setLiveChatEnabled(json.enabled === true);
         setLiveChatNotice(String(json.notice ?? ""));
+        setLiveEntryNotice(String(json.entryNotice ?? ""));
         const list = (Array.isArray(json.messages) ? json.messages : []).map(parseChatMessage).filter(Boolean) as LiveChatMessage[];
         setLiveChatMessages((prev) => mergeChat(prev.filter((x) => x.broadcastId === String(bid)), list));
         const pin = json.pinned ? parseChatMessage(json.pinned) : null;
@@ -8731,6 +8741,7 @@ export default function OrderPage() {
           {liveWatchShown ? (
             <LiveWatchView
               showGuideOnEnter={liveNeverOrdered}
+              entryNotice={liveEntryNotice}
               videoId={liveWatchVideoId}
               introReplay={introReplay}
               onReturnToProduct={returnToIntroProduct}
@@ -8759,6 +8770,8 @@ export default function OrderPage() {
                 { key: "notice", label: "공지", badge: noteUnread, onClick: () => { window.dispatchEvent(new Event("ruru-open-notice-box")); } },
                 { key: "orders", label: "주문내역", onClick: () => openOrderLookupBottomSheet() },
                 { key: "me", label: "내정보", sub: !customerPointLoading && !customerPointLoadFailed ? `포인트 ${Math.max(0, Number(customerPointBalance || 0)).toLocaleString()}P` : undefined, onClick: () => openCustomerInfoEditBottomSheet() },
+                // [2026-12-05 셀빗 참고] 방송 화면 더보기에서 바로 방송 알림 켜기·끄기 — 기존 방송 알림 창(동의 안내·저장 함수 그대로)을 연다
+                ...(hasSavedInfo ? [{ key: "alert", label: "방송 알림", sub: liveAlertOptin ? "받는 중" : "꺼짐", onClick: () => setAlertSheetOpen(true) }] : []),
                 { key: "inquiry", label: "문의", onClick: () => setInquirySheetOpen(true) },
               ]}
               chat={liveChatEnabled && broadcast?.id ? {

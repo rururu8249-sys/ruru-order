@@ -14,7 +14,7 @@ import { LIVE_PAUSED_TEXT_KEY, LIVE_PAUSED_TEXT_DEFAULT, LIVE_PAUSED_TEXT_MAX, n
 import { LIVE_END_PLAN_KEY, parseLiveEndPlan, serializeLiveEndPlan, liveEndAtFor, nextKstTime, kstLabel, type LiveEndPlan } from "@/lib/liveEndPlan";
 import { LIVE_WATCH_KEY, LIVE_WATCH_DEFAULT, parseLiveWatchSetting, serializeLiveWatchSetting, youtubeVideoIdFromUrl, type LiveWatchSetting } from "@/lib/liveWatch";
 import BroadcastVideoHistoryPicker from "./BroadcastVideoHistoryPicker";
-import { LIVE_CHAT_KEY, LIVE_CHAT_DEFAULT, parseLiveChatSetting, serializeLiveChatSetting, type LiveChatSetting } from "@/lib/liveChat";
+import { LIVE_CHAT_KEY, LIVE_CHAT_DEFAULT, LIVE_CHAT_ENTRY_MAX, parseLiveChatSetting, serializeLiveChatSetting, type LiveChatSetting } from "@/lib/liveChat";
 import { LIVE_CHAT_EMOJI_KEY, emojiAccessText, parseChatEmojiSetting, type ChatEmojiSetting } from "@/lib/liveChatEmoji";
 import ChatEmojiManagerModal from "./ChatEmojiManagerModal";
 import { LIVE_CHAT_BOT_KEY, LIVE_CHAT_BOT_DEFAULT, LIVE_CHAT_BOT_DEFAULT_FAQS, parseLiveChatBotSetting, serializeLiveChatBotSetting, type LiveChatBotSetting } from "@/lib/liveChatBot";
@@ -161,6 +161,8 @@ export default function LiveHeader({
   const [liveChat, setLiveChat] = useState<LiveChatSetting>(LIVE_CHAT_DEFAULT);
   const [liveChatNotice, setLiveChatNoticeDraft] = useState("");
   const [liveChatWords, setLiveChatWordsDraft] = useState("");
+  // [2026-12-05 셀빗 참고] 방송 입장 전 필독 공지(live_chat_v1.entry) — 비우면 안 뜸
+  const [liveEntryDraft, setLiveEntryDraft] = useState("");
   const [liveChatSaving, setLiveChatSaving] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -170,6 +172,7 @@ export default function LiveHeader({
       setLiveChat(st);
       setLiveChatNoticeDraft(st.notice);
       setLiveChatWordsDraft(st.words.join(", "));
+      setLiveEntryDraft(st.entry);
     });
     return () => { alive = false; };
   }, []);
@@ -184,6 +187,7 @@ export default function LiveHeader({
       if (error) throw error;
       setLiveChatNoticeDraft(clean.notice);
       setLiveChatWordsDraft(clean.words.join(", "));
+      setLiveEntryDraft(clean.entry);
       void pokeLiveSetting("live_chat_setting");
       showAdminToast(okText, "success");
     } catch {
@@ -674,6 +678,17 @@ export default function LiveHeader({
             <Segmented value={liveWatch.firstView} disabled={liveWatchSaving} options={[["live", "방송 화면"], ["shop", "쇼핑몰 화면"]]} onChange={(v) => void saveLiveWatch({ ...liveWatch, firstView: v })} />
           </OptionRow>
           <WelcomePointSettings />
+          {/* [2026-12-05 셀빗 참고] 손님이 방송 화면에 처음 들어올 때 아래에서 올라오는 필독 공지 — 「라이브 입장하기」를 눌러야 닫힘. 방송마다 한 번(문구를 바꾸면 다시 한 번). */}
+          <div className="rounded-lg bg-surface-2 px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[14px] font-bold text-ink">입장 전 필독 공지</div>
+                <div className="text-[12px] text-ink-mute">방송 화면에 처음 들어올 때 한 번 · 비우면 안 떠요 · {liveEntryDraft.length}/{LIVE_CHAT_ENTRY_MAX}자</div>
+              </div>
+              {liveEntryDraft.trim() !== liveChat.entry ? <button type="button" disabled={liveChatSaving} onClick={() => void saveLiveChat({ ...liveChat, entry: liveEntryDraft }, liveEntryDraft.trim() ? "입장 전 필독 공지를 저장했어요." : "입장 전 필독 공지를 껐어요.")} className={primaryCls}>저장</button> : null}
+            </div>
+            <textarea value={liveEntryDraft} onChange={(e) => setLiveEntryDraft(e.target.value.slice(0, LIVE_CHAT_ENTRY_MAX))} rows={4} placeholder={"예) 상품 추가·변경·취소는 방송 중에만 돼요.\n입금자명은 닉네임으로 보내 주세요."} aria-label="입장 전 필독 공지" className="mt-2 block min-h-[96px] w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-[14px] leading-relaxed text-ink outline-none focus:border-ink" />
+          </div>
           {liveWatch.audience === "admin" ? (
             <div>
               <div className="flex items-center justify-between gap-2">

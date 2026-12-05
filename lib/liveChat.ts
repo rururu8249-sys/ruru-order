@@ -17,9 +17,12 @@ export type LiveChatSetting = {
   notice: string;
   /** 사장님이 더 넣은 금지어 */
   words: string[];
+  /** [2026-12-05 셀빗 참고] 방송 화면 «입장 전 필독 공지»(여러 줄, 비우면 안 뜸) — 채팅 켜짐과 무관하게 방송 화면에 처음 들어올 때 한 번 */
+  entry: string;
 };
 
-export const LIVE_CHAT_DEFAULT: LiveChatSetting = { enabled: true, notice: "", words: [] };
+export const LIVE_CHAT_ENTRY_MAX = 600;
+export const LIVE_CHAT_DEFAULT: LiveChatSetting = { enabled: true, notice: "", words: [], entry: "" };
 
 /** 기본 금지어 — 욕·비하 흔한 말(글자 사이 띄어쓰기·기호는 무시하고 찾는다). */
 export const LIVE_CHAT_DEFAULT_WORDS: string[] = [
@@ -51,6 +54,7 @@ export function parseLiveChatSetting(raw: unknown): LiveChatSetting {
     enabled: o.enabled !== false,
     notice: String(o.notice ?? "").trim().slice(0, 120),
     words,
+    entry: String(o.entry ?? "").replace(/\r/g, "").replace(/\n{3,}/g, "\n\n").trim().slice(0, LIVE_CHAT_ENTRY_MAX),
   };
 }
 

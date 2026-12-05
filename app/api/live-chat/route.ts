@@ -65,9 +65,10 @@ export async function GET(request: NextRequest) {
     // and can run in parallel; disabled chat still returns no messages or pin.
     if (request.nextUrl.searchParams.get("meta") === "1") {
       const setting = await readSetting(sb);
+      // [2026-12-05] entryNotice = 방송 입장 전 필독 공지(채팅 켜짐과 무관하게 내려줌)
       return NextResponse.json(setting.enabled
-        ? { ok: true, enabled: true, notice: setting.notice }
-        : { ok: true, enabled: false, notice: "", messages: [], pinned: null });
+        ? { ok: true, enabled: true, notice: setting.notice, entryNotice: setting.entry }
+        : { ok: true, enabled: false, notice: "", entryNotice: setting.entry, messages: [], pinned: null });
     }
     const cols = "id, broadcast_id, nickname, body, created_at, hidden_at, badge, pinned_at, public_avatar_id, public_avatar_version, public_avatar_key, bot_ref";
     const [setting, listRes, pinRes] = await Promise.all([
@@ -75,10 +76,10 @@ export async function GET(request: NextRequest) {
       sb.from("live_chat_messages").select(cols).eq("broadcast_id", bc).is("hidden_at", null).order("id", { ascending: false }).limit(LIVE_CHAT_RECENT),
       sb.from("live_chat_messages").select(cols).eq("broadcast_id", bc).is("hidden_at", null).not("pinned_at", "is", null).order("pinned_at", { ascending: false }).limit(1).maybeSingle(),
     ]);
-    if (!setting.enabled) return NextResponse.json({ ok: true, enabled: false, notice: "", messages: [], pinned: null });
+    if (!setting.enabled) return NextResponse.json({ ok: true, enabled: false, notice: "", entryNotice: setting.entry, messages: [], pinned: null });
     if (listRes.error) return fail("채팅을 못 불러왔어요.", 500);
     const messages = (listRes.data ?? []).map(row=>parseChatMessage(publicChatRow(row))).filter(Boolean).reverse();
-    return NextResponse.json({ ok: true, enabled: true, notice: setting.notice, messages, pinned: pinRes.data ? parseChatMessage(publicChatRow(pinRes.data)) : null });
+    return NextResponse.json({ ok: true, enabled: true, notice: setting.notice, entryNotice: setting.entry, messages, pinned: pinRes.data ? parseChatMessage(publicChatRow(pinRes.data)) : null });
   } catch {
     return fail("채팅을 못 불러왔어요.", 500);
   }

@@ -79,6 +79,8 @@ type Props = {
   /** [2026-11-29 사장님] 관리자 — 방송 보면서 바로 상품 등록 창 열기(버튼·⌥N) */
   onOpenProductForm?: () => void;
   showGuideOnEnter?: boolean;
+  /** [2026-12-05 셀빗 참고] 방송 입장 전 필독 공지(관리자 방송 화면 설정) — 비면 안 뜸. 방송마다 한 번, 문구가 바뀌면 다시 한 번 */
+  entryNotice?: string;
   videoId: string;
   title: string;
   introReplay?: IntroReplayRequest | null;
@@ -182,6 +184,7 @@ const MenuIcon = ({ k }: { k: string }) => {
   if (k === "close") return <svg aria-hidden="true" {...p}><path d="M5 15l7-7 7 7" /></svg>;
   if (k === "rps") return <svg aria-hidden="true" {...p}><rect x="3" y="7" width="18" height="11" rx="4" /><path d="M7.5 10.5v4M5.5 12.5h4M15 11.5h.01M18 13.5h.01" strokeLinecap="round" /></svg>;
   if (k === "inquiry") return <svg aria-hidden="true" {...p}><path d="M4 5h16v11H9l-5 4z" /></svg>;
+  if (k === "alert") return <svg aria-hidden="true" {...p}><path d="M6 16V11a6 6 0 0112 0v5l1.5 2h-15z" /><path d="M10 20a2 2 0 004 0" /></svg>;
   if (k === "chathide") return <svg aria-hidden="true" {...p}><path d="M5 4h14a2 2 0 012 2v9a2 2 0 01-2 2h-8l-5 4v-4H5a2 2 0 01-2-2V6a2 2 0 012-2z" /><path d="M7.5 9h9M7.5 12.5h6" /></svg>;
   if (k === "hotspot") return <svg aria-hidden="true" {...p}><rect x="4" y="4" width="16" height="16" rx="2" strokeDasharray="3 2.5" /><path d="M12 9v6M9 12h6" /></svg>;
   if (k === "reload") return <svg aria-hidden="true" {...p}><path d="M20 11a8 8 0 00-14.3-4.9L4 8" /><path d="M4 4v4h4" /><path d="M4 13a8 8 0 0014.3 4.9L20 16" /><path d="M20 20v-4h-4" /></svg>;
@@ -435,8 +438,22 @@ export default function LiveWatchView(props: Props) {
   useEffect(() => {
     if (props.showGuideOnEnter && !guideAutoShown.current) { guideAutoShown.current = true; setGuideOpen(true); }
   }, [props.showGuideOnEnter]);
+  // [2026-12-05 셀빗 참고] 입장 전 필독 공지 — 아래에서 올라오고 「라이브 입장하기」로 닫음. 본 표시는 이 브라우저에만(방송 번호 + 문구 지문).
+  //   열려 있는 동안 주문 방법 안내·소리 켜기 안내는 기다린다(겹치지 않게). 표시 전용 — 주문·돈 무관.
+  const entryText = String(props.entryNotice ?? "").trim();
+  const entrySeenKey = `ruru_live_entry_seen:${props.broadcastId || ""}`;
+  const entryStamp = useMemo(() => { let h = 0; for (let i = 0; i < entryText.length; i += 1) h = (h * 31 + entryText.charCodeAt(i)) | 0; return `${entryText.length}:${h}`; }, [entryText]);
+  const [entryOpen, setEntryOpen] = useState(false);
+  useEffect(() => {
+    if (!entryText || !props.broadcastId) { setEntryOpen(false); return; }
+    let seen = "";
+    try { seen = window.localStorage.getItem(entrySeenKey) || ""; } catch { seen = ""; }
+    setEntryOpen(seen !== entryStamp);
+  }, [entryText, entryStamp, entrySeenKey, props.broadcastId]);
+  const closeEntry = () => { try { window.localStorage.setItem(entrySeenKey, entryStamp); } catch { /* 저장 못 해도 이번엔 닫힘 */ } setEntryOpen(false); };
+  useCustomerOverlayClose({ open: entryOpen, onClose: closeEntry });
   const onGuideOpenChange = props.onGuideOpenChange;
-  useEffect(() => { onGuideOpenChange?.(guideOpen); }, [guideOpen, onGuideOpenChange]);
+  useEffect(() => { onGuideOpenChange?.(guideOpen || entryOpen); }, [guideOpen, entryOpen, onGuideOpenChange]);
   // 방송 화면이 떠 있는 동안 뒤 쇼핑몰 화면이 밀려 올라오지 않게(폰에서 꾹 눌러 올리면 아래 메뉴가 튀어나오던 것)
   //   [04:47 근본 수정] 예전엔 html·body 글자 칸(style.overflow)에 직접 hidden 을 넣고 닫을 때 «넣기 전 값»으로 되돌렸는데,
   //   접속 차단 확인(CustomerAccessBlockGuard)도 같은 칸을 잠갔다 풀어서 순서가 엇갈리면 닫은 뒤 «hidden»이 되살아나 스크롤이 안 됐다.
@@ -1557,7 +1574,7 @@ export default function LiveWatchView(props: Props) {
       })() : null}
 
       {/* [2026-11-29 사장님 01:43] 소리 켜기 = 가운데 큰 버튼 대신 오른쪽 위 스피커를 화살표로 가리키고 아래에 글씨(영상 안 가림) */}
-      {!soundPromptDone && !guideOpen && !showIntroBanner && !seekMode && !(rpsActive && !focus) ? (
+      {!soundPromptDone && !guideOpen && !entryOpen && !showIntroBanner && !seekMode && !(rpsActive && !focus) ? (
         <button type="button" aria-label="방송 소리 켜기" onClick={turnSoundOn} data-live-sound-hint
           style={{ position: "absolute", top: "calc(56px + env(safe-area-inset-top))", right: `${16 + 40 + 8 + 40 + 8 + 20 - 28}px`, zIndex: 4, display: "flex", flexDirection: "column", alignItems: "flex-end", padding: 0, border: "none", background: "transparent", fontFamily: "inherit", cursor: "pointer", animation: "ruruSoundHint 1.4s ease-in-out infinite" }}>
           <span aria-hidden="true" style={{ width: "56px", display: "flex", justifyContent: "center" }}>
@@ -1890,7 +1907,7 @@ export default function LiveWatchView(props: Props) {
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
               {(() => {
                 const base = (props.menu || []).map((m) => ({ key: m.key, label: m.key === "inquiry" ? "문의하기" : m.key === "notice" ? "공지\u2060·\u2060쪽지" : m.label, onClick: m.onClick, badge: m.key === "notice" ? noticeBadge : 0, sub: m.sub }));
-                const rank = (k: string) => { const i = ["orders", "notice", "me", "inquiry"].indexOf(k); return i < 0 ? 9 : i; };
+                const rank = (k: string) => { const i = ["orders", "notice", "me", "alert", "inquiry"].indexOf(k); return i < 0 ? 9 : i; };
                 return [
                   ...base.slice().sort((x, y) => rank(x.key) - rank(y.key)),
                   { key: "guide", label: "주문 방법", onClick: () => setGuideOpen(true), badge: 0 },
@@ -2110,7 +2127,19 @@ export default function LiveWatchView(props: Props) {
       ) : null}
 
       {/* 처음 한 번 + 왼쪽 위 「주문 방법」 — 단계 설명(1/5 · 양옆 화살표, 뒤 방송 비쳐 보임) */}
-      {guideOpen ? <LiveOrderGuide onClose={closeGuide} zIndex={SHEET_Z + 1} /> : null}
+      {guideOpen && !entryOpen ? <LiveOrderGuide onClose={closeGuide} zIndex={SHEET_Z + 1} /> : null}
+
+      {/* [2026-12-05 셀빗 참고] 입장 전 필독 공지 — 뒤 방송이 흐리게 비치고 아래에서 흰 판이 올라옴. 닫는 길은 「라이브 입장하기」(뒤로가기도 같음). */}
+      {entryOpen ? (
+        <div role="dialog" aria-modal="true" aria-labelledby="live-entry-title" style={{ position: "fixed", inset: 0, zIndex: SHEET_Z + 2, background: "rgba(0,0,0,0.55)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+          <div style={{ width: "100%", maxWidth: "520px", maxHeight: "82vh", display: "flex", flexDirection: "column", background: "#FFFFFF", color: "#111111", borderRadius: "20px 20px 0 0", padding: "20px 20px calc(16px + env(safe-area-inset-bottom))", boxSizing: "border-box" }}>
+            <h2 id="live-entry-title" style={{ margin: 0, fontSize: "18px", fontWeight: 700, lineHeight: 1.4, textAlign: "center" }}>루루동이 방송에 오신 걸 환영해요!</h2>
+            <p style={{ margin: "4px 0 0", fontSize: "15px", color: "#707072", textAlign: "center" }}>입장 전에 꼭 읽어 주세요</p>
+            <div data-live-entry-body style={{ marginTop: "14px", flex: 1, minHeight: 0, overflowY: "auto", borderRadius: "12px", background: "#F5F5F5", padding: "14px 16px", fontSize: "15px", lineHeight: 1.7, whiteSpace: "pre-wrap", wordBreak: "keep-all", overflowWrap: "anywhere" }}>{entryText}</div>
+            <button type="button" onClick={closeEntry} autoFocus style={{ marginTop: "14px", width: "100%", minHeight: "52px", border: "none", borderRadius: "9999px", background: "#111111", color: "#FFFFFF", fontSize: "16px", fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>라이브 입장하기</button>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
