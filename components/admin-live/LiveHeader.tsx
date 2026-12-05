@@ -163,6 +163,30 @@ export default function LiveHeader({
   const [liveChatWords, setLiveChatWordsDraft] = useState("");
   // [2026-12-05 셀빗 참고] 방송 입장 전 필독 공지(live_chat_v1.entry) — 비우면 안 뜸
   const [liveEntryDraft, setLiveEntryDraft] = useState("");
+  // [2026-12-05 셀빗 참고 「방송 일정」] 다음 라이브 안내(settings.next_live_text) — 손님 첫 화면 「다음 라이브 · …」 줄. 손님 화면은 8월부터 읽고 있었는데 적는 칸이 없었음.
+  const [nextLiveSaved, setNextLiveSaved] = useState("");
+  const [nextLiveDraft, setNextLiveDraft] = useState("");
+  const [nextLiveSaving, setNextLiveSaving] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void Promise.resolve(supabase.from("settings").select("value").eq("key", "next_live_text").maybeSingle()).then(({ data }) => {
+      if (!alive) return;
+      const v = String((data as { value?: unknown } | null)?.value ?? "").trim();
+      setNextLiveSaved(v); setNextLiveDraft(v);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const saveNextLive = async () => {
+    if (nextLiveSaving) return;
+    const v = nextLiveDraft.replace(/\s+/g, " ").trim().slice(0, 60);
+    setNextLiveSaving(true);
+    try {
+      const { error } = await supabase.from("settings").upsert([{ key: "next_live_text", value: v }], { onConflict: "key" });
+      if (error) throw error;
+      setNextLiveSaved(v); setNextLiveDraft(v);
+      showAdminToast(v ? "다음 라이브 안내를 저장했어요." : "다음 라이브 안내를 껐어요.", "success");
+    } catch { showAdminToast("저장하지 못했어요. 다시 눌러 주세요.", "error"); } finally { setNextLiveSaving(false); }
+  };
   const [liveChatSaving, setLiveChatSaving] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -688,6 +712,16 @@ export default function LiveHeader({
               {liveEntryDraft.trim() !== liveChat.entry ? <button type="button" disabled={liveChatSaving} onClick={() => void saveLiveChat({ ...liveChat, entry: liveEntryDraft }, liveEntryDraft.trim() ? "입장 전 필독 공지를 저장했어요." : "입장 전 필독 공지를 껐어요.")} className={primaryCls}>저장</button> : null}
             </div>
             <textarea value={liveEntryDraft} onChange={(e) => setLiveEntryDraft(e.target.value.slice(0, LIVE_CHAT_ENTRY_MAX))} rows={4} placeholder={"예) 상품 추가·변경·취소는 방송 중에만 돼요.\n입금자명은 닉네임으로 보내 주세요."} aria-label="입장 전 필독 공지" className="mt-2 block min-h-[96px] w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-[14px] leading-relaxed text-ink outline-none focus:border-ink" />
+          </div>
+          <div className="rounded-lg bg-surface-2 px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[14px] font-bold text-ink">다음 라이브 안내</div>
+                <div className="text-[12px] text-ink-mute">손님 첫 화면에 「다음 라이브 · 적은 글」 · 비우면 안 떠요 · {nextLiveDraft.length}/60자</div>
+              </div>
+              {nextLiveDraft.replace(/\s+/g, " ").trim() !== nextLiveSaved ? <button type="button" disabled={nextLiveSaving} onClick={() => void saveNextLive()} className={primaryCls}>저장</button> : null}
+            </div>
+            <input value={nextLiveDraft} onChange={(e) => setNextLiveDraft(e.target.value.slice(0, 60))} placeholder="예) 12월 7일(일) 저녁 8시" aria-label="다음 라이브 안내" className="mt-2 block h-10 w-full rounded-lg border border-line bg-surface px-3 text-[14px] text-ink outline-none focus:border-ink" />
           </div>
           {liveWatch.audience === "admin" ? (
             <div>
