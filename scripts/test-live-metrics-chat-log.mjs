@@ -48,6 +48,7 @@ const load = createUiLoader({
     readRefreshToken: async () => "RT",
     getAccessToken: async () => "AT",
     extractVideoId: (u) => (String(u).includes("VIDEO1") ? "VIDEO1" : ""),
+    markYoutubeAuth: async () => {},
   },
 });
 const { recordLiveMetricsTick } = load("lib/liveMetricsServer.ts");
@@ -75,4 +76,18 @@ failUpsert = true;
 r = await recordLiveMetricsTick(Date.parse("2026-11-27T12:03:40Z"));
 assert.equal(r.ok, true, "채팅 저장 실패해도 기록기는 계속");
 assert.equal(settings.get("live_metrics_chat_pt:bc-1"), "LC1|TOKEN2");
+// ④ [2026-12-05] 시험 연결(B)이 채팅을 받는 중(최근 2분)이면 A 는 유튜브 채팅을 안 읽음(5점 절약), 쪽 번호도 그대로
+failUpsert = false;
+const nowB = Date.parse("2026-11-27T12:04:40Z");
+settings.set("yt_mirror_alive_ms", String(nowB - 30_000));
+const before = fetchCalls.length;
+r = await recordLiveMetricsTick(nowB);
+assert.equal(r.ok, true);
+assert.equal(fetchCalls.slice(before).filter((u) => u.pathname.includes("liveChat")).length, 0, "B 받는 중엔 A 채팅 읽기 0번");
+assert.equal(settings.get("live_metrics_chat_pt:bc-1"), "LC1|TOKEN2");
+// B 가 3분 전에 멈췄으면 A 가 다시 읽음
+settings.set("yt_mirror_alive_ms", String(nowB + 60_000 - 180_000));
+const before2 = fetchCalls.length;
+r = await recordLiveMetricsTick(nowB + 60_000);
+assert.equal(fetchCalls.slice(before2).filter((u) => u.pathname.includes("liveChat")).length, 1, "B 멈추면 A 가 다시 읽음");
 console.log("test-live-metrics-chat-log OK");

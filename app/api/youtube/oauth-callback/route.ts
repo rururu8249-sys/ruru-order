@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
-import { exchangeCodeForRefreshToken, saveRefreshToken } from "@/lib/youtube";
+import { exchangeCodeForRefreshToken, saveRefreshToken, exchangeTestCodeForRefreshToken, saveTestRefreshToken } from "@/lib/youtube";
 
 export const runtime = "nodejs";
 
@@ -25,10 +25,18 @@ export async function GET(request: NextRequest) {
 
   try {
     const redirectUri = `${origin}/api/youtube/oauth-callback`;
-    const refreshToken = await exchangeCodeForRefreshToken(code, redirectUri);
-    await saveRefreshToken(refreshToken);
-    const res = back(true, "유튜브 연결 완료");
+    // [2026-12-05] 시험 연결(B)이면 B 키로 바꾸고 따로 저장(기존 봇 연결은 안 건드림)
+    const slot = request.cookies.get("ruru_yt_oauth_slot")?.value === "test" ? "test" : "main";
+    if (slot === "test") {
+      const refreshToken = await exchangeTestCodeForRefreshToken(code, redirectUri);
+      await saveTestRefreshToken(refreshToken);
+    } else {
+      const refreshToken = await exchangeCodeForRefreshToken(code, redirectUri);
+      await saveRefreshToken(refreshToken);
+    }
+    const res = back(true, slot === "test" ? "시험용 유튜브 연결 완료" : "유튜브 연결 완료");
     res.cookies.set("ruru_yt_oauth_state", "", { path: "/", maxAge: 0 });
+    res.cookies.set("ruru_yt_oauth_slot", "", { path: "/", maxAge: 0 });
     return res;
   } catch (e: any) {
     return back(false, String(e?.message || e));

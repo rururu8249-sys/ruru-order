@@ -574,3 +574,41 @@ export async function buildOrderMessage(opts: { nickname: string; itemsSummary?:
     .replace(/\s{2,}/g, " ")
     .trim();
 }
+
+// ── [2026-12-05 사장님 「다른 계정으로 한도 늘려서 시험」] 시험용 유튜브 연결(두 번째 구글 프로젝트) ──
+//   기존 연결(youtube_integration id=1)과 완전히 따로: 키는 YOUTUBE_TEST_CLIENT_ID/SECRET, 토큰은 youtube_integration id=2.
+//   이 연결은 «유튜브 채팅을 사이트 채팅창에 보여 주기»(lib/youtubeChatMirror) 읽기에만 쓴다. 주문 알림·채팅주문 봇은 기존 연결 그대로.
+export const YOUTUBE_TEST_TOKEN_ROW = 2;
+export function getYoutubeTestClientId(): string { return String(process.env.YOUTUBE_TEST_CLIENT_ID || "").trim(); }
+export function getYoutubeTestClientSecret(): string { return String(process.env.YOUTUBE_TEST_CLIENT_SECRET || "").trim(); }
+export async function saveTestRefreshToken(refreshToken: string): Promise<void> {
+  const sb = getServiceClient();
+  const { data: existing } = await sb.from("youtube_integration").select("id").eq("id", YOUTUBE_TEST_TOKEN_ROW).limit(1);
+  if (Array.isArray(existing) && existing.length > 0) {
+    await sb.from("youtube_integration").update({ refresh_token: refreshToken, updated_at: new Date().toISOString() }).eq("id", YOUTUBE_TEST_TOKEN_ROW);
+  } else {
+    await sb.from("youtube_integration").insert({ id: YOUTUBE_TEST_TOKEN_ROW, refresh_token: refreshToken });
+  }
+}
+export async function readTestRefreshToken(sb: SupabaseClient): Promise<{ token: string; updatedAt: string }> {
+  const { data } = await sb.from("youtube_integration").select("refresh_token, updated_at").eq("id", YOUTUBE_TEST_TOKEN_ROW).limit(1).maybeSingle();
+  return { token: data ? String((data as any).refresh_token ?? "").trim() : "", updatedAt: data ? String((data as any).updated_at ?? "") : "" };
+}
+export async function clearTestRefreshToken(): Promise<void> {
+  const sb = getServiceClient();
+  await sb.from("youtube_integration").update({ refresh_token: "", updated_at: new Date().toISOString() }).eq("id", YOUTUBE_TEST_TOKEN_ROW);
+}
+export async function getTestAccessToken(refreshToken: string): Promise<string> {
+  const body = new URLSearchParams({ client_id: getYoutubeTestClientId(), client_secret: getYoutubeTestClientSecret(), refresh_token: refreshToken, grant_type: "refresh_token" });
+  const res = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+  const json: any = await res.json().catch(() => ({}));
+  if (!res.ok || !json.access_token) throw new Error("시험 연결 access token 발급 실패: " + (json.error_description || json.error || res.status));
+  return String(json.access_token);
+}
+export async function exchangeTestCodeForRefreshToken(code: string, redirectUri: string): Promise<string> {
+  const body = new URLSearchParams({ code, client_id: getYoutubeTestClientId(), client_secret: getYoutubeTestClientSecret(), redirect_uri: redirectUri, grant_type: "authorization_code" });
+  const res = await fetch(TOKEN_URL, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body });
+  const json: any = await res.json().catch(() => ({}));
+  if (!res.ok || !json.refresh_token) throw new Error("시험 연결 토큰 교환 실패(refresh token 없음): " + (json.error_description || json.error || res.status));
+  return String(json.refresh_token);
+}

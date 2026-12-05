@@ -9,7 +9,11 @@ import {
   getYoutubeDiag,
   saveNotifySettings,
   postLiveChatMessage,
+  getYoutubeTestClientId,
+  readTestRefreshToken,
+  clearTestRefreshToken,
 } from "@/lib/youtube";
+import { mirrorUnitsToday, YT_MIRROR_ALIVE_KEY, YT_MIRROR_LAST_KEY } from "@/lib/youtubeChatMirror";
 
 export const runtime = "nodejs";
 
@@ -21,6 +25,22 @@ export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("state") === "1") {
     const auth = parseYoutubeAuthState(await readSetting(getServiceClient(), SETTING_AUTH_STATE));
     return NextResponse.json({ ok: true, auth }, { headers: { "Cache-Control": "no-store" } });
+  }
+  // [2026-12-05] ?mirror=1 → 시험용 유튜브 연결(B, 채팅 가져오기) 상태만 — 구글 호출 없음
+  if (request.nextUrl.searchParams.get("mirror") === "1") {
+    const sb = getServiceClient();
+    const t = await readTestRefreshToken(sb);
+    let last: unknown = null;
+    try { last = JSON.parse((await readSetting(sb, YT_MIRROR_LAST_KEY)) || "null"); } catch { last = null; }
+    return NextResponse.json({
+      ok: true,
+      keys: Boolean(getYoutubeTestClientId()),
+      connected: Boolean(t.token),
+      connectedAt: t.token ? t.updatedAt : "",
+      aliveAt: Number(await readSetting(sb, YT_MIRROR_ALIVE_KEY)) || 0,
+      unitsToday: await mirrorUnitsToday(sb),
+      last,
+    }, { headers: { "Cache-Control": "no-store" } });
   }
   const status = await getConnectionStatus();
   // [2026-11-09] ?diag=1 → 연결된 구글 계정이 «어느 채널»인지·이 방송을 소유자로 읽히는지(읽기만). 방송 중 제목 바꾸기 가능 여부 확인용.
@@ -44,6 +64,10 @@ export async function POST(request: NextRequest) {
         notifyEnabled: typeof body?.notifyEnabled === "boolean" ? body.notifyEnabled : undefined,
         messageTemplate: typeof body?.messageTemplate === "string" ? body.messageTemplate : undefined,
       });
+      return NextResponse.json({ ok: true });
+    }
+    if (action === "mirror-disconnect") {
+      await clearTestRefreshToken();
       return NextResponse.json({ ok: true });
     }
     if (action === "test") {

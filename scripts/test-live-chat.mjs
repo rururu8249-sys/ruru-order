@@ -6,7 +6,7 @@ const load = createUiLoader({});
 const C = load("lib/liveChat.ts");
 
 // 설정
-assert.deepEqual({ ...C.parseLiveChatSetting(null), words: [...C.parseLiveChatSetting(null).words] }, { enabled: true, notice: "", words: [] });
+assert.deepEqual({ ...C.parseLiveChatSetting(null), words: [...C.parseLiveChatSetting(null).words] }, { enabled: true, notice: "", words: [], entry: "" });
 const st = C.parseLiveChatSetting('{"enabled":false,"notice":"  입금은 닉네임으로  ","words":["바보"," 바보 ","",null]}');
 assert.equal(st.enabled, false);
 assert.equal(st.notice, "입금은 닉네임으로");

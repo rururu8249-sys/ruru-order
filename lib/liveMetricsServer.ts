@@ -7,6 +7,7 @@ import { getServiceClient, readSetting, writeSetting, readRefreshToken, getAcces
 import { parseWidgetRotation, widgetRotationSettingKey } from "@/lib/widgetProductLibrary";
 import { appendSample, extractCodes, liveMetricsKey, minuteIso, parseSamples, rotationStateOf, type LiveSample } from "@/lib/liveMetrics";
 import { chatLogRowFromApi, YOUTUBE_CHAT_LOG_TABLE, type ChatLogRow } from "@/lib/youtubeChatLog";
+import { isMirrorAlive } from "@/lib/youtubeChatMirror";
 
 type TickResult = { ok: boolean; skipped?: boolean; reason?: string; broadcastId?: string; sample?: LiveSample };
 
@@ -79,7 +80,19 @@ export async function recordLiveMetricsTick(nowMs = Date.now()): Promise<TickRes
         //   글 전체를 youtube_chat_log 에 저장(«채팅으로 주문했다» 손님 확인용 채팅 기록). 다음 쪽 번호(pageToken)로
         //   이어 읽어 빠지는 글 없음, message_id 로 두 번 저장 안 함. 실패해도 기록기는 그대로 진행.
         const chatId = String(lsd.activeLiveChatId || "");
-        if (chatId) {
+        // [2026-12-05] 시험 연결(B)이 밀어주기로 채팅을 받아 기록까지 하고 있으면(최근 2분) 여기선 유튜브 채팅을 안 읽는다(A 한도 1분 5점 절약).
+        //   세기(채팅 수·상품 코드)는 B 가 저장한 채팅 기록에서 이번 1분 손님 글만 센다 — 같은 기준(주인·봇 글 제외).
+        const mirrorAlive = chatId ? await isMirrorAlive(sb, nowMs) : false;
+        if (chatId && mirrorAlive) {
+          try {
+            const { data: logRows } = await sb.from(YOUTUBE_CHAT_LOG_TABLE).select("message, published_at").eq("broadcast_id", broadcastId).eq("is_owner", false).eq("is_bot", false)
+              .gte("published_at", new Date(lastMs).toISOString()).lte("published_at", new Date(nowMs + 5_000).toISOString()).limit(2000);
+            for (const r of (logRows || []) as { message: string | null }[]) {
+              chat++;
+              for (const c of extractCodes(String(r.message || ""))) codes[c] = (codes[c] || 0) + 1;
+            }
+          } catch { /* 세기 실패해도 나머지는 기록 */ }
+        } else if (chatId) {
           try {
             const saved = await readSetting(sb, CHAT_PT_PREFIX + broadcastId);
             const [savedChat, savedToken] = saved.split("|");

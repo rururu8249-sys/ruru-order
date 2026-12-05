@@ -7,6 +7,7 @@ import SettingsUnsavedChangesDialog from "./SettingsUnsavedChangesDialog";
 import {type SettingsTab,type SettingsDestination,type SettingsSection} from "./adminLiveSettingsNavigation";
 import {useSettingsDraft,type SettingsDraftState} from "./useSettingsDraft";
 import YoutubeNotifyCard from "./YoutubeNotifyCard";
+import YoutubeChatMirrorCard from "./YoutubeChatMirrorCard";
 import TelegramNotifyCard from "./TelegramNotifyCard";
 import KakaoNotifyCard from "./KakaoNotifyCard";
 import MemberRolesCard from "./MemberRolesCard";
@@ -823,7 +824,7 @@ export default function AdminLiveSettingsPanel({ onOpenNotice, onOpenEvent, onNa
             </div>
           )}
 
-          {activeTab === "youtube" && <YoutubeNotifyCard onDraftStateChange={setChildDraft} />}
+          {activeTab === "youtube" && <><YoutubeNotifyCard onDraftStateChange={setChildDraft} /><YoutubeChatMirrorCard /></>}
 
           {activeTab === "telegram" && <TelegramNotifyCard onDraftStateChange={setChildDraft} />}
           {activeTab === "kakao" && <><LiveAlertTemplateCard /><KakaoNotifyCard onDraftStateChange={setChildDraft} /></>}
