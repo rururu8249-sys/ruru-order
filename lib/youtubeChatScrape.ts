@@ -49,7 +49,7 @@ async function openChatPage(videoId: string): Promise<{ ok: boolean; info?: Retu
 }
 
 /** 유튜브 그림 이모지 표에 새 것만 더해 저장(최대 1,500개 — 채팅 화면 목록 전체가 들어가도록) */
-async function mergeEmojiMap(sb: SupabaseClient, add: Record<string, string>): Promise<void> {
+export async function mergeEmojiMap(sb: SupabaseClient, add: Record<string, string>): Promise<void> {
   if (!Object.keys(add).length) return;
   try {
     let map: Record<string, string> = {};

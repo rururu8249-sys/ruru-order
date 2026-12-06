@@ -5,7 +5,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
 import { extractVideoId, getServiceClient, readSetting, writeSetting } from "@/lib/youtube";
 import { parseYtTestWatch, ytTestWatchActive, YT_TEST_BROADCAST_ID, YT_TEST_WATCH_KEY } from "@/lib/ytTestWatch";
-import { scrapeStep } from "@/lib/youtubeChatScrape";
+import { mergeEmojiMap, scrapeStep } from "@/lib/youtubeChatScrape";
+import { emojiImagesOf } from "@/lib/youtubeChatScrapeCore";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -104,12 +105,21 @@ export async function POST(request: NextRequest) {
   if (!session) return NextResponse.json({ ok: false, reason: "관리자 로그인이 필요해요" }, { status: 401 });
   const origin = request.headers.get("origin");
   if (origin && origin !== request.nextUrl.origin) return NextResponse.json({ ok: false, reason: "다른 사이트 요청" }, { status: 403 });
-  const body = (await request.json().catch(() => ({}))) as { action?: string; url?: string };
+  const body = (await request.json().catch(() => ({}))) as { action?: string; url?: string; emojis?: unknown };
   const sb = getServiceClient();
   const wipe = async () => {
     await sb.from("live_chat_messages").delete().eq("broadcast_id", YT_TEST_BROADCAST_ID);
     await sb.from("youtube_chat_log").delete().eq("broadcast_id", YT_TEST_BROADCAST_ID);
   };
+  // [2026-12-07 01:15 사장님 「이모지 위에 마우스 올리면 이름 나오잖아 — 미리 다 저장」] 로그인한 유튜브 채팅 화면의 이모지 고르기 목록 전체를
+  //   관리자 화면이 받아 한 번에 저장(서버는 로그인 없이 읽어 목록 전체를 못 받음). 이름·그림 주소 모양 검사 후 기존 표에 더함
+  if (body.action === "emoji-import") {
+    const list = Array.isArray(body.emojis) ? (body.emojis as unknown[]).slice(0, 3000) : [];
+    const add: Record<string, string> = {};
+    for (const e of list) emojiImagesOf([{ emoji: e as never }], add);
+    await mergeEmojiMap(sb, add);
+    return NextResponse.json({ ok: true, saved: Object.keys(add).length });
+  }
   if (body.action === "stop") {
     await writeSetting(sb, YT_TEST_WATCH_KEY, JSON.stringify({ videoUrl: "", until: 0 }));
     await wipe();
