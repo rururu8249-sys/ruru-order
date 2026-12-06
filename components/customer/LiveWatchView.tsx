@@ -551,7 +551,8 @@ export default function LiveWatchView(props: Props) {
   // [2026-12-07] 유튜브 글 그림 이모지·프로필 사진(화면에 나온 것만, 채팅 뷰어와 같은 훅)
   const { emojiMap: ytEmojiMap, photos: ytPhotos, addEmojis: addYtEmojis } = useYtChatAssets(chat?.messages ?? []);
   // [2026-12-07 01:53 사장님 「유튜브 채팅 가져오기가 되면 유튜브 기본 채팅창 없애고, 끊기면 자동으로 원래대로」]
-  const ytMirrorAlive = useYtMirrorAlive(Boolean(videoId));
+  //   손님 화면은 안 물음(관리자·채팅 관리 권한 PC 화면만 — 손님 수만큼 서버를 부르지 않게)
+  const ytMirrorAlive = useYtMirrorAlive(Boolean(videoId && isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases))));
   // [2026-12-07 01:17 사장님 「손님들도 그 이모지를 쓸 수 있게 · 탭으로 정렬」] 유튜브 기본 이모지 고르기 목록(순서·그림) — 처음 한 번
   const [ytPicker, setYtPicker] = useState<Array<{ name: string; url: string }>>([]);
   useEffect(() => {

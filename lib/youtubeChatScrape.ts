@@ -115,6 +115,8 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
 
     let polls = 0, okPolls = 0, received = 0, inserted = 0, hidden = 0, fails = 0;
     const emojiSeen: Record<string, string> = {};
+    let lastSaveAt = 0;
+    let savedCont = st.continuation;
     let lagSum = 0, lagN = 0;
     let reason = "";
     while (Date.now() - t0 < budgetMs - 2_500) {
@@ -152,14 +154,23 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
         inserted += await handleItems(sb, b.items, ctx);
       }
       if (b.deletedIds.length || b.removedAuthors.length) hidden += await hideDeleted(sb, broadcastId, b.deletedIds, b.removedAuthors);
-      await writeSetting(sb, YT_SCRAPE_ALIVE_KEY, String(Date.now()));
-      await writeSetting(sb, YT_MIRROR_ALIVE_KEY, String(Date.now()));
+      // [2026-12-07 01:57 사장님 「서버 부담 없나」] 살아 있음 표시·이어 읽기 표는 10초에 한 번만 저장(1~2초마다 쓰면 DB 쓰기가 분당 100번↑).
+      //   이어 읽기 표를 늦게 저장해도 다음 회차가 최대 10초 앞에서 다시 읽을 뿐 — 같은 글은 글 번호로 한 번만 들어감.
+      const nowW = Date.now();
+      if (nowW - lastSaveAt >= 10_000) {
+        lastSaveAt = nowW;
+        await writeSetting(sb, YT_SCRAPE_ALIVE_KEY, String(nowW));
+        await writeSetting(sb, YT_MIRROR_ALIVE_KEY, String(nowW));
+        if (b.continuation && b.continuation !== savedCont) { savedCont = b.continuation; await writeSetting(sb, K_STATE, JSON.stringify({ ...st, continuation: b.continuation })); }
+      }
       if (b.ended || !b.continuation) { reason = "방송 끝(이어 읽기 표 없음)"; st.continuation = ""; await writeSetting(sb, K_STATE, JSON.stringify(st)); break; }
-      if (b.continuation !== st.continuation) { st.continuation = b.continuation; await writeSetting(sb, K_STATE, JSON.stringify(st)); }
+      st.continuation = b.continuation;
       const wait = scrapeWaitMs(b.timeoutMs);
       if (Date.now() - t0 + wait > budgetMs - 2_500) break;
       await sleep(wait);
     }
+    // 회차 끝: 마지막 이어 읽기 표 저장(다음 회차가 정확히 이어 받게)
+    if (st.continuation && st.continuation !== savedCont) await writeSetting(sb, K_STATE, JSON.stringify(st));
     const lagMs = lagN ? Math.round(lagSum / lagN) : null;
     await writeSetting(sb, YT_SCRAPE_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), ok: okPolls > 0, polls, received, inserted, hidden, lagMs, reason: okPolls > 0 ? "" : reason }));
     await writeSetting(sb, K_LOCK, "0");

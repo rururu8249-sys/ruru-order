@@ -11,7 +11,7 @@ export async function GET() {
   try {
     const { data } = await getServiceClient().from("settings").select("value").eq("key", "yt_mirror_alive_ms").maybeSingle();
     const at = Number((data as { value?: string } | null)?.value) || 0;
-    return NextResponse.json({ ok: true, alive: at > 0 && Date.now() - at < YT_MIRROR_FRESH_MS, at }, { headers: { "Cache-Control": "public, max-age=10" } });
+    return NextResponse.json({ ok: true, alive: at > 0 && Date.now() - at < YT_MIRROR_FRESH_MS, at }, { headers: { "Cache-Control": "public, max-age=10, s-maxage=10" } });
   } catch {
     return NextResponse.json({ ok: false, alive: false, at: 0 }, { headers: { "Cache-Control": "no-store" } });
   }
