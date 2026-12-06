@@ -10,7 +10,7 @@ import { splitChatBody, type ChatEmoji } from "@/lib/liveChatEmoji";
 export const EMOJI_INLINE_EM = 2;
 export const EMOJI_ONLY_EM = 2;
 
-export function ChatBodyView({ body, emojis, scale = 1 }: { body: string; emojis: Map<string, ChatEmoji>; scale?: number }) {
+export function ChatBodyView({ body, emojis, scale = 1, ytMap }: { body: string; emojis: Map<string, ChatEmoji>; scale?: number; ytMap?: Record<string, string> }) {
   const parts = splitChatBody(body);
   const shown = parts.filter((p) => p.type === "emoji" && emojis.get(p.id)?.on);
   const onlyEmoji = shown.length > 0 && parts.every((p) => (p.type === "emoji" ? Boolean(emojis.get(p.id)?.on) : !p.text.trim()));
@@ -18,7 +18,7 @@ export function ChatBodyView({ body, emojis, scale = 1 }: { body: string; emojis
   return (
     <>
       {parts.map((p, i) => {
-        if (p.type === "text") return onlyEmoji ? null : <span key={i}>{p.text}</span>;
+        if (p.type === "text") return onlyEmoji ? null : (ytMap && /:[A-Za-z0-9_\-]{1,60}:/.test(p.text) ? <YtChatBody key={i} body={p.text} map={ytMap} /> : <span key={i}>{p.text}</span>);
         const e = emojis.get(p.id);
         if (!e || !e.on) return <span key={i}>:{p.name}:</span>;
         return (

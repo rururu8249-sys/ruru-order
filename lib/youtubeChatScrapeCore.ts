@@ -136,3 +136,14 @@ export function emojisFromPage(html: string): Record<string, string> {
   }
   return out;
 }
+
+/** 유튜브 기본 이모지 묶음(누구나 쓰는 것) — 다른 채널 멤버 전용 이모지는 손님 고르기에서 뺌 */
+export const YT_STANDARD_EMOJI_OWNER = "UCkszU2WH9gy1mb0dV-11UJg/";
+/** [2026-12-07 01:17 사장님 「종류가 많으니 탭으로 정렬」] 고르기 탭: 얼굴 / 손·몸 / 동물·물건 */
+export type YtEmojiTab = "face" | "body" | "etc";
+export function ytEmojiTabOf(name: string): YtEmojiTab {
+  const n = String(name || "").replace(/^:|:$/g, "");
+  if (n.startsWith("face-")) return "face";
+  if (/^(hand|body|person|eyes|text)-/.test(n)) return "body";
+  return "etc";
+}

@@ -48,6 +48,7 @@ import { invalidateProductIntroCatalog, loadProductIntroCatalog } from "@/lib/pr
 import { useLiveGreeting } from "@/lib/useLiveGreeting";
 import { useLiveResume } from "@/lib/useLiveResume";
 import { ChatBodyView, YtChatBody, emojiMapOf } from "@/components/customer/ChatBodyView";
+import { ytEmojiTabOf, type YtEmojiTab } from "@/lib/youtubeChatScrapeCore";
 import { ChatProductPicker } from "@/components/customer/ChatProductPicker";
 import { widgetTargetKey } from "@/lib/widgetProductLibrary";
 import type { ChatProductSelection } from "@/lib/liveChatProductCommand";
@@ -544,11 +545,12 @@ export default function LiveWatchView(props: Props) {
   // [2026-11-10] 이모티콘 — 입력칸 오른쪽 웃는 얼굴(쓸 수 있는 손님만) → 키보드 자리에 이모티콘 판
   const emojiItems = useMemo(() => chat?.emojis ?? [], [chat?.emojis]);
   const emojiMap = useMemo(() => emojiMapOf(emojiItems), [emojiItems]);
+  const canEmoji = Boolean(chat?.canEmoji) && emojiItems.length > 0;
   // [2026-12-07 사장님 「유튜브 아이콘이 글씨로 나와」] 유튜브에서 가져온 글이 있을 때만 유튜브 그림 이모지 표를 받음(처음 + 2분마다)
   //   화면에 나온 유튜브 글 속 :이름: 중 아직 그림이 없는 것만 서버에 물음(처음 연 순간 이모지 목록 전체가 서버에 미리 모여 있음)
   const ytEmojiNames = useMemo(() => {
     const set = new Set<string>();
-    for (const m of chat?.messages ?? []) if (m.badge !== "bot" && (m.botRef || "").startsWith("yt:")) for (const x of String(m.body || "").match(/:[A-Za-z0-9_\-]{1,60}:/g) || []) set.add(x);
+    for (const m of chat?.messages ?? []) if (m.badge !== "bot") for (const x of String(m.body || "").match(/:[A-Za-z0-9_\-]{1,60}:/g) || []) set.add(x);
     return Array.from(set).sort().join(",");
   }, [chat?.messages]);
   const [ytEmojiMap, setYtEmojiMap] = useState<Record<string, string>>({});
@@ -569,7 +571,21 @@ export default function LiveWatchView(props: Props) {
     }, 600);
     return () => window.clearTimeout(t);
   }, [ytEmojiNames, ytEmojiRetryTick]);
-  const canEmoji = Boolean(chat?.canEmoji) && emojiItems.length > 0;
+  // [2026-12-07 01:17 사장님 「손님들도 그 이모지를 쓸 수 있게 · 탭으로 정렬」] 유튜브 기본 이모지 고르기 목록(순서·그림) — 처음 한 번
+  const [ytPicker, setYtPicker] = useState<Array<{ name: string; url: string }>>([]);
+  useEffect(() => {
+    let stop = false;
+    void fetch("/api/live-chat/emoji?yt=1&picker=1").then((r) => r.json()).then((j) => {
+      if (stop || !j?.ok || !Array.isArray(j.picker)) return;
+      const list = (j.picker as Array<{ name?: unknown; url?: unknown }>).filter((x) => typeof x?.name === "string" && typeof x?.url === "string").map((x) => ({ name: String(x.name), url: String(x.url) }));
+      setYtPicker(list);
+      if (list.length) setYtEmojiMap((prev) => ({ ...Object.fromEntries(list.map((x) => [x.name, x.url])), ...prev }));
+    }).catch(() => {});
+    return () => { stop = true; };
+  }, []);
+  const canPickEmoji = canEmoji || ytPicker.length > 0;
+  const [emojiTab, setEmojiTab] = useState<"ruru" | YtEmojiTab>("ruru");
+  const shownEmojiTab: "ruru" | YtEmojiTab = !canEmoji && emojiTab === "ruru" ? "face" : emojiTab;
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [emojiSearchWord, setEmojiSearchWord] = useState("");
   // [2026-11-13] 이모티콘은 입력칸 안 글 사이에 그림으로(여러 개·최대 5개) — 글은 «:이름:» 표식 그대로
@@ -594,6 +610,16 @@ export default function LiveWatchView(props: Props) {
     el.insertEmoji(e, cut);
     if (replaceTrigger) setEmojiSearchWord("");
   };
+  // [2026-12-07] 유튜브 이모지 넣기 — 입력칸엔 그림, 보내는 글엔 «:이름:»(유튜브와 같은 이름 → 사이트·관리자 화면 모두 그림)
+  const selectYtEmoji = (x: { name: string; url: string }) => {
+    if (sending) return;
+    const el = inputRef.current;
+    if (!el) return;
+    if (draft.length + x.name.length > LIVE_CHAT_MAX_LEN) { setComposeHint("글이 너무 길어요."); return; }
+    if ((draft.match(/:[A-Za-z0-9_\-]{1,60}:/g) || []).length >= 10) { setComposeHint("유튜브 이모지는 한 번에 10개까지예요."); return; }
+    setComposeHint("");
+    el.insertEmoji({ id: "yt" + x.name, name: x.name.replace(/^:|:$/g, ""), url: x.url });
+  };
   // Recommendations replace their trigger; the selected image stays separate from typed text.
   const [suggestHiddenFor, setSuggestHiddenFor] = useState("");
   const typedWord = canEmoji && (composeOpen || isDesktop) ? lastTypedWord(beforeCaretText) : "";
@@ -613,7 +639,7 @@ export default function LiveWatchView(props: Props) {
   const composingRef = useRef(false);
   const openCompose = (withEmoji: boolean) => {
     if (withEmoji) inputRef.current?.blur();
-    setEmojiOpen(withEmoji && canEmoji); setComposeHint(""); if (!isDesktop) setComposeOpen(true);
+    setEmojiOpen(withEmoji && canPickEmoji); setComposeHint(""); if (!isDesktop) setComposeOpen(true);
   };
   useEffect(() => { if (!composeHint) return; const t = window.setTimeout(() => setComposeHint(""), 2500); return () => window.clearTimeout(t); }, [composeHint]);
   const [sending, setSending] = useState(false);
@@ -1366,9 +1392,9 @@ export default function LiveWatchView(props: Props) {
                   } : undefined}
                   onCompositionStart={() => { composingRef.current = true; }}
                   onCompositionEnd={() => { composingRef.current = false; }}
-                  style={{ padding: canEmoji ? "0 4px 0 16px" : "0 16px" }}
+                  style={{ padding: canPickEmoji ? "0 4px 0 16px" : "0 16px" }}
                 />
-                {canEmoji ? (
+                {canPickEmoji ? (
                   <button
                     type="button"
                     aria-label={emojiOpen ? (isDesktop ? "이모티콘 닫기" : "키보드") : "이모티콘"}
@@ -1387,11 +1413,26 @@ export default function LiveWatchView(props: Props) {
                 {sending ? "보내는 중" : "보내기"}
               </button>
             </div>
-            {emojiOpen && canEmoji ? (
+            {emojiOpen && canPickEmoji ? (
               <div data-emoji-drawer style={{ margin: isDesktop ? "8px 0 0" : "12px -16px 0", borderTop: "1px solid #E5E5E5", background: "#FFFFFF", borderRadius: "12px", overflow: "hidden" }}>
+                {/* [2026-12-07] 이모티콘 탭 — 루루(가게 이모티콘, 쓸 수 있는 손님만) · 유튜브 얼굴 · 손·몸 · 동물·물건 */}
+                {ytPicker.length > 0 ? (
+                  <div role="tablist" aria-label="이모티콘 종류" style={{ display: "flex", gap: "6px", padding: "8px 12px 0", overflowX: "auto" }}>
+                    {([...(canEmoji ? [["ruru", "루루"]] : []), ["face", "얼굴"], ["body", "손·몸"], ["etc", "동물·물건"]] as Array<["ruru" | YtEmojiTab, string]>).map(([k, label]) => (
+                      <button key={k} type="button" role="tab" aria-selected={shownEmojiTab === k} onClick={() => setEmojiTab(k)}
+                        style={{ flexShrink: 0, height: "36px", padding: "0 14px", borderRadius: "9999px", border: "none", fontSize: "14px", fontWeight: 700, cursor: "pointer", background: shownEmojiTab === k ? "#111111" : "#F5F5F5", color: shownEmojiTab === k ? "#FFFFFF" : "#39393B" }}>{label}</button>
+                    ))}
+                  </div>
+                ) : null}
                 <div data-live-scroll="1" style={{ height: "min(232px, 35dvh)", overflowY: "auto", overscrollBehavior: "contain", padding: "8px 12px calc(12px + env(safe-area-inset-bottom))", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(60px, 1fr))", gap: "4px", alignContent: "start" }}>
+                  {shownEmojiTab !== "ruru" ? ytPicker.filter((x) => ytEmojiTabOf(x.name) === shownEmojiTab).map((x) => (
+                    <button key={x.name} type="button" onClick={() => selectYtEmoji(x)} aria-label={`유튜브 이모지 ${x.name}`} title={x.name} style={{ height: "60px", border: "none", borderRadius: "12px", background: "transparent", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 }}>
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img src={x.url} alt="" draggable={false} referrerPolicy="no-referrer" style={{ width: "40px", height: "40px", objectFit: "contain" }} />
+                    </button>
+                  )) : null}
                   {/* 쓰다 만 낱말이 있으면 맨 위에 어울리는 것부터(카톡 이모티콘 «검색»처럼) */}
-                  {pickerSuggests.length > 0 ? (
+                  {shownEmojiTab === "ruru" && pickerSuggests.length > 0 ? (
                     <>
                       <div style={{ gridColumn: "1 / -1", fontSize: "13px", fontWeight: 600, color: "#707072", padding: "2px 4px 0" }}>「{pickerWord}」 어울리는 이모티콘</div>
                       {pickerSuggests.map((e) => (
@@ -1403,12 +1444,12 @@ export default function LiveWatchView(props: Props) {
                       <div style={{ gridColumn: "1 / -1", fontSize: "13px", fontWeight: 600, color: "#707072", padding: "6px 4px 0" }}>전체</div>
                     </>
                   ) : null}
-                  {emojiItems.map((e) => (
+                  {shownEmojiTab === "ruru" ? emojiItems.map((e) => (
                     <button key={e.id} type="button" onClick={() => selectEmoji(e)} aria-label={`이모티콘 ${e.name}`} title={e.name} style={{ height: "60px", border: "none", borderRadius: "12px", background: "transparent", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 }}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={e.url} alt="" draggable={false} style={{ width: "48px", height: "48px", objectFit: "contain" }} />
                     </button>
-                  ))}
+                  )) : null}
                 </div>
               </div>
             ) : null}
@@ -1811,7 +1852,7 @@ export default function LiveWatchView(props: Props) {
                   {/* [2026-12-06] 유튜브 채팅에서 가져온 글 — 닉네임 옆 작은 유튜브 표시(사이트 손님 글과 구분) */}
                   {fromYoutube ? <svg role="img" aria-label="유튜브 채팅" width="15" height="11" viewBox="0 0 15 11" style={{ display: "inline-block", marginLeft: "5px", verticalAlign: "-1px" }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg> : null}
                   {botProduct ? <ChatProductThumb src={chatProductPhoto(props.items, botProduct)} name="안내 상품 사진" /> : null}
-                  <span style={{ marginLeft: m.badge || fromYoutube ? "4px" : "8px", color: "#FFFFFF" /* 글은 유튜브처럼 늘 흰색 — 연한 색 글은 밝은 배경에서 안 읽힘(12:49), 닉네임만 사람 색 */ }}>{fromYoutube ? <YtChatBody body={m.body} map={ytEmojiMap} /> : <ChatBodyView body={m.body} emojis={emojiMap} />}</span>
+                  <span style={{ marginLeft: m.badge || fromYoutube ? "4px" : "8px", color: "#FFFFFF" /* 글은 유튜브처럼 늘 흰색 — 연한 색 글은 밝은 배경에서 안 읽힘(12:49), 닉네임만 사람 색 */ }}>{fromYoutube ? <YtChatBody body={m.body} map={ytEmojiMap} /> : <ChatBodyView body={m.body} emojis={emojiMap} ytMap={ytEmojiMap} />}</span>
                   {botProduct ? (
                     <span style={{ display: "inline", marginLeft: "6px", color: "inherit", fontSize: "1em", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: "3px", whiteSpace: "nowrap" }}>‹ 담기</span>
                   ) : null}
@@ -1891,7 +1932,7 @@ export default function LiveWatchView(props: Props) {
                 <button type="button" onClick={() => openCompose(false)} style={{ flex: 1, minWidth: 0, height: "100%", border: "none", background: "transparent", color: "#AAAAAA", fontSize: "14px", fontWeight: 500, fontFamily: "inherit", cursor: "pointer", display: "inline-flex", alignItems: "center", padding: canEmoji ? "0 0 0 16px" : "0 16px", textAlign: "left", whiteSpace: "nowrap", overflow: "hidden" }}>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>채팅하기…</span>
                 </button>
-                {canEmoji ? (
+                {canPickEmoji ? (
                   <button type="button" onClick={() => openCompose(true)} aria-label="이모티콘" style={{ flexShrink: 0, width: "44px", height: "100%", border: "none", background: "transparent", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", padding: 0 }}>
                     <IconSmile color="#FFFFFF" />
                   </button>

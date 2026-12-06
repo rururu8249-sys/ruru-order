@@ -6,7 +6,7 @@ import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
 import { extractVideoId, getServiceClient, readSetting, writeSetting } from "@/lib/youtube";
 import { parseYtTestWatch, ytTestWatchActive, YT_TEST_BROADCAST_ID, YT_TEST_WATCH_KEY } from "@/lib/ytTestWatch";
 import { mergeEmojiMap, scrapeStep } from "@/lib/youtubeChatScrape";
-import { emojiImagesOf } from "@/lib/youtubeChatScrapeCore";
+import { emojiImagesOf, YT_STANDARD_EMOJI_OWNER } from "@/lib/youtubeChatScrapeCore";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -118,7 +118,14 @@ export async function POST(request: NextRequest) {
     const add: Record<string, string> = {};
     for (const e of list) emojiImagesOf([{ emoji: e as never }], add);
     await mergeEmojiMap(sb, add);
-    return NextResponse.json({ ok: true, saved: Object.keys(add).length });
+    // 손님 고르기 목록 = 유튜브 기본 묶음만, 유튜브 고르기 순서 그대로
+    const picker: string[] = [];
+    for (const e of list as Array<{ emojiId?: unknown; shortcuts?: unknown }>) {
+      const name = Array.isArray(e?.shortcuts) ? String(e.shortcuts[0] || "") : "";
+      if (String(e?.emojiId || "").startsWith(YT_STANDARD_EMOJI_OWNER) && add[name] && !picker.includes(name)) picker.push(name);
+    }
+    if (picker.length) await writeSetting(sb, "yt_emoji_picker", JSON.stringify(picker));
+    return NextResponse.json({ ok: true, saved: Object.keys(add).length, picker: picker.length });
   }
   if (body.action === "stop") {
     await writeSetting(sb, YT_TEST_WATCH_KEY, JSON.stringify({ videoUrl: "", until: 0 }));

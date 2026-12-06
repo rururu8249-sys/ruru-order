@@ -16,6 +16,14 @@ export async function GET(request: NextRequest) {
       const { data } = await sb.from("settings").select("value").eq("key", "yt_emoji_map").maybeSingle();
       let map: Record<string, string> = {};
       try { map = JSON.parse(String((data as { value?: string } | null)?.value || "{}")) || {}; } catch { map = {}; }
+      // [2026-12-07] ?picker=1 → 손님 이모티콘 고르기용 유튜브 기본 이모지(순서·그림)
+      if (request.nextUrl.searchParams.get("picker") === "1") {
+        const { data: pk } = await sb.from("settings").select("value").eq("key", "yt_emoji_picker").maybeSingle();
+        let names: string[] = [];
+        try { names = JSON.parse(String((pk as { value?: string } | null)?.value || "[]")) || []; } catch { names = []; }
+        const picker = names.filter((n) => typeof n === "string" && map[n]).slice(0, 300).map((n) => ({ name: n, url: map[n] }));
+        return NextResponse.json({ ok: true, picker }, { headers: { "Cache-Control": "public, max-age=300" } });
+      }
       // 화면에 실제로 나온 이름만(?n=:a:,:b:) — 표 전체(수백 개)를 폰에 다 내려보내지 않게
       const want = String(request.nextUrl.searchParams.get("n") || "").split(",").map((x) => x.trim()).filter((x) => /^:[A-Za-z0-9_\-]{1,60}:$/.test(x)).slice(0, 200);
       const picked: Record<string, string> = {};
