@@ -14,6 +14,7 @@ import { CONTACT_TYPE_SHORT, adminChatTarget } from "@/lib/shopInfo";
 import { useShopInfo } from "@/lib/useShopInfo";
 import { showAdminToast } from "@/lib/adminToast";
 import AdminLiveSidebarPresence from "./AdminLiveSidebarPresence";
+import AdminLiveSidebarYtChat from "./AdminLiveSidebarYtChat";
 import AutoTestOrderSettings from "./AutoTestOrderSettings";
 
 type Props = {
@@ -239,6 +240,7 @@ export default function AdminLiveSidebar({
 
         {/* [2026-08-29 사장님 요청] 실시간 접속자 — 사이드바에서 바로 보이게 */}
         <AdminLiveSidebarPresence onOpenVisitStats={() => { onOpenVisitStats?.(); onCloseNav?.(); }} />
+        <AdminLiveSidebarYtChat />
 
         {/* [2026-09-08] 늘 쓰는 것 — 카톡 문의 · 카드결제 (알림음은 설정 › 알림음) */}
         <section className="mt-3 shrink-0">
