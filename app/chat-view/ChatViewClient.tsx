@@ -121,7 +121,12 @@ export default function ChatViewClient() {
     const load = async () => {
       const { data } = await supabase.from("broadcasts").select("*").eq("status", "ON").order("started_at", { ascending: false }).limit(5);
       if (!alive) return;
-      const row = ((data ?? []) as Array<Record<string, unknown>>).find((r) => r.is_deleted !== true);
+      let row = ((data ?? []) as Array<Record<string, unknown>>).find((r) => r.is_deleted !== true);
+      // [2026-12-07] 진짜 방송이 없고 주소에 ?yttest=1 이면 관리자 시험 방송(서버가 관리자 로그인 확인) — 주문서 화면과 같은 방식
+      if (!row && new URLSearchParams(window.location.search).get("yttest") === "1") {
+        try { const j = await (await fetch("/api/youtube/chat-test?broadcast=1", { cache: "no-store" })).json(); if (j?.ok && j.broadcast) row = j.broadcast as Record<string, unknown>; } catch { /* 평소대로 */ }
+        if (!alive) return;
+      }
       setLoaded(true);
       if (!row) { setBc(null); return; }
       const next: Bc = {
