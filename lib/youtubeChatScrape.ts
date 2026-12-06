@@ -7,14 +7,14 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceClient, readSetting, writeSetting, extractVideoId } from "@/lib/youtube";
 import { handleItems, YT_MIRROR_ALIVE_KEY } from "@/lib/youtubeChatMirror";
-import { parseGetLiveChat, parseLiveChatPage, scrapeWaitMs } from "@/lib/youtubeChatScrapeCore";
+import { emojisFromPage, parseGetLiveChat, parseLiveChatPage, scrapeWaitMs } from "@/lib/youtubeChatScrapeCore";
 import { parseYtTestWatch, ytTestWatchActive, YT_TEST_BROADCAST_ID, YT_TEST_WATCH_KEY } from "@/lib/ytTestWatch";
 
 const K_LOCK = "yt_scrape_lock_until";
 const K_STATE = "yt_scrape_state";
 export const YT_SCRAPE_ALIVE_KEY = "yt_scrape_alive_ms";
 export const YT_SCRAPE_LAST_KEY = "yt_scrape_last";
-/** 유튜브 전용 그림 이모지 :이름: → 그림 주소(가져올 때 모음, 최대 400개) */
+/** 유튜브 전용 그림 이모지 :이름: → 그림 주소(채팅 화면 이모지 목록 전체 + 가져올 때 모음, 최대 1,500개) */
 export const YT_EMOJI_MAP_KEY = "yt_emoji_map";
 const BOT_CHANNEL_KEY = "chat_order_bot_channel_id";
 
@@ -36,7 +36,7 @@ function readState(raw: string): State | null {
 }
 
 /** 채팅 화면을 열어 이어 읽기 표를 새로 받음 */
-async function openChatPage(videoId: string): Promise<{ ok: boolean; info?: ReturnType<typeof parseLiveChatPage>; reason?: string }> {
+async function openChatPage(videoId: string): Promise<{ ok: boolean; info?: ReturnType<typeof parseLiveChatPage>; reason?: string; emojis?: Record<string, string> }> {
   try {
     const res = await fetchWithTimeout(`https://www.youtube.com/live_chat?is_popout=1&v=${encodeURIComponent(videoId)}`, { headers: HEADERS }, 10_000);
     if (!res.ok) return { ok: false, reason: `채팅 화면 ${res.status}` };
@@ -44,8 +44,21 @@ async function openChatPage(videoId: string): Promise<{ ok: boolean; info?: Retu
     const info = parseLiveChatPage(html);
     if (info.replay) return { ok: false, reason: "다시보기(방송 끝)" };
     if (!info.continuation || !info.clientVersion) return { ok: false, reason: /consent|unusual traffic|not a robot|로봇/i.test(html) ? "유튜브가 막음(봇 확인)" : "채팅을 못 찾음 — 지금 라이브 중이 아니거나 비공개 영상(비공개는 로그인 없이 못 읽음 · 일부 공개는 됨)" };
-    return { ok: true, info };
+    return { ok: true, info, emojis: emojisFromPage(html) };
   } catch (e: any) { return { ok: false, reason: "채팅 화면 열기 실패: " + String(e?.message || e) }; }
+}
+
+/** 유튜브 그림 이모지 표에 새 것만 더해 저장(최대 1,500개 — 채팅 화면 목록 전체가 들어가도록) */
+async function mergeEmojiMap(sb: SupabaseClient, add: Record<string, string>): Promise<void> {
+  if (!Object.keys(add).length) return;
+  try {
+    let map: Record<string, string> = {};
+    try { map = JSON.parse((await readSetting(sb, YT_EMOJI_MAP_KEY)) || "{}") || {}; } catch { map = {}; }
+    if (!Object.keys(add).some((k) => map[k] !== add[k])) return;
+    const merged = { ...map, ...add };
+    const keys = Object.keys(merged);
+    await writeSetting(sb, YT_EMOJI_MAP_KEY, JSON.stringify(keys.length > 1500 ? Object.fromEntries(keys.slice(keys.length - 1500).map((k) => [k, merged[k]])) : merged));
+  } catch { /* 다음에 */ }
 }
 
 /** 유튜브가 지운 글 → 사이트에서도 숨김(기존 숨김과 같은 칸 → 모든 화면에서 사라짐) */
@@ -95,6 +108,7 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
       const sinceMs = st && st.videoId === videoId ? st.sinceMs : Date.now() - 60_000;
       st = { videoId, apiKey: p.info.apiKey, clientVersion: p.info.clientVersion, continuation: p.info.continuation, sinceMs };
       await writeSetting(sb, K_STATE, JSON.stringify(st));
+      await mergeEmojiMap(sb, p.emojis || {}); // 처음 열 때 이모지 목록 전체를 미리
     }
     const botChannelId = (await readSetting(sb, BOT_CHANNEL_KEY)).trim();
     const ctx = { broadcastId, chatId: "web:" + videoId, botChannelId, sinceMs: st.sinceMs };
@@ -128,7 +142,8 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
       fails = 0;
       const json: any = await res.json().catch(() => null);
       const b = parseGetLiveChat(json);
-      Object.assign(emojiSeen, b.emojis);
+      // 새 그림 이모지는 그 자리에서 바로 저장(회차 끝까지 기다리면 손님 화면에 최대 54초 글씨로 보임)
+      if (Object.keys(b.emojis).some((k) => emojiSeen[k] !== b.emojis[k])) { Object.assign(emojiSeen, b.emojis); await mergeEmojiMap(sb, b.emojis); }
       okPolls += 1;
       received += b.items.length;
       if (b.items.length) {
@@ -146,19 +161,6 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
       await sleep(wait);
     }
     const lagMs = lagN ? Math.round(lagSum / lagN) : null;
-    if (Object.keys(emojiSeen).length) {
-      try {
-        let map: Record<string, string> = {};
-        try { map = JSON.parse((await readSetting(sb, YT_EMOJI_MAP_KEY)) || "{}") || {}; } catch { map = {}; }
-        const fresh = Object.keys(emojiSeen).filter((k) => map[k] !== emojiSeen[k]);
-        if (fresh.length) {
-          const merged = { ...map, ...emojiSeen };
-          const keys = Object.keys(merged);
-          const trimmed = keys.length > 400 ? Object.fromEntries(keys.slice(keys.length - 400).map((k) => [k, merged[k]])) : merged;
-          await writeSetting(sb, YT_EMOJI_MAP_KEY, JSON.stringify(trimmed));
-        }
-      } catch { /* 그림 표는 다음에 */ }
-    }
     await writeSetting(sb, YT_SCRAPE_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), ok: okPolls > 0, polls, received, inserted, hidden, lagMs, reason: okPolls > 0 ? "" : reason }));
     await writeSetting(sb, K_LOCK, "0");
     return { ok: okPolls > 0, polls, received, inserted, hidden, lagMs, reason: okPolls > 0 ? undefined : reason };

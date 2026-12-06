@@ -545,16 +545,30 @@ export default function LiveWatchView(props: Props) {
   const emojiItems = useMemo(() => chat?.emojis ?? [], [chat?.emojis]);
   const emojiMap = useMemo(() => emojiMapOf(emojiItems), [emojiItems]);
   // [2026-12-07 사장님 「유튜브 아이콘이 글씨로 나와」] 유튜브에서 가져온 글이 있을 때만 유튜브 그림 이모지 표를 받음(처음 + 2분마다)
-  const hasYtChat = useMemo(() => (chat?.messages ?? []).some((m) => m.badge !== "bot" && (m.botRef || "").startsWith("yt:")), [chat?.messages]);
+  //   화면에 나온 유튜브 글 속 :이름: 중 아직 그림이 없는 것만 서버에 물음(처음 연 순간 이모지 목록 전체가 서버에 미리 모여 있음)
+  const ytEmojiNames = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of chat?.messages ?? []) if (m.badge !== "bot" && (m.botRef || "").startsWith("yt:")) for (const x of String(m.body || "").match(/:[A-Za-z0-9_\-]{1,60}:/g) || []) set.add(x);
+    return Array.from(set).sort().join(",");
+  }, [chat?.messages]);
   const [ytEmojiMap, setYtEmojiMap] = useState<Record<string, string>>({});
+  const [ytEmojiRetryTick, setYtEmojiRetryTick] = useState(0);
+  const ytAskedRef = useRef<Set<string>>(new Set());
+  const ytRetryRef = useRef<Map<string, number>>(new Map());
   useEffect(() => {
-    if (!hasYtChat) return;
-    let stop = false;
-    const load = () => { void fetch("/api/live-chat/emoji?yt=1").then((r) => r.json()).then((j) => { if (!stop && j?.ok && j.map && typeof j.map === "object") setYtEmojiMap(j.map); }).catch(() => {}); };
-    load();
-    const t = window.setInterval(() => { if (document.visibilityState === "visible") load(); }, 120_000);
-    return () => { stop = true; window.clearInterval(t); };
-  }, [hasYtChat]);
+    const missing = ytEmojiNames ? ytEmojiNames.split(",").filter((n) => !ytAskedRef.current.has(n)) : [];
+    if (!missing.length) return;
+    const t = window.setTimeout(() => {
+      missing.forEach((n) => ytAskedRef.current.add(n));
+      void fetch("/api/live-chat/emoji?yt=1&n=" + encodeURIComponent(missing.slice(0, 200).join(","))).then((r) => r.json()).then((j) => {
+        if (j?.ok && j.map && typeof j.map === "object") setYtEmojiMap((prev) => ({ ...prev, ...j.map }));
+        // 표에 아직 없던 이름(방금 처음 나온 이모지)은 4초 뒤 다시 — 3번까지(그냥 :글자: 를 쓴 경우 끝없이 묻지 않게)
+        const notFound = missing.filter((n) => !(j?.map && j.map[n]) && (ytRetryRef.current.get(n) || 0) < 3);
+        if (notFound.length) window.setTimeout(() => { notFound.forEach((n) => { ytAskedRef.current.delete(n); ytRetryRef.current.set(n, (ytRetryRef.current.get(n) || 0) + 1); }); setYtEmojiRetryTick((x) => x + 1); }, 4_000);
+      }).catch(() => { missing.forEach((n) => ytAskedRef.current.delete(n)); });
+    }, 600);
+    return () => window.clearTimeout(t);
+  }, [ytEmojiNames, ytEmojiRetryTick]);
   const canEmoji = Boolean(chat?.canEmoji) && emojiItems.length > 0;
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [emojiSearchWord, setEmojiSearchWord] = useState("");

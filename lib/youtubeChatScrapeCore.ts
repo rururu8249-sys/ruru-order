@@ -108,3 +108,31 @@ export function scrapeWaitMs(timeoutMs: number): number {
   if (!Number.isFinite(t) || t <= 0) return 1500;
   return Math.max(1000, Math.min(2000, t));
 }
+
+/** [2026-12-07 01:10 사장님 「하나하나 분석해서 미리 다 적용」] 채팅 화면 HTML 안의 «이모지 고르기 목록» 전체에서
+ *  유튜브 전용 그림 이모지(:이름: → 그림 주소)를 한 번에 모음 → 처음 쓰이는 이모지도 바로 그림으로. 기본 유니코드 이모지는 글자 그대로라 제외 */
+export function emojisFromPage(html: string): Record<string, string> {
+  const out: Record<string, string> = {};
+  const s = String(html || "");
+  let from = 0;
+  for (let guard = 0; guard < 5000; guard += 1) {
+    const at = s.indexOf('{"emojiId":', from);
+    if (at < 0) break;
+    // 중괄호 짝 맞춰 객체 하나 잘라 읽기(문자열 안 괄호 무시)
+    let depth = 0, inStr = false, esc = false, end = -1;
+    for (let i = at; i < s.length && i < at + 8000; i += 1) {
+      const ch = s[i];
+      if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+      if (ch === '"') inStr = true;
+      else if (ch === "{") depth += 1;
+      else if (ch === "}") { depth -= 1; if (depth === 0) { end = i; break; } }
+    }
+    from = at + 10;
+    if (end < 0) continue;
+    try {
+      const e = JSON.parse(s.slice(at, end + 1));
+      emojiImagesOf([{ emoji: e }], out);
+    } catch { /* 이상한 덩어리 무시 */ }
+  }
+  return out;
+}

@@ -16,7 +16,11 @@ export async function GET(request: NextRequest) {
       const { data } = await sb.from("settings").select("value").eq("key", "yt_emoji_map").maybeSingle();
       let map: Record<string, string> = {};
       try { map = JSON.parse(String((data as { value?: string } | null)?.value || "{}")) || {}; } catch { map = {}; }
-      return NextResponse.json({ ok: true, map }, { headers: { "Cache-Control": "public, max-age=60" } });
+      // 화면에 실제로 나온 이름만(?n=:a:,:b:) — 표 전체(수백 개)를 폰에 다 내려보내지 않게
+      const want = String(request.nextUrl.searchParams.get("n") || "").split(",").map((x) => x.trim()).filter((x) => /^:[A-Za-z0-9_\-]{1,60}:$/.test(x)).slice(0, 200);
+      const picked: Record<string, string> = {};
+      for (const k of want) if (map[k]) picked[k] = map[k];
+      return NextResponse.json({ ok: true, map: picked }, { headers: { "Cache-Control": "no-store" } });
     }
     const setting = await readEmojiSetting(sb);
     const items = setting.items.filter((e) => e.on).map((e) => ({ id: e.id, name: e.name, url: e.url, on: true, ...(Array.isArray(e.keywords) ? { keywords: e.keywords } : {}) }));

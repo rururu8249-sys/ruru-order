@@ -3,7 +3,7 @@
 //   ④ 유튜브가 막으면 ok:false(→ 예비로) ⑤ 공식 API 로 이미 들어온 같은 글은 또 안 넣음
 import assert from "node:assert/strict";
 import { createUiLoader } from "./admin-ui-test-loader.mjs";
-import { parseLiveChatPage, parseGetLiveChat, runsToText, scrapeWaitMs } from "../lib/youtubeChatScrapeCore.ts";
+import { parseLiveChatPage, parseGetLiveChat, runsToText, scrapeWaitMs, emojisFromPage } from "../lib/youtubeChatScrapeCore.ts";
 import { mirrorChatRowFromApi } from "../lib/youtubeChatMirrorCore.ts";
 
 // ① 채팅 화면
@@ -39,6 +39,10 @@ assert.equal(b.ended, false);
 const be = parseGetLiveChat(resp([text("w9", "@랑쥐효니", "UC8", "2026-12-06T12:00:09Z", [{ text: "ㅠ" }, { emoji: { emojiId: "UCx/a", shortcuts: [":face-purple-crying:"], isCustomEmoji: true, image: { thumbnails: [{ url: "https://yt3.ggpht.com/small" }, { url: "https://yt3.ggpht.com/big" }] } } }, { emoji: { emojiId: "😍", shortcuts: [":heart_eyes:"], image: { thumbnails: [{ url: "https://x.example.com/no" }] } } }])]));
 assert.equal(be.items[0].snippet.displayMessage, "ㅠ:face-purple-crying:😍");
 assert.deepEqual(be.emojis, { ":face-purple-crying:": "https://yt3.ggpht.com/big" }, "기본 이모지·이상한 주소는 표에 안 넣음");
+// 채팅 화면의 이모지 고르기 목록 전체를 미리 — 유튜브 그림만, 문자열 안 괄호·따옴표 무시
+const pageEmoji = '<script>var x = {"emojis":[{"emojiId":"UCkszU/a","shortcuts":[":face-purple-crying:"],"searchTerms":["cry {sad}"],"image":{"thumbnails":[{"url":"https://yt3.ggpht.com/a=w24"},{"url":"https://yt3.ggpht.com/a=w48"}]},"isCustomEmoji":true},{"emojiId":"😀","shortcuts":[":grinning:"],"image":{"thumbnails":[{"url":"https://www.youtube.com/s/x.svg"}]}},{"emojiId":"UCkszU/b","shortcuts":[":hand-pink-waving:"],"image":{"thumbnails":[{"url":"https://yt3.ggpht.com/b\\u003dw48"}]},"isCustomEmoji":true}]};</script>';
+assert.deepEqual(emojisFromPage(pageEmoji), { ":face-purple-crying:": "https://yt3.ggpht.com/a=w48", ":hand-pink-waving:": "https://yt3.ggpht.com/b=w48" });
+assert.deepEqual(emojisFromPage("<html>없음</html>"), {});
 assert.equal(parseGetLiveChat(resp([], "")).ended, true, "이어 읽기 표 없으면 방송 끝");
 assert.equal(parseGetLiveChat({}).ended, true);
 assert.equal(parseGetLiveChat(null).ended, true);
