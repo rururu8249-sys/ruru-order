@@ -51,7 +51,7 @@ export async function isMirrorAlive(sb: SupabaseClient, nowMs = Date.now()): Pro
 }
 
 /** 받은 유튜브 글 묶음 처리 — 채팅 기록 저장 + 사이트 채팅 넣기. 넣은 수를 돌려줌 */
-async function handleItems(sb: SupabaseClient, items: any[], ctx: { broadcastId: string; chatId: string; botChannelId: string; sinceMs: number }): Promise<number> {
+export async function handleItems(sb: SupabaseClient, items: any[], ctx: { broadcastId: string; chatId: string; botChannelId: string; sinceMs: number }): Promise<number> {
   if (!items.length) return 0;
   // ① 채팅 기록(기존 1분 기록기와 같은 모양·같은 글 번호 → 겹치면 무시)
   try {
@@ -65,10 +65,20 @@ async function handleItems(sb: SupabaseClient, items: any[], ctx: { broadcastId:
   if (!rows.length) return 0;
   const { data: already } = await sb.from("live_chat_messages").select("bot_ref").eq("broadcast_id", ctx.broadcastId).in("bot_ref", rows.map((r) => r.ref));
   const seen = new Set(((already || []) as { bot_ref: string | null }[]).map((r) => String(r.bot_ref || "")));
-  const fresh = rows.filter((r, i) => !seen.has(r.ref) && rows.findIndex((x) => x.ref === r.ref) === i);
+  // [2026-12-06] 긁어 오기(화면 주소)와 공식 API 는 같은 글에 다른 번호를 줌 → 방식이 바뀌는 순간 같은 글이 두 번 뜨지 않게
+  //   최근 2분 안에 같은 유튜브 사람(kakao_id)의 같은 글이 «다른 방식»으로 이미 들어왔으면 건너뜀(같은 방식으로 또 쓴 «네 네»는 그대로 넣음)
+  const srcOf = (ref: string) => (ref.startsWith("yt:LCC.") ? "api" : "web");
+  const recentSame = new Set<string>();
+  try {
+    const { data: recent } = await sb.from("live_chat_messages").select("kakao_id, body, bot_ref").eq("broadcast_id", ctx.broadcastId)
+      .in("kakao_id", Array.from(new Set(rows.map((r) => r.kakaoId)))).gte("created_at", new Date(Date.now() - 120_000).toISOString()).limit(500);
+    for (const r of (recent || []) as { kakao_id: string; body: string; bot_ref: string | null }[]) recentSame.add(r.kakao_id + "|" + r.body + "|" + srcOf(String(r.bot_ref || "")));
+  } catch { /* 못 읽으면 글 번호로만 막음 */ }
+  const otherSrc = (r: MirrorChatInsert) => recentSame.has(r.kakaoId + "|" + r.body + "|" + (srcOf(r.ref) === "api" ? "web" : "api"));
+  const fresh = rows.filter((r, i) => !seen.has(r.ref) && !otherSrc(r) && rows.findIndex((x) => x.ref === r.ref) === i);
   if (!fresh.length) return 0;
   const { error } = await sb.from("live_chat_messages").insert(fresh.map((r) => ({
-    broadcast_id: ctx.broadcastId, kakao_id: r.kakaoId, customer_id: null, nickname: r.nickname, body: r.body, bot_ref: r.ref,
+    broadcast_id: ctx.broadcastId, kakao_id: r.kakaoId, customer_id: null, nickname: r.nickname, body: r.body, bot_ref: r.ref, badge: r.badge,
   })));
   return error ? 0 : fresh.length;
 }

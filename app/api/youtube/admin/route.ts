@@ -14,6 +14,7 @@ import {
   clearTestRefreshToken,
 } from "@/lib/youtube";
 import { mirrorUnitsToday, YT_MIRROR_ALIVE_KEY, YT_MIRROR_LAST_KEY } from "@/lib/youtubeChatMirror";
+import { YT_SCRAPE_ALIVE_KEY, YT_SCRAPE_LAST_KEY } from "@/lib/youtubeChatScrape";
 
 export const runtime = "nodejs";
 
@@ -32,6 +33,8 @@ export async function GET(request: NextRequest) {
     const t = await readTestRefreshToken(sb);
     let last: unknown = null;
     try { last = JSON.parse((await readSetting(sb, YT_MIRROR_LAST_KEY)) || "null"); } catch { last = null; }
+    let scrapeLast: unknown = null;
+    try { scrapeLast = JSON.parse((await readSetting(sb, YT_SCRAPE_LAST_KEY)) || "null"); } catch { scrapeLast = null; }
     return NextResponse.json({
       ok: true,
       keys: Boolean(getYoutubeTestClientId()),
@@ -40,6 +43,8 @@ export async function GET(request: NextRequest) {
       aliveAt: Number(await readSetting(sb, YT_MIRROR_ALIVE_KEY)) || 0,
       unitsToday: await mirrorUnitsToday(sb),
       last,
+      scrapeAliveAt: Number(await readSetting(sb, YT_SCRAPE_ALIVE_KEY)) || 0,
+      scrapeLast,
     }, { headers: { "Cache-Control": "no-store" } });
   }
   const status = await getConnectionStatus();

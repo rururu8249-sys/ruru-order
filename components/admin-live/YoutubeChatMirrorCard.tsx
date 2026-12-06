@@ -7,7 +7,10 @@ import { useEffect, useState } from "react";
 import { showAdminToast } from "@/lib/adminToast";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 
-type MirrorStatus = { keys: boolean; connected: boolean; connectedAt: string; aliveAt: number; unitsToday: number; last: { at?: string; mode?: string; received?: number; inserted?: number } | null };
+type MirrorStatus = {
+  keys: boolean; connected: boolean; connectedAt: string; aliveAt: number; unitsToday: number; last: { at?: string; mode?: string; received?: number; inserted?: number } | null;
+  scrapeAliveAt?: number; scrapeLast?: { at?: string; ok?: boolean; received?: number; inserted?: number; hidden?: number; lagMs?: number | null; reason?: string } | null;
+};
 
 const kst = (v: string | number) => new Date(v).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hour12: false });
 
@@ -32,18 +35,29 @@ export default function YoutubeChatMirrorCard() {
     } finally { setBusy(false); }
   };
   const alive = st && st.aliveAt > 0 && Date.now() - st.aliveAt < 120_000;
+  const scrapeAlive = Boolean(st?.scrapeAliveAt && Date.now() - (st.scrapeAliveAt || 0) < 120_000);
+  const sl = st?.scrapeLast || null;
   const pct = st ? Math.min(100, Math.round((st.unitsToday / 10_000) * 100)) : 0;
   return (
     <div className="mt-4 rounded-2xl border border-line bg-surface p-5 shadow-sm">
       <div className="mb-3 flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="text-lg font-black text-ink">유튜브 채팅 → 사이트 채팅</h2>
-          <p className="mt-1 text-xs font-bold text-ink-mute">방송 중 유튜브 손님 글을 사이트 채팅에 「@이름」으로 바로 띄움 · 시험용 연결(다른 구글 계정)로 읽음</p>
+          <p className="mt-1 text-xs font-bold text-ink-mute">방송 중 유튜브 손님 글을 사이트 채팅에 「@이름 · 유튜브」로 바로 띄움 · 채팅 화면 주소로 1~2초마다 읽기(점수 0), 안 되면 시험용 연결로</p>
         </div>
         <span className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-black ${alive ? "bg-ok-bg text-ok-tx" : st?.connected ? "bg-surface-2 text-ink-soft" : "bg-surface-2 text-ink-mute"}`}>
           {!st ? "확인 중..." : alive ? "● 받는 중" : st.connected ? "○ 연결됨 · 방송 대기" : "○ 미연결"}
         </span>
       </div>
+      <div className="mb-3 rounded-2xl border border-line bg-surface-2 p-4 text-xs font-bold leading-5 text-ink-mute">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-sm font-black text-ink">1순위 · 채팅 화면 주소로 읽기</span>
+          <span className={scrapeAlive ? "text-ok-tx" : "text-ink-mute"}>{scrapeAlive ? "● 받는 중" : sl && sl.ok === false ? "○ 안 됨 → 예비로" : "○ 방송 대기"}</span>
+        </div>
+        {sl?.at ? <div>마지막 {kst(sl.at)} · 받은 글 {sl.received ?? 0} · 사이트에 넣은 글 {sl.inserted ?? 0}{sl.lagMs != null ? ` · 평균 ${(sl.lagMs / 1000).toFixed(1)}초 늦게` : ""}{sl.hidden ? ` · 유튜브에서 지운 글 ${sl.hidden}개 숨김` : ""}</div> : <div>방송이 켜지면 1분 안에 시작해요.</div>}
+        {sl && sl.ok === false && sl.reason ? <div className="text-warn-tx">이유: {sl.reason}</div> : null}
+      </div>
+      <div className="mb-2 text-xs font-black text-ink-soft">예비 · 시험용 유튜브 연결(공식 API)</div>
       {st && !st.keys ? (
         <p className="rounded-xl bg-warn-bg px-4 py-3 text-xs font-bold leading-5 text-warn-tx">시험용 키가 아직 없어요. Vercel 환경변수에 YOUTUBE_TEST_CLIENT_ID · YOUTUBE_TEST_CLIENT_SECRET 를 넣고 다시 배포해 주세요.</p>
       ) : (

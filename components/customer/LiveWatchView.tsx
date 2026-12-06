@@ -1753,6 +1753,7 @@ export default function LiveWatchView(props: Props) {
               const canMod = !viewerMode && chat.canModerate && !localLine && !m.deletedByAuthor && !m.privateCommand;
               const canPress = canMod || (!m.deletedByAuthor && !m.privateCommand && Boolean(chat.ownIds?.includes(m.id)));
               const botProduct = m.badge === "bot" && !m.deletedByAuthor ? parseBotRef(m.botRef) : null;
+              const fromYoutube = m.badge !== "bot" && (m.botRef || "").startsWith("yt:");
               return (
               <Fragment key={m.id}><div
                 data-chat-id={m.id}
@@ -1782,8 +1783,10 @@ export default function LiveWatchView(props: Props) {
                   {/* [13:44 사장님 「닉네임만 연한 색」] 닉네임만 사람마다 정해진 색을 흰색과 반쯤 섞은 연한 색(글은 흰색 그대로), 루루동이 안내는 흐린 흰색 */}
                   <span style={{ fontWeight: chatView.bold ? 700 : 400, color: palette?.nick || softNickColor(color) }}>{displayNick}</span>
                   <ChatBadge badge={m.badge} palette={palette} />
+                  {/* [2026-12-06] 유튜브 채팅에서 가져온 글 — 닉네임 옆 작은 유튜브 표시(사이트 손님 글과 구분) */}
+                  {fromYoutube ? <svg role="img" aria-label="유튜브 채팅" width="15" height="11" viewBox="0 0 15 11" style={{ display: "inline-block", marginLeft: "5px", verticalAlign: "-1px" }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg> : null}
                   {botProduct ? <ChatProductThumb src={chatProductPhoto(props.items, botProduct)} name="안내 상품 사진" /> : null}
-                  <span style={{ marginLeft: m.badge ? "4px" : "8px", color: "#FFFFFF" /* 글은 유튜브처럼 늘 흰색 — 연한 색 글은 밝은 배경에서 안 읽힘(12:49), 닉네임만 사람 색 */ }}><ChatBodyView body={m.body} emojis={emojiMap} /></span>
+                  <span style={{ marginLeft: m.badge || fromYoutube ? "4px" : "8px", color: "#FFFFFF" /* 글은 유튜브처럼 늘 흰색 — 연한 색 글은 밝은 배경에서 안 읽힘(12:49), 닉네임만 사람 색 */ }}><ChatBodyView body={m.body} emojis={emojiMap} /></span>
                   {botProduct ? (
                     <span style={{ display: "inline", marginLeft: "6px", color: "inherit", fontSize: "1em", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: "3px", whiteSpace: "nowrap" }}>‹ 담기</span>
                   ) : null}

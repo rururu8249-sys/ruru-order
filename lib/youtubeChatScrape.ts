@@ -1,0 +1,146 @@
+// lib/youtubeChatScrape.ts — 유튜브 채팅을 «채팅 화면 주소»로 읽어 사이트 채팅에 띄우기(점수 0, 1~2초 간격)
+// [2026-12-06 23:55 사장님 「근본적으로 우선 긁어 와서 주문서 사이트에서 방송 보면서 채팅」 · 「약관 걱정 말고」 — 사이트 채팅 본격 전 시험 성격]
+//   1분 cron 한 회차가 약 54초 동안 1~2초마다 새 글을 읽는다. 이어 읽기 표(continuation)를 저장해 다음 회차가 이어 받음 → 빠지는 글 없음.
+//   받은 글은 공식 API 글 모양으로 바꿔 기존 handleItems(채팅 기록 저장 + 사이트 채팅 넣기)를 그대로 쓴다.
+//   이게 돌면 YT_MIRROR_ALIVE_KEY 를 갱신 → 1분 기록기(A)는 유튜브 채팅 읽기를 쉰다(A 한도 절약).
+//   이번 회차에 한 번도 못 읽으면 ok:false → cron 이 B 계정(공식 API 밀어주기)으로 넘어감. 돈·주문·재고 무접촉, 절대 throw 안 함.
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { getServiceClient, readSetting, writeSetting, extractVideoId } from "@/lib/youtube";
+import { handleItems, YT_MIRROR_ALIVE_KEY } from "@/lib/youtubeChatMirror";
+import { parseGetLiveChat, parseLiveChatPage, scrapeWaitMs } from "@/lib/youtubeChatScrapeCore";
+
+const K_LOCK = "yt_scrape_lock_until";
+const K_STATE = "yt_scrape_state";
+export const YT_SCRAPE_ALIVE_KEY = "yt_scrape_alive_ms";
+export const YT_SCRAPE_LAST_KEY = "yt_scrape_last";
+const BOT_CHANNEL_KEY = "chat_order_bot_channel_id";
+
+type State = { videoId: string; apiKey: string; clientVersion: string; continuation: string; sinceMs: number };
+export type ScrapeRun = { ok: boolean; skipped?: boolean; reason?: string; polls?: number; received?: number; inserted?: number; hidden?: number; lagMs?: number | null };
+
+const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+const HEADERS = { "User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9", Cookie: "CONSENT=YES+cb; SOCS=CAI" };
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+async function fetchWithTimeout(url: string, init: RequestInit, ms: number): Promise<Response> {
+  const ac = new AbortController();
+  const t = setTimeout(() => ac.abort(), ms);
+  try { return await fetch(url, { ...init, signal: ac.signal, cache: "no-store" }); } finally { clearTimeout(t); }
+}
+
+function readState(raw: string): State | null {
+  try { const j = JSON.parse(raw || "null"); return j && typeof j.videoId === "string" && typeof j.continuation === "string" ? (j as State) : null; } catch { return null; }
+}
+
+/** 채팅 화면을 열어 이어 읽기 표를 새로 받음 */
+async function openChatPage(videoId: string): Promise<{ ok: boolean; info?: ReturnType<typeof parseLiveChatPage>; reason?: string }> {
+  try {
+    const res = await fetchWithTimeout(`https://www.youtube.com/live_chat?is_popout=1&v=${encodeURIComponent(videoId)}`, { headers: HEADERS }, 10_000);
+    if (!res.ok) return { ok: false, reason: `채팅 화면 ${res.status}` };
+    const html = await res.text();
+    const info = parseLiveChatPage(html);
+    if (info.replay) return { ok: false, reason: "다시보기(방송 끝)" };
+    if (!info.continuation || !info.clientVersion) return { ok: false, reason: /consent|unusual traffic|not a robot|로봇/i.test(html) ? "유튜브가 막음(봇 확인)" : "이어 읽기 표 없음" };
+    return { ok: true, info };
+  } catch (e: any) { return { ok: false, reason: "채팅 화면 열기 실패: " + String(e?.message || e) }; }
+}
+
+/** 유튜브가 지운 글 → 사이트에서도 숨김(기존 숨김과 같은 칸 → 모든 화면에서 사라짐) */
+async function hideDeleted(sb: SupabaseClient, broadcastId: string, ids: string[], authors: string[]): Promise<number> {
+  let n = 0;
+  const now = new Date().toISOString();
+  try {
+    if (ids.length) {
+      const { data } = await sb.from("live_chat_messages").update({ hidden_at: now, hidden_by: "youtube" }).eq("broadcast_id", broadcastId).is("hidden_at", null).in("bot_ref", ids.map((i) => "yt:" + i)).select("id");
+      n += (data || []).length;
+    }
+    if (authors.length) {
+      const { data } = await sb.from("live_chat_messages").update({ hidden_at: now, hidden_by: "youtube" }).eq("broadcast_id", broadcastId).is("hidden_at", null).in("kakao_id", authors.map((a) => "yt:" + a)).select("id");
+      n += (data || []).length;
+    }
+  } catch { /* 숨김 실패는 다음에 */ }
+  return n;
+}
+
+export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun> {
+  const t0 = Date.now();
+  let sb: SupabaseClient | null = null;
+  try {
+    sb = getServiceClient();
+    const { data: bc } = await sb.from("broadcasts").select("id, youtube_live_url").eq("status", "ON").neq("is_deleted", true).order("started_at", { ascending: false }).limit(1).maybeSingle();
+    const broadcastId = String((bc as any)?.id || "");
+    const videoId = extractVideoId(String((bc as any)?.youtube_live_url || ""));
+    if (!broadcastId || !videoId) return { ok: true, skipped: true, reason: "방송 OFF 또는 유튜브 주소 없음" };
+    const lockUntil = Number(await readSetting(sb, K_LOCK)) || 0;
+    if (lockUntil > Date.now()) return { ok: true, skipped: true, reason: "앞 회차 실행 중" };
+    await writeSetting(sb, K_LOCK, String(Date.now() + budgetMs + 5_000));
+
+    let st = readState(await readSetting(sb, K_STATE));
+    if (!st || st.videoId !== videoId || !st.continuation) {
+      const p = await openChatPage(videoId);
+      if (!p.ok || !p.info) {
+        await writeSetting(sb, YT_SCRAPE_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), ok: false, reason: p.reason }));
+        await writeSetting(sb, K_LOCK, "0");
+        return { ok: false, reason: p.reason };
+      }
+      // 이 영상에서 처음 읽는 순간 — 그 1분 전 글부터만 사이트에 넣음(지난 글이 한꺼번에 쏟아지지 않게). 영상이 같으면 기준 시각 유지
+      const sinceMs = st && st.videoId === videoId ? st.sinceMs : Date.now() - 60_000;
+      st = { videoId, apiKey: p.info.apiKey, clientVersion: p.info.clientVersion, continuation: p.info.continuation, sinceMs };
+      await writeSetting(sb, K_STATE, JSON.stringify(st));
+    }
+    const botChannelId = (await readSetting(sb, BOT_CHANNEL_KEY)).trim();
+    const ctx = { broadcastId, chatId: "web:" + videoId, botChannelId, sinceMs: st.sinceMs };
+
+    let polls = 0, okPolls = 0, received = 0, inserted = 0, hidden = 0, fails = 0;
+    let lagSum = 0, lagN = 0;
+    let reason = "";
+    while (Date.now() - t0 < budgetMs - 2_500) {
+      const url = "https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?prettyPrint=false" + (st.apiKey ? "&key=" + encodeURIComponent(st.apiKey) : "");
+      let res: Response | null = null;
+      try {
+        res = await fetchWithTimeout(url, {
+          method: "POST",
+          headers: { ...HEADERS, "Content-Type": "application/json", Origin: "https://www.youtube.com", "X-YouTube-Client-Name": "1", "X-YouTube-Client-Version": st.clientVersion },
+          body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: st.clientVersion, hl: "ko", gl: "KR" } }, continuation: st.continuation }),
+        }, 10_000);
+      } catch (e: any) { res = null; reason = "읽기 실패: " + String(e?.message || e); }
+      polls += 1;
+      if (!res || !res.ok) {
+        if (res) reason = `읽기 ${res.status}`;
+        fails += 1;
+        if (fails >= 3 || (res && (res.status === 400 || res.status === 403 || res.status === 404))) {
+          st.continuation = ""; // 다음 회차에 채팅 화면부터 다시 열기
+          await writeSetting(sb, K_STATE, JSON.stringify(st));
+          break;
+        }
+        await sleep(1500);
+        continue;
+      }
+      fails = 0;
+      const json: any = await res.json().catch(() => null);
+      const b = parseGetLiveChat(json);
+      okPolls += 1;
+      received += b.items.length;
+      if (b.items.length) {
+        const now = Date.now();
+        for (const it of b.items) { const at = Date.parse(it.snippet.publishedAt); if (Number.isFinite(at) && at >= st.sinceMs) { lagSum += Math.max(0, now - at); lagN += 1; } }
+        inserted += await handleItems(sb, b.items, ctx);
+      }
+      if (b.deletedIds.length || b.removedAuthors.length) hidden += await hideDeleted(sb, broadcastId, b.deletedIds, b.removedAuthors);
+      await writeSetting(sb, YT_SCRAPE_ALIVE_KEY, String(Date.now()));
+      await writeSetting(sb, YT_MIRROR_ALIVE_KEY, String(Date.now()));
+      if (b.ended || !b.continuation) { reason = "방송 끝(이어 읽기 표 없음)"; st.continuation = ""; await writeSetting(sb, K_STATE, JSON.stringify(st)); break; }
+      if (b.continuation !== st.continuation) { st.continuation = b.continuation; await writeSetting(sb, K_STATE, JSON.stringify(st)); }
+      const wait = scrapeWaitMs(b.timeoutMs);
+      if (Date.now() - t0 + wait > budgetMs - 2_500) break;
+      await sleep(wait);
+    }
+    const lagMs = lagN ? Math.round(lagSum / lagN) : null;
+    await writeSetting(sb, YT_SCRAPE_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), ok: okPolls > 0, polls, received, inserted, hidden, lagMs, reason: okPolls > 0 ? "" : reason }));
+    await writeSetting(sb, K_LOCK, "0");
+    return { ok: okPolls > 0, polls, received, inserted, hidden, lagMs, reason: okPolls > 0 ? undefined : reason };
+  } catch (e: any) {
+    try { if (sb) await writeSetting(sb, K_LOCK, "0"); } catch { /* */ }
+    return { ok: false, reason: String(e?.message || e) };
+  }
+}

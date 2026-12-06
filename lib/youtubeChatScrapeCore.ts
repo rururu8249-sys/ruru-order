@@ -1,0 +1,92 @@
+// lib/youtubeChatScrapeCore.ts — 유튜브 채팅 «화면 주소로 읽기»(긁어 오기) 순수 계산(시험 가능)
+// [2026-12-06 23:55 사장님 「근본적으로 우선 긁어 와서 주문서 사이트 방송 보면서 채팅하는 거」]
+//   공식 API(점수) 대신 유튜브 채팅 화면이 쓰는 주소(youtubei/v1/live_chat/get_live_chat)를 읽는다 → 점수 0, 1~2초 간격.
+//   여기서는 받은 응답을 «공식 API 글 모양»으로 바꿔서, 기존 저장·사이트 넣기 코드(youtubeChatMirror handleItems)를 그대로 쓴다.
+//   유튜브가 내부 모양을 바꾸면 여기만 고치면 됨. 이상한 덩어리는 버리고 절대 throw 하지 않는다.
+
+export type ScrapePageInfo = { apiKey: string; clientVersion: string; continuation: string; replay: boolean };
+
+/** 채팅 화면(https://www.youtube.com/live_chat?v=…) HTML 에서 이어 읽기 표·키·버전을 꺼냄. 못 찾으면 빈 값 */
+export function parseLiveChatPage(html: string): ScrapePageInfo {
+  const s = String(html || "");
+  const pick = (re: RegExp) => { const m = re.exec(s); return m ? m[1] : ""; };
+  const apiKey = pick(/["']INNERTUBE_API_KEY["']\s*:\s*["']([^"']+)["']/);
+  const clientVersion = pick(/["']INNERTUBE_CLIENT_VERSION["']\s*:\s*["']([\d.]+)["']/) || pick(/["']clientVersion["']\s*:\s*["']([\d.]+)["']/);
+  // 채팅 이어 읽기 표 — 채팅용 묶음 안의 continuation 을 먼저, 없으면 첫 continuation
+  const continuation =
+    pick(/["'](?:invalidationContinuationData|timedContinuationData|reloadContinuationData)["']\s*:\s*\{[^{}]*?["']continuation["']\s*:\s*["']([^"']+)["']/) ||
+    pick(/["']continuation["']\s*:\s*["']([^"']+)["']/);
+  const replay = /["']isReplay["']\s*:\s*true/.test(s);
+  return { apiKey, clientVersion, continuation, replay };
+}
+
+type Run = { text?: string; emoji?: { emojiId?: string; shortcuts?: string[]; isCustomEmoji?: boolean } };
+
+/** 글 조각(글자·이모지)을 한 줄로 — 기본 이모지는 그 글자, 채널 전용 이모지는 :이름: */
+export function runsToText(runs: unknown): string {
+  if (!Array.isArray(runs)) return "";
+  let out = "";
+  for (const r of runs as Run[]) {
+    if (r && typeof r.text === "string") out += r.text;
+    else if (r && r.emoji) {
+      const e = r.emoji;
+      out += e.isCustomEmoji ? String(e.shortcuts?.[0] || "") : String(e.emojiId || e.shortcuts?.[0] || "");
+    }
+  }
+  return out;
+}
+
+const RENDERERS = ["liveChatTextMessageRenderer", "liveChatPaidMessageRenderer"] as const;
+
+/** 한 «글 넣기» 묶음 → 공식 API 글 모양. 글이 아닌 것(가입 알림·스티커 등)은 null */
+export function apiLikeFromAction(action: any): any | null {
+  const item = action?.addChatItemAction?.item;
+  if (!item) return null;
+  let r: any = null;
+  for (const k of RENDERERS) if (item[k]) { r = item[k]; break; }
+  if (!r) return null;
+  const id = String(r.id || "").trim();
+  const usec = Number(r.timestampUsec);
+  const text = runsToText(r.message?.runs).trim();
+  if (!id || !Number.isFinite(usec) || !text) return null;
+  let owner = false, moderator = false;
+  for (const b of Array.isArray(r.authorBadges) ? r.authorBadges : []) {
+    const t = b?.liveChatAuthorBadgeRenderer?.icon?.iconType;
+    if (t === "OWNER") owner = true;
+    if (t === "MODERATOR") moderator = true;
+  }
+  return {
+    id,
+    snippet: { type: "textMessageEvent", publishedAt: new Date(usec / 1000).toISOString(), displayMessage: text },
+    authorDetails: { channelId: String(r.authorExternalChannelId || ""), displayName: String(r.authorName?.simpleText || ""), isChatOwner: owner, isChatModerator: moderator },
+  };
+}
+
+export type ScrapeBatch = { items: any[]; deletedIds: string[]; removedAuthors: string[]; continuation: string; timeoutMs: number; ended: boolean };
+
+/** get_live_chat 응답 하나 → 글·지운 글·다음 이어 읽기 표 */
+export function parseGetLiveChat(json: any): ScrapeBatch {
+  const c = json?.continuationContents?.liveChatContinuation;
+  const out: ScrapeBatch = { items: [], deletedIds: [], removedAuthors: [], continuation: "", timeoutMs: 0, ended: false };
+  if (!c) { out.ended = true; return out; }
+  for (const a of Array.isArray(c.actions) ? c.actions : []) {
+    const it = apiLikeFromAction(a);
+    if (it) { out.items.push(it); continue; }
+    const del = a?.markChatItemAsDeletedAction?.targetItemId || a?.removeChatItemAction?.targetItemId;
+    if (del) out.deletedIds.push(String(del));
+    const byAuthor = a?.markChatItemsByAuthorAsDeletedAction?.externalChannelId || a?.removeChatItemByAuthorAction?.externalChannelId;
+    if (byAuthor) out.removedAuthors.push(String(byAuthor));
+  }
+  const cont = Array.isArray(c.continuations) ? c.continuations[0] : null;
+  const d = cont?.invalidationContinuationData || cont?.timedContinuationData || cont?.reloadContinuationData || null;
+  if (d?.continuation) { out.continuation = String(d.continuation); out.timeoutMs = Number(d.timeoutMs) || 0; }
+  else out.ended = true; // 이어 읽기 표가 없으면 방송 끝
+  return out;
+}
+
+/** 다음 읽기까지 쉬는 시간 — 유튜브가 알려 준 값이 있어도 1~2초 안(실시간), 이상하면 1.5초 */
+export function scrapeWaitMs(timeoutMs: number): number {
+  const t = Number(timeoutMs);
+  if (!Number.isFinite(t) || t <= 0) return 1500;
+  return Math.max(1000, Math.min(2000, t));
+}

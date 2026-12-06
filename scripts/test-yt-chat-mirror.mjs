@@ -52,7 +52,7 @@ assert.equal(mirrorModeFor(360 * 5 * 4), "stream");
 // ④ 글 거르기
 const base = { id: "x1", snippet: { type: "textMessageEvent", publishedAt: "2026-12-05T12:00:10Z", displayMessage: "사이즈 있나요" }, authorDetails: { channelId: "UCa", displayName: "@손님" } };
 const since = Date.parse("2026-12-05T12:00:00Z");
-assert.deepEqual(mirrorChatRowFromApi(base, { botChannelId: "BOT", sinceMs: since }), { ref: "yt:x1", kakaoId: "yt:UCa", nickname: "@손님", body: "사이즈 있나요" });
+assert.deepEqual(mirrorChatRowFromApi(base, { botChannelId: "BOT", sinceMs: since }), { ref: "yt:x1", kakaoId: "yt:UCa", nickname: "@손님", body: "사이즈 있나요", badge: null });
 assert.equal(mirrorChatRowFromApi({ ...base, authorDetails: { channelId: "BOT", displayName: "루루봇" } }, { botChannelId: "BOT", sinceMs: since }), null, "우리 봇 글 빼기");
 assert.equal(mirrorChatRowFromApi({ ...base, snippet: { ...base.snippet, displayMessage: "🛒 OO님 주문 감사합니다" } }, { botChannelId: "", sinceMs: since }), null, "주문 알림 문구 빼기");
 assert.equal(mirrorChatRowFromApi({ ...base, snippet: { ...base.snippet, publishedAt: "2026-12-05T11:59:00Z" } }, { botChannelId: "", sinceMs: since }), null, "기준 시각 전 글 빼기");

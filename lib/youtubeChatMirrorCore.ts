@@ -67,7 +67,7 @@ export function pacificDayKey(nowMs: number): string {
 }
 
 /** 유튜브 글 1개 → 사이트 채팅에 넣을지 + 넣을 값. 우리 봇 글·글자 없는 글·기준 시각 전 글은 null */
-export type MirrorChatInsert = { ref: string; kakaoId: string; nickname: string; body: string };
+export type MirrorChatInsert = { ref: string; kakaoId: string; nickname: string; body: string; badge: "crown" | "mod" | null };
 export function mirrorChatRowFromApi(it: any, opts: { botChannelId: string; sinceMs: number }): MirrorChatInsert | null {
   const id = String(it?.id || "").trim();
   if (!id) return null;
@@ -87,5 +87,7 @@ export function mirrorChatRowFromApi(it: any, opts: { botChannelId: string; sinc
     kakaoId: "yt:" + (channel || "unknown"),
     nickname: raw ? (raw.startsWith("@") ? raw : "@" + raw) : "@유튜브",
     body,
+    // 유튜브 채널 주인(루루) 글은 왕관, 유튜브 채팅 관리자는 R 표시 — 사이트 채팅 표시와 같은 값
+    badge: a.isChatOwner ? "crown" : a.isChatModerator ? "mod" : null,
   };
 }
