@@ -16,6 +16,16 @@ export async function GET(request: NextRequest) {
       const { data } = await sb.from("settings").select("value").eq("key", "yt_emoji_map").maybeSingle();
       let map: Record<string, string> = {};
       try { map = JSON.parse(String((data as { value?: string } | null)?.value || "{}")) || {}; } catch { map = {}; }
+      // [2026-12-07 01:35] ?photos=@a,@b → 유튜브 프로필 사진(화면에 나온 닉네임만)
+      const wantPhotos = String(request.nextUrl.searchParams.get("photos") || "").split(",").map((x) => x.trim()).filter((x) => x.startsWith("@") && x.length <= 40).slice(0, 200);
+      if (wantPhotos.length) {
+        const { data: ph } = await sb.from("settings").select("value").eq("key", "yt_photo_map").maybeSingle();
+        let pm: Record<string, string> = {};
+        try { pm = JSON.parse(String((ph as { value?: string } | null)?.value || "{}")) || {}; } catch { pm = {}; }
+        const photos: Record<string, string> = {};
+        for (const k of wantPhotos) if (pm[k]) photos[k] = pm[k];
+        return NextResponse.json({ ok: true, photos }, { headers: { "Cache-Control": "no-store" } });
+      }
       // [2026-12-07] ?picker=1 → 손님 이모티콘 고르기용 유튜브 기본 이모지(순서·그림)
       if (request.nextUrl.searchParams.get("picker") === "1") {
         const { data: pk } = await sb.from("settings").select("value").eq("key", "yt_emoji_picker").maybeSingle();

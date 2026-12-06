@@ -571,6 +571,25 @@ export default function LiveWatchView(props: Props) {
     }, 600);
     return () => window.clearTimeout(t);
   }, [ytEmojiNames, ytEmojiRetryTick]);
+  // [2026-12-07 01:35 사장님 「유튜브 프로필 사진도 그대로」] 화면에 나온 유튜브 글 닉네임의 사진만 서버에 물음(사진은 글보다 먼저 저장됨)
+  const ytNicks = useMemo(() => {
+    const set = new Set<string>();
+    for (const m of chat?.messages ?? []) if (m.badge !== "bot" && (m.botRef || "").startsWith("yt:") && m.nickname.startsWith("@")) set.add(m.nickname);
+    return Array.from(set).sort().join(",");
+  }, [chat?.messages]);
+  const [ytPhotos, setYtPhotos] = useState<Record<string, string>>({});
+  const ytPhotoAskedRef = useRef<Set<string>>(new Set());
+  useEffect(() => {
+    const missing = ytNicks ? ytNicks.split(",").filter((n) => !ytPhotoAskedRef.current.has(n)) : [];
+    if (!missing.length) return;
+    const t = window.setTimeout(() => {
+      missing.forEach((n) => ytPhotoAskedRef.current.add(n));
+      void fetch("/api/live-chat/emoji?yt=1&photos=" + encodeURIComponent(missing.slice(0, 200).join(","))).then((r) => r.json()).then((j) => {
+        if (j?.ok && j.photos && typeof j.photos === "object") setYtPhotos((prev) => ({ ...prev, ...j.photos }));
+      }).catch(() => { missing.forEach((n) => ytPhotoAskedRef.current.delete(n)); });
+    }, 500);
+    return () => window.clearTimeout(t);
+  }, [ytNicks]);
   // [2026-12-07 01:17 사장님 「손님들도 그 이모지를 쓸 수 있게 · 탭으로 정렬」] 유튜브 기본 이모지 고르기 목록(순서·그림) — 처음 한 번
   const [ytPicker, setYtPicker] = useState<Array<{ name: string; url: string }>>([]);
   useEffect(() => {
@@ -1841,7 +1860,7 @@ export default function LiveWatchView(props: Props) {
                 {/* 유튜브처럼 [사진][닉네임 · 표시 · 글] — 글이 길어 다음 줄로 가면 사진 밑이 아니라 닉네임 시작 자리에 맞춰 내려감.
                     상자 없이 글자만 — 닉네임과 글은 같은 색(사람마다 정해진 색, 바로 위 다른 사람과는 절대 같은 색 안 됨).
                     관리자는 글 줄을 길게 누르면 관리 창(고정은 왕관 두 사람만) */}
-                <ChatProfileAvatar src={palette?.avatar || m.avatar} nick={palette?.nickname || displayNick} frame={palette?.frame || staffAvatarFrame(m.badge)} color={palette ? undefined : color} />
+                <ChatProfileAvatar src={palette?.avatar || m.avatar} nick={palette?.nickname || displayNick} frame={palette?.frame || staffAvatarFrame(m.badge)} color={palette ? undefined : color} photo={fromYoutube ? ytPhotos[m.nickname] : undefined} />
                 <span style={{ minWidth: 0, flex: 1, opacity: m.deletedByAuthor ? 0.55 : 1 }}>
                   {m.deletedByAuthor ? <span style={{ display: "block", fontSize: 12, color: "#ccc", marginBottom: 3 }}>작성자가 삭제한 글 · 관리자에게만 표시</span> : null}
                   {m.privateCommand ? <span style={{ display: "block", fontSize: 12, color: "#a8c7fa", marginBottom: 3 }}>나만 보이는 명령어</span> : null}

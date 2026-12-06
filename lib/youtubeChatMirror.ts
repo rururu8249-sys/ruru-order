@@ -14,6 +14,7 @@ import {
 } from "@/lib/youtube";
 import { chatLogRowFromApi, YOUTUBE_CHAT_LOG_TABLE, type ChatLogRow } from "@/lib/youtubeChatLog";
 import { extractJsonObjects, mirrorChatRowFromApi, mirrorModeFor, mirrorUnitsFromUsage, pacificDayKey, type MirrorChatInsert } from "@/lib/youtubeChatMirrorCore";
+import { isYtImageUrl } from "@/lib/youtubeChatScrapeCore";
 
 const K_LOCK = "yt_mirror_lock_until";
 const K_VIDEO = "yt_mirror_video_id";
@@ -51,8 +52,34 @@ export async function isMirrorAlive(sb: SupabaseClient, nowMs = Date.now()): Pro
 }
 
 /** 받은 유튜브 글 묶음 처리 — 채팅 기록 저장 + 사이트 채팅 넣기. 넣은 수를 돌려줌 */
+// [2026-12-07 01:35 사장님] 유튜브 프로필 사진 — 사이트 채팅 닉네임(@이름) → 사진 주소 표(settings yt_photo_map, 최근 800명). 이 함수 안 메모로 같은 사람 반복 저장 안 함
+export const YT_PHOTO_MAP_KEY = "yt_photo_map";
+const photoMemo = new Map<string, string>();
+async function savePhotos(sb: SupabaseClient, items: any[]): Promise<void> {
+  const fresh: Record<string, string> = {};
+  for (const it of items) {
+    const raw = String(it?.authorDetails?.displayName || "").trim().slice(0, 39);
+    const nick = raw ? (raw.startsWith("@") ? raw : "@" + raw) : "";
+    const url = String(it?.authorDetails?.profileImageUrl || "");
+    if (!nick || !isYtImageUrl(url) || photoMemo.get(nick) === url) continue;
+    fresh[nick] = url;
+  }
+  if (!Object.keys(fresh).length) return;
+  try {
+    let map: Record<string, string> = {};
+    try { map = JSON.parse((await readSetting(sb, YT_PHOTO_MAP_KEY)) || "{}") || {}; } catch { map = {}; }
+    for (const k of Object.keys(fresh)) delete map[k]; // 최근 쓴 사람을 뒤로
+    const merged = { ...map, ...fresh };
+    const keys = Object.keys(merged);
+    await writeSetting(sb, YT_PHOTO_MAP_KEY, JSON.stringify(keys.length > 800 ? Object.fromEntries(keys.slice(keys.length - 800).map((k) => [k, merged[k]])) : merged));
+    for (const [k, v] of Object.entries(fresh)) photoMemo.set(k, v);
+    if (photoMemo.size > 2000) photoMemo.clear();
+  } catch { /* 사진은 다음에 */ }
+}
+
 export async function handleItems(sb: SupabaseClient, items: any[], ctx: { broadcastId: string; chatId: string; botChannelId: string; sinceMs: number }): Promise<number> {
   if (!items.length) return 0;
+  await savePhotos(sb, items);
   // ① 채팅 기록(기존 1분 기록기와 같은 모양·같은 글 번호 → 겹치면 무시)
   try {
     const logRows: ChatLogRow[] = [];

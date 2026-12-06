@@ -29,12 +29,16 @@ const b = parseGetLiveChat(resp([
   { addLiveChatTickerItemAction: {} },
 ]));
 assert.equal(b.items.length, 3, "글 3개(가입 알림·띠 제외)");
-assert.deepEqual(b.items[0], { id: "w1", snippet: { type: "textMessageEvent", publishedAt: "2026-12-06T12:00:05.000Z", displayMessage: "509 블랙 M 주세요" }, authorDetails: { channelId: "UC2", displayName: "@꽃님", isChatOwner: false, isChatModerator: false } });
+assert.deepEqual(b.items[0], { id: "w1", snippet: { type: "textMessageEvent", publishedAt: "2026-12-06T12:00:05.000Z", displayMessage: "509 블랙 M 주세요" }, authorDetails: { channelId: "UC2", displayName: "@꽃님", isChatOwner: false, isChatModerator: false, profileImageUrl: "" } });
 assert.equal(b.items[1].authorDetails.isChatOwner, true);
 assert.deepEqual(b.deletedIds, ["w0"]);
 assert.deepEqual(b.removedAuthors, ["UCBAD"]);
 assert.equal(b.continuation, "CONT_NEXT");
 assert.equal(b.ended, false);
+// 유튜브 프로필 사진 — 유튜브 그림 서버 주소만, 가장 큰 것
+const bp = parseGetLiveChat(resp([{ addChatItemAction: { item: { liveChatTextMessageRenderer: { id: "p1", authorName: { simpleText: "@사진님" }, authorExternalChannelId: "UCp", timestampUsec: usec("2026-12-06T12:00:09Z"), message: { runs: [{ text: "안녕" }] }, authorPhoto: { thumbnails: [{ url: "https://yt4.ggpht.com/s32" }, { url: "https://yt4.ggpht.com/s64" }] } } } } }, { addChatItemAction: { item: { liveChatTextMessageRenderer: { id: "p2", authorName: { simpleText: "@이상" }, authorExternalChannelId: "UCq", timestampUsec: usec("2026-12-06T12:00:09Z"), message: { runs: [{ text: "x" }] }, authorPhoto: { thumbnails: [{ url: "https://evil.example.com/a.png" }] } } } } }]));
+assert.equal(bp.items[0].authorDetails.profileImageUrl, "https://yt4.ggpht.com/s64");
+assert.equal(bp.items[1].authorDetails.profileImageUrl, "", "다른 서버 주소는 안 씀");
 // 유튜브 그림 이모지 → :이름: 글 + 그림 주소 표
 const be = parseGetLiveChat(resp([text("w9", "@랑쥐효니", "UC8", "2026-12-06T12:00:09Z", [{ text: "ㅠ" }, { emoji: { emojiId: "UCx/a", shortcuts: [":face-purple-crying:"], isCustomEmoji: true, image: { thumbnails: [{ url: "https://yt3.ggpht.com/small" }, { url: "https://yt3.ggpht.com/big" }] } } }, { emoji: { emojiId: "😍", shortcuts: [":heart_eyes:"], image: { thumbnails: [{ url: "https://x.example.com/no" }] } } }])]));
 assert.equal(be.items[0].snippet.displayMessage, "ㅠ:face-purple-crying:😍");

@@ -51,6 +51,16 @@ export function runsToText(runs: unknown): string {
 
 const RENDERERS = ["liveChatTextMessageRenderer", "liveChatPaidMessageRenderer"] as const;
 
+/** [2026-12-07 01:35 사장님 「유튜브 프로필 사진도 사이트 채팅에 그대로」] 유튜브 프로필 사진 주소(유튜브 그림 서버만) */
+export function photoOf(thumbs: unknown): string {
+  const th = Array.isArray(thumbs) ? (thumbs as Array<{ url?: string }>) : [];
+  const url = String(th[th.length - 1]?.url || th[0]?.url || "");
+  return isYtImageUrl(url) ? url : "";
+}
+export function isYtImageUrl(url: string): boolean {
+  return /^https:\/\/[a-z0-9.-]+\.(ggpht|googleusercontent|ytimg)\.com\//.test(String(url || ""));
+}
+
 /** 한 «글 넣기» 묶음 → 공식 API 글 모양. 글이 아닌 것(가입 알림·스티커 등)은 null */
 export function apiLikeFromAction(action: any): any | null {
   const item = action?.addChatItemAction?.item;
@@ -71,7 +81,7 @@ export function apiLikeFromAction(action: any): any | null {
   return {
     id,
     snippet: { type: "textMessageEvent", publishedAt: new Date(usec / 1000).toISOString(), displayMessage: text },
-    authorDetails: { channelId: String(r.authorExternalChannelId || ""), displayName: String(r.authorName?.simpleText || ""), isChatOwner: owner, isChatModerator: moderator },
+    authorDetails: { channelId: String(r.authorExternalChannelId || ""), displayName: String(r.authorName?.simpleText || ""), isChatOwner: owner, isChatModerator: moderator, profileImageUrl: photoOf(r.authorPhoto?.thumbnails) },
   };
 }
 
