@@ -48,6 +48,8 @@ import { invalidateProductIntroCatalog, loadProductIntroCatalog } from "@/lib/pr
 import { useLiveGreeting } from "@/lib/useLiveGreeting";
 import { useLiveResume } from "@/lib/useLiveResume";
 import { ChatBodyView, YtChatBody, emojiMapOf } from "@/components/customer/ChatBodyView";
+import { useYtChatAssets } from "@/lib/useYtChatAssets";
+import { useYtMirrorAlive } from "@/lib/useYtMirrorAlive";
 import { ytEmojiTabOf, type YtEmojiTab } from "@/lib/youtubeChatScrapeCore";
 import { ChatProductPicker } from "@/components/customer/ChatProductPicker";
 import { widgetTargetKey } from "@/lib/widgetProductLibrary";
@@ -546,50 +548,10 @@ export default function LiveWatchView(props: Props) {
   const emojiItems = useMemo(() => chat?.emojis ?? [], [chat?.emojis]);
   const emojiMap = useMemo(() => emojiMapOf(emojiItems), [emojiItems]);
   const canEmoji = Boolean(chat?.canEmoji) && emojiItems.length > 0;
-  // [2026-12-07 사장님 「유튜브 아이콘이 글씨로 나와」] 유튜브에서 가져온 글이 있을 때만 유튜브 그림 이모지 표를 받음(처음 + 2분마다)
-  //   화면에 나온 유튜브 글 속 :이름: 중 아직 그림이 없는 것만 서버에 물음(처음 연 순간 이모지 목록 전체가 서버에 미리 모여 있음)
-  const ytEmojiNames = useMemo(() => {
-    const set = new Set<string>();
-    for (const m of chat?.messages ?? []) if (m.badge !== "bot") for (const x of String(m.body || "").match(/:[A-Za-z0-9_\-]{1,60}:/g) || []) set.add(x);
-    return Array.from(set).sort().join(",");
-  }, [chat?.messages]);
-  const [ytEmojiMap, setYtEmojiMap] = useState<Record<string, string>>({});
-  const [ytEmojiRetryTick, setYtEmojiRetryTick] = useState(0);
-  const ytAskedRef = useRef<Set<string>>(new Set());
-  const ytRetryRef = useRef<Map<string, number>>(new Map());
-  useEffect(() => {
-    const missing = ytEmojiNames ? ytEmojiNames.split(",").filter((n) => !ytAskedRef.current.has(n)) : [];
-    if (!missing.length) return;
-    const t = window.setTimeout(() => {
-      missing.forEach((n) => ytAskedRef.current.add(n));
-      void fetch("/api/live-chat/emoji?yt=1&n=" + encodeURIComponent(missing.slice(0, 200).join(","))).then((r) => r.json()).then((j) => {
-        if (j?.ok && j.map && typeof j.map === "object") setYtEmojiMap((prev) => ({ ...prev, ...j.map }));
-        // 표에 아직 없던 이름(방금 처음 나온 이모지)은 4초 뒤 다시 — 3번까지(그냥 :글자: 를 쓴 경우 끝없이 묻지 않게)
-        const notFound = missing.filter((n) => !(j?.map && j.map[n]) && (ytRetryRef.current.get(n) || 0) < 3);
-        if (notFound.length) window.setTimeout(() => { notFound.forEach((n) => { ytAskedRef.current.delete(n); ytRetryRef.current.set(n, (ytRetryRef.current.get(n) || 0) + 1); }); setYtEmojiRetryTick((x) => x + 1); }, 4_000);
-      }).catch(() => { missing.forEach((n) => ytAskedRef.current.delete(n)); });
-    }, 600);
-    return () => window.clearTimeout(t);
-  }, [ytEmojiNames, ytEmojiRetryTick]);
-  // [2026-12-07 01:35 사장님 「유튜브 프로필 사진도 그대로」] 화면에 나온 유튜브 글 닉네임의 사진만 서버에 물음(사진은 글보다 먼저 저장됨)
-  const ytNicks = useMemo(() => {
-    const set = new Set<string>();
-    for (const m of chat?.messages ?? []) if (m.badge !== "bot" && (m.botRef || "").startsWith("yt:") && m.nickname.startsWith("@")) set.add(m.nickname);
-    return Array.from(set).sort().join(",");
-  }, [chat?.messages]);
-  const [ytPhotos, setYtPhotos] = useState<Record<string, string>>({});
-  const ytPhotoAskedRef = useRef<Set<string>>(new Set());
-  useEffect(() => {
-    const missing = ytNicks ? ytNicks.split(",").filter((n) => !ytPhotoAskedRef.current.has(n)) : [];
-    if (!missing.length) return;
-    const t = window.setTimeout(() => {
-      missing.forEach((n) => ytPhotoAskedRef.current.add(n));
-      void fetch("/api/live-chat/emoji?yt=1&photos=" + encodeURIComponent(missing.slice(0, 200).join(","))).then((r) => r.json()).then((j) => {
-        if (j?.ok && j.photos && typeof j.photos === "object") setYtPhotos((prev) => ({ ...prev, ...j.photos }));
-      }).catch(() => { missing.forEach((n) => ytPhotoAskedRef.current.delete(n)); });
-    }, 500);
-    return () => window.clearTimeout(t);
-  }, [ytNicks]);
+  // [2026-12-07] 유튜브 글 그림 이모지·프로필 사진(화면에 나온 것만, 채팅 뷰어와 같은 훅)
+  const { emojiMap: ytEmojiMap, photos: ytPhotos, addEmojis: addYtEmojis } = useYtChatAssets(chat?.messages ?? []);
+  // [2026-12-07 01:53 사장님 「유튜브 채팅 가져오기가 되면 유튜브 기본 채팅창 없애고, 끊기면 자동으로 원래대로」]
+  const ytMirrorAlive = useYtMirrorAlive(Boolean(videoId));
   // [2026-12-07 01:17 사장님 「손님들도 그 이모지를 쓸 수 있게 · 탭으로 정렬」] 유튜브 기본 이모지 고르기 목록(순서·그림) — 처음 한 번
   const [ytPicker, setYtPicker] = useState<Array<{ name: string; url: string }>>([]);
   useEffect(() => {
@@ -598,7 +560,7 @@ export default function LiveWatchView(props: Props) {
       if (stop || !j?.ok || !Array.isArray(j.picker)) return;
       const list = (j.picker as Array<{ name?: unknown; url?: unknown }>).filter((x) => typeof x?.name === "string" && typeof x?.url === "string").map((x) => ({ name: String(x.name), url: String(x.url) }));
       setYtPicker(list);
-      if (list.length) setYtEmojiMap((prev) => ({ ...Object.fromEntries(list.map((x) => [x.name, x.url])), ...prev }));
+      if (list.length) addYtEmojis(Object.fromEntries(list.map((x) => [x.name, x.url])));
     }).catch(() => {});
     return () => { stop = true; };
   }, []);
@@ -1192,7 +1154,9 @@ export default function LiveWatchView(props: Props) {
 
   // 사장님 유튜브 비교 화면처럼 넓은 PC에서는 채팅에 약 1/3을 배정한다.
   // [2026-11-12 사장님 22:34] 관리자(채팅 관리 권한)는 넓은 PC에서 유튜브 채팅창을 사이트 채팅 옆에 나란히 — 두 칸이면 조금 좁게
-  const adminDual = Boolean(isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases)) && videoId);
+  // [2026-12-07 01:53 사장님] 유튜브 채팅이 사이트 채팅에 들어오는 중(ytMirrorAlive)이면 유튜브 기본 채팅창은 숨기고 한 채팅창(유튜브 PC 화면처럼).
+  //   가져오기가 끊기면(2번 연속 확인) 자동으로 예전처럼 유튜브 채팅창 + 사이트 채팅 두 칸.
+  const adminDual = Boolean(isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases)) && videoId && ytMirrorAlive !== true);
   const desktopChatWidth = adminDual ? "clamp(260px, 24vw, 440px)" : isWidePc ? "clamp(280px, 35vw, 560px)" : "clamp(260px, 33vw, 330px)";
   const videoRight = isDesktop && !focus ? (adminDual ? `calc(${desktopChatWidth} * 2)` : desktopChatWidth) : 0;
   // [11:46 사장님] 자주 쓰는 말 판이 열려 있으면 영상 칸을 그만큼 좁혀 영상이 왼쪽으로 가고, 판은 영상과 채팅 사이 빈칸에(영상 안 가림)
