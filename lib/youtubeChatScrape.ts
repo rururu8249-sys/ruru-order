@@ -8,6 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceClient, readSetting, writeSetting, extractVideoId } from "@/lib/youtube";
 import { handleItems, YT_MIRROR_ALIVE_KEY } from "@/lib/youtubeChatMirror";
 import { parseGetLiveChat, parseLiveChatPage, scrapeWaitMs } from "@/lib/youtubeChatScrapeCore";
+import { parseYtTestWatch, ytTestWatchActive, YT_TEST_BROADCAST_ID, YT_TEST_WATCH_KEY } from "@/lib/ytTestWatch";
 
 const K_LOCK = "yt_scrape_lock_until";
 const K_STATE = "yt_scrape_state";
@@ -68,8 +69,13 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
   try {
     sb = getServiceClient();
     const { data: bc } = await sb.from("broadcasts").select("id, youtube_live_url").eq("status", "ON").neq("is_deleted", true).order("started_at", { ascending: false }).limit(1).maybeSingle();
-    const broadcastId = String((bc as any)?.id || "");
-    const videoId = extractVideoId(String((bc as any)?.youtube_live_url || ""));
+    let broadcastId = String((bc as any)?.id || "");
+    let videoId = extractVideoId(String((bc as any)?.youtube_live_url || ""));
+    // [2026-12-07] 진짜 방송이 없을 때만 — 관리자 시험 방송(가짜 번호, 켜 둔 시간 안)
+    if (!broadcastId) {
+      const tw = parseYtTestWatch(await readSetting(sb, YT_TEST_WATCH_KEY));
+      if (ytTestWatchActive(tw)) { broadcastId = YT_TEST_BROADCAST_ID; videoId = extractVideoId(tw!.videoUrl); }
+    }
     if (!broadcastId || !videoId) return { ok: true, skipped: true, reason: "방송 OFF 또는 유튜브 주소 없음" };
     const lockUntil = Number(await readSetting(sb, K_LOCK)) || 0;
     if (lockUntil > Date.now()) return { ok: true, skipped: true, reason: "앞 회차 실행 중" };

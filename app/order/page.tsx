@@ -3221,7 +3221,17 @@ export default function OrderPage() {
       if (!initialLiveView(setting, remembered) || !canUseLiveWatch({ setting, broadcastOn: true, videoId: youtubeVideoIdFromUrl(live.data?.youtube_live_url || live.data?.youtube_url), isAdminViewer: operatorTestAccount !== null, viewerPhone: phone })) return;
       liveReadPrefetch.current?.preload(`/api/live-chat/emoji${kid ? `?kakao_id=${encodeURIComponent(kid)}` : ""}`);
     }).catch(() => { /* normal entry reads can retry */ });
-    const [{ data: shopSetting }, { data: nextLiveSetting }, { data: pausedTextSetting }, { data: liveWatchSettingRow }, { data, error }] = await Promise.all([shopRequest, nextLiveRequest, pausedTextRequest, liveWatchRequest, broadcastRequest]);
+    const [{ data: shopSetting }, { data: nextLiveSetting }, { data: pausedTextSetting }, { data: liveWatchSettingRow }, { data: liveData, error }] = await Promise.all([shopRequest, nextLiveRequest, pausedTextRequest, liveWatchRequest, broadcastRequest]);
+    // [2026-12-07 사장님 「주문서 사이트에서 실제 방송처럼 시험 · 관리자만」] 진짜 방송이 없고 주소에 ?yttest=1 이면
+    //   서버가 관리자 로그인을 확인한 뒤 «시험 방송»(가짜 번호·DB 에 없는 방송)을 내려줌 → 이 화면에서만 방송 ON 처럼 보임. 손님·주문·돈 무접촉.
+    let data: any = liveData;
+    if (!data && !error && typeof window !== "undefined" && new URLSearchParams(window.location.search).get("yttest") === "1") {
+      try {
+        const r = await fetch("/api/youtube/chat-test?broadcast=1", { cache: "no-store" });
+        const j = await r.json().catch(() => null);
+        if (j?.ok && j.broadcast) data = j.broadcast;
+      } catch { /* 시험 방송 못 받으면 평소 화면 */ }
+    }
     setLiveWatchSetting(parseLiveWatchSetting(liveWatchSettingRow?.value));
     setShopOpen(String(shopSetting?.value ?? "").trim().toLowerCase() !== "false");
     setNextLiveText(String(nextLiveSetting?.value ?? "").trim());

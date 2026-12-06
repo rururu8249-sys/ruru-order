@@ -3,7 +3,8 @@
 //   서버(Vercel)가 유튜브 채팅을 읽어 온 글을 «몇 초 늦게 왔는지»와 함께 위에서부터 보여줌. 사이트 채팅·DB 는 건드리지 않음.
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
-import { extractVideoId } from "@/lib/youtube";
+import { extractVideoId, getServiceClient, readSetting, writeSetting } from "@/lib/youtube";
+import { parseYtTestWatch, ytTestWatchActive, YT_TEST_BROADCAST_ID, YT_TEST_WATCH_KEY } from "@/lib/ytTestWatch";
 import { scrapeStep } from "@/lib/youtubeChatScrape";
 
 export const dynamic = "force-dynamic";
@@ -27,7 +28,13 @@ button.stop{background:#e5e5e5;color:#111}
 <h1>유튜브 채팅 가져오기 시험</h1>
 <p class="h">지금 <b>라이브 중인</b> 유튜브 영상 주소를 넣고 시작을 누르세요(우리 방송이 아니어도 됨).<br>그 영상 유튜브 채팅에 직접 글을 쓰면, 우리 서버를 거쳐 여기 몇 초 만에 뜨는지 볼 수 있어요. 사이트 채팅·주문은 건드리지 않아요.</p>
 <div class="row"><input id="u" placeholder="예) https://youtube.com/live/XXXX"><button id="go">시작</button></div>
-<div id="st">대기 중</div><div id="list"></div></div>
+<div id="st">대기 중</div>
+<div style="margin:12px 0 16px;padding:12px;border:1px solid #ddd;border-radius:12px;background:#fff">
+<div style="font-weight:700;font-size:15px;margin-bottom:4px">주문서 사이트에서 실제 방송처럼 보기 (관리자만)</div>
+<div style="color:#666;font-size:13px;line-height:1.5;margin-bottom:8px">위 칸의 라이브 주소로 «관리자만 보이는 시험 방송»을 켜요. 손님 화면은 그대로예요. 켜고 1분 안에 유튜브 채팅이 사이트 채팅으로 들어오기 시작해요. 60분 뒤 저절로 꺼져요.</div>
+<div class="row"><button id="tw">시험 방송 켜기</button><button id="tws" class="stop">끄기</button></div>
+<div id="twst" style="margin-top:8px;font-size:14px"></div></div>
+<div id="list"></div></div>
 <script>
 let run=false,cont="",ver="",key="",vid="",seen=new Set(),first=true,got=0;
 const st=document.getElementById("st"),list=document.getElementById("list"),go=document.getElementById("go");
@@ -53,6 +60,18 @@ async function step(){
     setTimeout(step,j.waitMs||1500);
   }catch(e){setSt("오류: "+e,"bad");setTimeout(step,3000);}
 }
+const tw=document.getElementById("tw"),tws=document.getElementById("tws"),twst=document.getElementById("twst");
+async function twPost(action){
+  const url=document.getElementById("u").value.trim();
+  if(action==="start"&&!url){twst.textContent="위 칸에 라이브 주소를 먼저 넣어 주세요";return;}
+  twst.textContent="처리 중…";
+  const r=await fetch("/api/youtube/chat-test",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action,url})});
+  const j=await r.json().catch(()=>({}));
+  if(!j.ok){twst.textContent="안 됨: "+(j.reason||r.status);return;}
+  if(action==="start"){const link=location.origin+"/order?yttest=1";twst.innerHTML='켜졌어요 ('+new Date(j.until).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"})+'까지). 관리자 로그인된 폰/PC에서 이 주소를 여세요:<br><a href="'+link+'" target="_blank" style="font-weight:700;word-break:break-all">'+link+'</a>';}
+  else twst.textContent="껐어요. 시험 채팅도 지웠어요.";
+}
+tw.onclick=()=>twPost("start");tws.onclick=()=>twPost("stop");
 go.onclick=()=>{
   if(run){run=false;go.textContent="시작";go.className="";setSt("멈춤");return;}
   vid=document.getElementById("u").value.trim(); if(!vid)return;
@@ -65,9 +84,44 @@ export async function GET(request: NextRequest) {
   const session = await verifyAdminSessionFromRequest(request);
   if (!session) return new NextResponse("관리자 로그인이 필요해요. 관리자 페이지에 로그인한 크롬에서 열어 주세요.", { status: 401, headers: { "Content-Type": "text/plain; charset=utf-8" } });
   const sp = request.nextUrl.searchParams;
+  // 주문서 화면(관리자만)이 묻는 «시험 방송» — 켜져 있으면 방송 ON 처럼 보일 최소 정보
+  if (sp.get("broadcast") === "1") {
+    const tw = parseYtTestWatch(await readSetting(getServiceClient(), YT_TEST_WATCH_KEY));
+    if (!ytTestWatchActive(tw)) return NextResponse.json({ ok: true, broadcast: null }, { headers: { "Cache-Control": "no-store" } });
+    return NextResponse.json({ ok: true, broadcast: { id: YT_TEST_BROADCAST_ID, status: "ON", public_title: "[시험] 유튜브 채팅 합치기", admin_subtitle: "", youtube_live_url: tw!.videoUrl, youtube_live_enabled: true, order_form_enabled: false, widget_card_enabled: false, is_deleted: false, started_at: new Date(tw!.until - 60 * 60_000).toISOString(), __ytTest: true } }, { headers: { "Cache-Control": "no-store" } });
+  }
   if (sp.get("step") !== "1") return new NextResponse(PAGE, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
   const vid = extractVideoId(sp.get("v") || "");
   if (!vid) return NextResponse.json({ ok: false, reason: "영상 주소를 못 읽었어요" });
   const r = await scrapeStep(vid, sp.get("c") || "", sp.get("ver") || "", sp.get("key") || "");
   return NextResponse.json(r, { headers: { "Cache-Control": "no-store" } });
+}
+
+
+// 시험 방송 켜기/끄기 — 관리자·같은 사이트에서만. 켤 때·끌 때 지난 시험 채팅(가짜 방송 번호)을 지움 → 다른 방송 글이 남지 않게
+export async function POST(request: NextRequest) {
+  const session = await verifyAdminSessionFromRequest(request);
+  if (!session) return NextResponse.json({ ok: false, reason: "관리자 로그인이 필요해요" }, { status: 401 });
+  const origin = request.headers.get("origin");
+  if (origin && origin !== request.nextUrl.origin) return NextResponse.json({ ok: false, reason: "다른 사이트 요청" }, { status: 403 });
+  const body = (await request.json().catch(() => ({}))) as { action?: string; url?: string };
+  const sb = getServiceClient();
+  const wipe = async () => {
+    await sb.from("live_chat_messages").delete().eq("broadcast_id", YT_TEST_BROADCAST_ID);
+    await sb.from("youtube_chat_log").delete().eq("broadcast_id", YT_TEST_BROADCAST_ID);
+  };
+  if (body.action === "stop") {
+    await writeSetting(sb, YT_TEST_WATCH_KEY, JSON.stringify({ videoUrl: "", until: 0 }));
+    await wipe();
+    return NextResponse.json({ ok: true });
+  }
+  if (body.action === "start") {
+    const url = String(body.url || "").trim();
+    if (!extractVideoId(url)) return NextResponse.json({ ok: false, reason: "영상 주소를 못 읽었어요" });
+    await wipe();
+    const until = Date.now() + 60 * 60_000;
+    await writeSetting(sb, YT_TEST_WATCH_KEY, JSON.stringify({ videoUrl: url, until }));
+    return NextResponse.json({ ok: true, until });
+  }
+  return NextResponse.json({ ok: false, reason: "알 수 없는 요청" }, { status: 400 });
 }
