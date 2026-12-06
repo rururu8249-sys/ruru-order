@@ -119,6 +119,8 @@ export async function POST(request: NextRequest) {
     const url = String(body.url || "").trim();
     if (!extractVideoId(url)) return NextResponse.json({ ok: false, reason: "영상 주소를 못 읽었어요" });
     await wipe();
+    // 사이트 채팅 사진 표(live_chat_public_profiles)가 «방송 표에 있는 방송»만 받아서, 숨김 방송 한 줄을 둠(삭제 표시·OFF → 손님·목록·정산엔 안 나옴)
+    await sb.from("broadcasts").upsert({ id: YT_TEST_BROADCAST_ID, public_title: "[시험] 유튜브 채팅 합치기(관리자 시험 방송·삭제 표시)", status: "OFF", is_deleted: true, delete_memo: "관리자 시험 방송용 숨김 방송 — 지우지 말 것" }, { onConflict: "id", ignoreDuplicates: true });
     const until = Date.now() + 60 * 60_000;
     await writeSetting(sb, YT_TEST_WATCH_KEY, JSON.stringify({ videoUrl: url, until }));
     return NextResponse.json({ ok: true, until });

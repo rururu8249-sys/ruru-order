@@ -3284,7 +3284,7 @@ export default function OrderPage() {
           .eq("id", bid)
           .maybeSingle();
         if (!fresh) return;
-        setBroadcast((prev: any) => (prev && String(prev.id) === String(fresh.id) ? { ...prev, ...fresh } : prev));
+        setBroadcast((prev: any) => (prev && String(prev.id) === String(fresh.id) ? (prev.__ytTest ? { ...prev, ...fresh, status: "ON", is_deleted: false, youtube_live_url: prev.youtube_live_url } : { ...prev, ...fresh }) : prev));
       })();
     }, 45000);
     return () => clearInterval(t);
@@ -6981,7 +6981,7 @@ export default function OrderPage() {
         void (async () => {
           const { data: fresh } = await supabase.from("broadcasts").select("*").eq("id", bid).maybeSingle();
           if (!fresh) return;
-          setBroadcast((prev: any) => (prev && String(prev.id) === String(fresh.id) ? { ...prev, ...fresh } : prev));
+          setBroadcast((prev: any) => (prev && String(prev.id) === String(fresh.id) ? (prev.__ytTest ? { ...prev, ...fresh, status: "ON", is_deleted: false, youtube_live_url: prev.youtube_live_url } : { ...prev, ...fresh }) : prev));
         })();
       }, wait);
     };
