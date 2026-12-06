@@ -20,7 +20,20 @@ export function parseLiveChatPage(html: string): ScrapePageInfo {
   return { apiKey, clientVersion, continuation, replay };
 }
 
-type Run = { text?: string; emoji?: { emojiId?: string; shortcuts?: string[]; isCustomEmoji?: boolean } };
+type Run = { text?: string; emoji?: { emojiId?: string; shortcuts?: string[]; isCustomEmoji?: boolean; image?: { thumbnails?: Array<{ url?: string }> } } };
+
+/** [2026-12-07 사장님 「유튜브 아이콘이 글씨로 나와」] 유튜브 전용 그림 이모지(:face-purple-crying: 등) → 그림 주소. 글엔 :이름: 으로 두고 화면이 그림으로 바꿈 */
+export function emojiImagesOf(runs: unknown, out: Record<string, string>): void {
+  if (!Array.isArray(runs)) return;
+  for (const r of runs as Run[]) {
+    const e = r?.emoji;
+    if (!e || !e.isCustomEmoji) continue;
+    const name = String(e.shortcuts?.[0] || "");
+    const th = e.image?.thumbnails || [];
+    const url = String(th[th.length - 1]?.url || th[0]?.url || "");
+    if (/^:[A-Za-z0-9_\-]{1,60}:$/.test(name) && /^https:\/\/[a-z0-9.-]+\.(ggpht|googleusercontent|gstatic|ytimg)\.com\//.test(url)) out[name] = url;
+  }
+}
 
 /** 글 조각(글자·이모지)을 한 줄로 — 기본 이모지는 그 글자, 채널 전용 이모지는 :이름: */
 export function runsToText(runs: unknown): string {
@@ -62,16 +75,21 @@ export function apiLikeFromAction(action: any): any | null {
   };
 }
 
-export type ScrapeBatch = { items: any[]; deletedIds: string[]; removedAuthors: string[]; continuation: string; timeoutMs: number; ended: boolean };
+export type ScrapeBatch = { items: any[]; deletedIds: string[]; removedAuthors: string[]; continuation: string; timeoutMs: number; ended: boolean; emojis: Record<string, string> };
 
 /** get_live_chat 응답 하나 → 글·지운 글·다음 이어 읽기 표 */
 export function parseGetLiveChat(json: any): ScrapeBatch {
   const c = json?.continuationContents?.liveChatContinuation;
-  const out: ScrapeBatch = { items: [], deletedIds: [], removedAuthors: [], continuation: "", timeoutMs: 0, ended: false };
+  const out: ScrapeBatch = { items: [], deletedIds: [], removedAuthors: [], continuation: "", timeoutMs: 0, ended: false, emojis: {} };
   if (!c) { out.ended = true; return out; }
   for (const a of Array.isArray(c.actions) ? c.actions : []) {
     const it = apiLikeFromAction(a);
-    if (it) { out.items.push(it); continue; }
+    if (it) {
+      out.items.push(it);
+      const item = a?.addChatItemAction?.item || {};
+      emojiImagesOf((item.liveChatTextMessageRenderer || item.liveChatPaidMessageRenderer)?.message?.runs, out.emojis);
+      continue;
+    }
     const del = a?.markChatItemAsDeletedAction?.targetItemId || a?.removeChatItemAction?.targetItemId;
     if (del) out.deletedIds.push(String(del));
     const byAuthor = a?.markChatItemsByAuthorAsDeletedAction?.externalChannelId || a?.removeChatItemByAuthorAction?.externalChannelId;

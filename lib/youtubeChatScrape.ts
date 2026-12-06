@@ -14,6 +14,8 @@ const K_LOCK = "yt_scrape_lock_until";
 const K_STATE = "yt_scrape_state";
 export const YT_SCRAPE_ALIVE_KEY = "yt_scrape_alive_ms";
 export const YT_SCRAPE_LAST_KEY = "yt_scrape_last";
+/** 유튜브 전용 그림 이모지 :이름: → 그림 주소(가져올 때 모음, 최대 400개) */
+export const YT_EMOJI_MAP_KEY = "yt_emoji_map";
 const BOT_CHANNEL_KEY = "chat_order_bot_channel_id";
 
 type State = { videoId: string; apiKey: string; clientVersion: string; continuation: string; sinceMs: number };
@@ -98,6 +100,7 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
     const ctx = { broadcastId, chatId: "web:" + videoId, botChannelId, sinceMs: st.sinceMs };
 
     let polls = 0, okPolls = 0, received = 0, inserted = 0, hidden = 0, fails = 0;
+    const emojiSeen: Record<string, string> = {};
     let lagSum = 0, lagN = 0;
     let reason = "";
     while (Date.now() - t0 < budgetMs - 2_500) {
@@ -125,6 +128,7 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
       fails = 0;
       const json: any = await res.json().catch(() => null);
       const b = parseGetLiveChat(json);
+      Object.assign(emojiSeen, b.emojis);
       okPolls += 1;
       received += b.items.length;
       if (b.items.length) {
@@ -142,6 +146,19 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
       await sleep(wait);
     }
     const lagMs = lagN ? Math.round(lagSum / lagN) : null;
+    if (Object.keys(emojiSeen).length) {
+      try {
+        let map: Record<string, string> = {};
+        try { map = JSON.parse((await readSetting(sb, YT_EMOJI_MAP_KEY)) || "{}") || {}; } catch { map = {}; }
+        const fresh = Object.keys(emojiSeen).filter((k) => map[k] !== emojiSeen[k]);
+        if (fresh.length) {
+          const merged = { ...map, ...emojiSeen };
+          const keys = Object.keys(merged);
+          const trimmed = keys.length > 400 ? Object.fromEntries(keys.slice(keys.length - 400).map((k) => [k, merged[k]])) : merged;
+          await writeSetting(sb, YT_EMOJI_MAP_KEY, JSON.stringify(trimmed));
+        }
+      } catch { /* 그림 표는 다음에 */ }
+    }
     await writeSetting(sb, YT_SCRAPE_LAST_KEY, JSON.stringify({ at: new Date().toISOString(), ok: okPolls > 0, polls, received, inserted, hidden, lagMs, reason: okPolls > 0 ? "" : reason }));
     await writeSetting(sb, K_LOCK, "0");
     return { ok: okPolls > 0, polls, received, inserted, hidden, lagMs, reason: okPolls > 0 ? undefined : reason };

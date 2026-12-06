@@ -47,7 +47,7 @@ import type { IntroReplayRequest } from "@/lib/productIntro";
 import { invalidateProductIntroCatalog, loadProductIntroCatalog } from "@/lib/productIntroCatalogClient";
 import { useLiveGreeting } from "@/lib/useLiveGreeting";
 import { useLiveResume } from "@/lib/useLiveResume";
-import { ChatBodyView, emojiMapOf } from "@/components/customer/ChatBodyView";
+import { ChatBodyView, YtChatBody, emojiMapOf } from "@/components/customer/ChatBodyView";
 import { ChatProductPicker } from "@/components/customer/ChatProductPicker";
 import { widgetTargetKey } from "@/lib/widgetProductLibrary";
 import type { ChatProductSelection } from "@/lib/liveChatProductCommand";
@@ -544,6 +544,17 @@ export default function LiveWatchView(props: Props) {
   // [2026-11-10] 이모티콘 — 입력칸 오른쪽 웃는 얼굴(쓸 수 있는 손님만) → 키보드 자리에 이모티콘 판
   const emojiItems = useMemo(() => chat?.emojis ?? [], [chat?.emojis]);
   const emojiMap = useMemo(() => emojiMapOf(emojiItems), [emojiItems]);
+  // [2026-12-07 사장님 「유튜브 아이콘이 글씨로 나와」] 유튜브에서 가져온 글이 있을 때만 유튜브 그림 이모지 표를 받음(처음 + 2분마다)
+  const hasYtChat = useMemo(() => (chat?.messages ?? []).some((m) => m.badge !== "bot" && (m.botRef || "").startsWith("yt:")), [chat?.messages]);
+  const [ytEmojiMap, setYtEmojiMap] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!hasYtChat) return;
+    let stop = false;
+    const load = () => { void fetch("/api/live-chat/emoji?yt=1").then((r) => r.json()).then((j) => { if (!stop && j?.ok && j.map && typeof j.map === "object") setYtEmojiMap(j.map); }).catch(() => {}); };
+    load();
+    const t = window.setInterval(() => { if (document.visibilityState === "visible") load(); }, 120_000);
+    return () => { stop = true; window.clearInterval(t); };
+  }, [hasYtChat]);
   const canEmoji = Boolean(chat?.canEmoji) && emojiItems.length > 0;
   const [emojiOpen, setEmojiOpen] = useState(false);
   const [emojiSearchWord, setEmojiSearchWord] = useState("");
@@ -1786,7 +1797,7 @@ export default function LiveWatchView(props: Props) {
                   {/* [2026-12-06] 유튜브 채팅에서 가져온 글 — 닉네임 옆 작은 유튜브 표시(사이트 손님 글과 구분) */}
                   {fromYoutube ? <svg role="img" aria-label="유튜브 채팅" width="15" height="11" viewBox="0 0 15 11" style={{ display: "inline-block", marginLeft: "5px", verticalAlign: "-1px" }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg> : null}
                   {botProduct ? <ChatProductThumb src={chatProductPhoto(props.items, botProduct)} name="안내 상품 사진" /> : null}
-                  <span style={{ marginLeft: m.badge || fromYoutube ? "4px" : "8px", color: "#FFFFFF" /* 글은 유튜브처럼 늘 흰색 — 연한 색 글은 밝은 배경에서 안 읽힘(12:49), 닉네임만 사람 색 */ }}><ChatBodyView body={m.body} emojis={emojiMap} /></span>
+                  <span style={{ marginLeft: m.badge || fromYoutube ? "4px" : "8px", color: "#FFFFFF" /* 글은 유튜브처럼 늘 흰색 — 연한 색 글은 밝은 배경에서 안 읽힘(12:49), 닉네임만 사람 색 */ }}>{fromYoutube ? <YtChatBody body={m.body} map={ytEmojiMap} /> : <ChatBodyView body={m.body} emojis={emojiMap} />}</span>
                   {botProduct ? (
                     <span style={{ display: "inline", marginLeft: "6px", color: "inherit", fontSize: "1em", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: "3px", whiteSpace: "nowrap" }}>‹ 담기</span>
                   ) : null}

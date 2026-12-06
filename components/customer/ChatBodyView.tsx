@@ -31,6 +31,21 @@ export function ChatBodyView({ body, emojis, scale = 1 }: { body: string; emojis
   );
 }
 
+/** [2026-12-07] 유튜브에서 가져온 글 — :face-purple-crying: 같은 유튜브 그림 이모지를 그림으로(표에 없으면 글자 그대로) */
+export function YtChatBody({ body, map }: { body: string; map: Record<string, string> }) {
+  const parts = String(body ?? "").split(/(:[A-Za-z0-9_\-]{1,60}:)/g).filter(Boolean);
+  const onlyEmoji = parts.length > 0 && parts.every((p) => Boolean(map[p]) || !p.trim());
+  const h = `${onlyEmoji ? EMOJI_ONLY_EM : EMOJI_INLINE_EM}em`;
+  return (
+    <>
+      {parts.map((p, i) => map[p]
+        // eslint-disable-next-line @next/next/no-img-element
+        ? <img key={i} src={map[p]} alt={p} title={p} draggable={false} referrerPolicy="no-referrer" style={{ display: "inline-block", height: h, width: "auto", verticalAlign: "middle", margin: "-0.25em 0.06em 0", userSelect: "none", pointerEvents: "none" }} />
+        : <span key={i}>{onlyEmoji ? "" : p}</span>)}
+    </>
+  );
+}
+
 export function emojiMapOf(items: ChatEmoji[]): Map<string, ChatEmoji> {
   return new Map(items.map((e) => [e.id, e]));
 }

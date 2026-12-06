@@ -35,6 +35,10 @@ assert.deepEqual(b.deletedIds, ["w0"]);
 assert.deepEqual(b.removedAuthors, ["UCBAD"]);
 assert.equal(b.continuation, "CONT_NEXT");
 assert.equal(b.ended, false);
+// 유튜브 그림 이모지 → :이름: 글 + 그림 주소 표
+const be = parseGetLiveChat(resp([text("w9", "@랑쥐효니", "UC8", "2026-12-06T12:00:09Z", [{ text: "ㅠ" }, { emoji: { emojiId: "UCx/a", shortcuts: [":face-purple-crying:"], isCustomEmoji: true, image: { thumbnails: [{ url: "https://yt3.ggpht.com/small" }, { url: "https://yt3.ggpht.com/big" }] } } }, { emoji: { emojiId: "😍", shortcuts: [":heart_eyes:"], image: { thumbnails: [{ url: "https://x.example.com/no" }] } } }])]));
+assert.equal(be.items[0].snippet.displayMessage, "ㅠ:face-purple-crying:😍");
+assert.deepEqual(be.emojis, { ":face-purple-crying:": "https://yt3.ggpht.com/big" }, "기본 이모지·이상한 주소는 표에 안 넣음");
 assert.equal(parseGetLiveChat(resp([], "")).ended, true, "이어 읽기 표 없으면 방송 끝");
 assert.equal(parseGetLiveChat({}).ended, true);
 assert.equal(parseGetLiveChat(null).ended, true);

@@ -11,6 +11,13 @@ export const dynamic = "force-dynamic";
 export async function GET(request: NextRequest) {
   try {
     const sb = getServiceClient();
+    // [2026-12-07] ?yt=1 → 유튜브 채팅에서 가져온 글의 그림 이모지 표(:이름: → 그림 주소). 누구나 읽기(그림 그리려고), 쓰기 없음
+    if (request.nextUrl.searchParams.get("yt") === "1") {
+      const { data } = await sb.from("settings").select("value").eq("key", "yt_emoji_map").maybeSingle();
+      let map: Record<string, string> = {};
+      try { map = JSON.parse(String((data as { value?: string } | null)?.value || "{}")) || {}; } catch { map = {}; }
+      return NextResponse.json({ ok: true, map }, { headers: { "Cache-Control": "public, max-age=60" } });
+    }
     const setting = await readEmojiSetting(sb);
     const items = setting.items.filter((e) => e.on).map((e) => ({ id: e.id, name: e.name, url: e.url, on: true, ...(Array.isArray(e.keywords) ? { keywords: e.keywords } : {}) }));
     const kakaoId = String(request.nextUrl.searchParams.get("kakao_id") ?? "").trim().slice(0, 64);
