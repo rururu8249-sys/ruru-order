@@ -171,7 +171,8 @@ export async function scrapeProbe(videoId: string, ms = 8_000): Promise<{ ok: bo
     const now = Date.now();
     for (const it of b.items) {
       const at = Date.parse(it.snippet.publishedAt);
-      if (Number.isFinite(at)) { lagSum += Math.max(0, now - at); lagN += 1; }
+      // 첫 읽기는 «지난 몇 분 글»이 같이 와서 지연에서 뺌 — 두 번째 읽기부터가 진짜 실시간 지연
+      if (Number.isFinite(at) && out.polls > 1) { lagSum += Math.max(0, now - at); lagN += 1; }
       if (out.sample.length < 3) out.sample.push({ name: String(it.authorDetails.displayName || ""), text: String(it.snippet.displayMessage || "").slice(0, 60), at: it.snippet.publishedAt });
     }
     if (b.ended) break;
