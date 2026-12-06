@@ -9,6 +9,7 @@ import {
   getServiceClient, readSetting, writeSetting,
   readRefreshToken, getAccessToken, resolveLiveChatId, extractVideoId,
 } from "@/lib/youtube";
+import { ytApiFetch } from "@/lib/youtubeQuota";
 
 export const SETTING_CHAT_READ_ENABLED = "chat_order_read_enabled";
 const SETTING_CHAT_ID = "chat_order_chat_id";
@@ -51,7 +52,7 @@ async function resolveChatIdFromUrl(accessToken: string, liveUrl: string): Promi
   const videoId = extractVideoId(liveUrl);
   if (!videoId) return "";
   try {
-    const res = await fetch(
+    const res = await ytApiFetch(
       "https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=" + encodeURIComponent(videoId),
       { headers: { Authorization: "Bearer " + accessToken } }
     );
@@ -109,7 +110,7 @@ export async function readLiveChatOnce(): Promise<ChatReadResult> {
     url.searchParams.set("maxResults", "200");
     if (pageToken) url.searchParams.set("pageToken", pageToken);
 
-    const res = await fetch(url.toString(), { headers: { Authorization: `Bearer ${accessToken}` } });
+    const res = await ytApiFetch(url.toString(), { headers: { Authorization: `Bearer ${accessToken}` } });
     calls["liveChatMessages.list"] = 1;
     await bumpUsage(sb, "liveChatMessages.list");
 

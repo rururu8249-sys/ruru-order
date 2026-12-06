@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { extractVideoId, getAccessToken, getServiceClient, readRefreshToken, readSetting, writeSetting } from "@/lib/youtube";
 import { mergeDisplayLog, parseDisplayLog, widgetDisplayLogKey } from "@/lib/widgetDisplayLog";
+import { ytApiFetch } from "@/lib/youtubeQuota";
 
 // [2026-11-29 03:45 사장님 «다시보기도 위젯 누르면 그때 상품이 똑같이 열려야»]
 //   POST = 방송 위젯(OBS)이 «실제로 보여 준 상품이 바뀐 시각» 을 남김(지금 켜진 방송만·최근 10분 안 시각만).
@@ -50,7 +51,7 @@ async function videoStartMs(videoId: string): Promise<number | null> {
   const refresh = await readRefreshToken(sb);
   if (!refresh) return null;
   const token = await getAccessToken(refresh);
-  const res = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=${encodeURIComponent(videoId)}`, { headers: { Authorization: `Bearer ${token}` } });
+  const res = await ytApiFetch(`https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=${encodeURIComponent(videoId)}`, { headers: { Authorization: `Bearer ${token}` } });
   const json = (await res.json().catch(() => ({}))) as { items?: { liveStreamingDetails?: { actualStartTime?: string } }[] };
   const ms = Date.parse(String(json?.items?.[0]?.liveStreamingDetails?.actualStartTime || ""));
   if (!Number.isFinite(ms)) return null;

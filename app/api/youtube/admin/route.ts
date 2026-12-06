@@ -15,6 +15,8 @@ import {
 } from "@/lib/youtube";
 import { mirrorUnitsToday, YT_MIRROR_ALIVE_KEY, YT_MIRROR_LAST_KEY } from "@/lib/youtubeChatMirror";
 import { YT_SCRAPE_ALIVE_KEY, YT_SCRAPE_LAST_KEY } from "@/lib/youtubeChatScrape";
+import { YT_FALLBACK_A_LAST_KEY } from "@/lib/youtubeChatFallbackA";
+import { youtubeUnitsToday } from "@/lib/youtubeQuota";
 
 export const runtime = "nodejs";
 
@@ -33,6 +35,7 @@ export async function GET(request: NextRequest) {
     const t = await readTestRefreshToken(sb);
     let last: unknown = null;
     try { last = JSON.parse((await readSetting(sb, YT_MIRROR_LAST_KEY)) || "null"); } catch { last = null; }
+    const fbRaw = await readSetting(sb, YT_FALLBACK_A_LAST_KEY);
     let scrapeLast: unknown = null;
     try { scrapeLast = JSON.parse((await readSetting(sb, YT_SCRAPE_LAST_KEY)) || "null"); } catch { scrapeLast = null; }
     return NextResponse.json({
@@ -45,6 +48,8 @@ export async function GET(request: NextRequest) {
       last,
       scrapeAliveAt: Number(await readSetting(sb, YT_SCRAPE_ALIVE_KEY)) || 0,
       scrapeLast,
+      fallbackALast: (() => { try { return JSON.parse(fbRaw || "null"); } catch { return null; } })(),
+      aUnitsToday: await youtubeUnitsToday(),
     }, { headers: { "Cache-Control": "no-store" } });
   }
   const status = await getConnectionStatus();

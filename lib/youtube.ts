@@ -34,6 +34,37 @@ export function getServiceClient(): SupabaseClient {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
+// ---- [2026-12-07 사장님 「쿼터도 실시간으로」] 원래 계정 A 공식 API 호출을 부르면서 센다(youtube_api_usage "a:" 줄, 유튜브 하루=태평양 자정) ----
+//   이 파일은 다른 lib 를 import 하지 않는 규칙이라(직접 실행하는 시험이 있음) 셈 코드를 여기 따로 둠 — 다른 파일은 lib/youtubeQuota 의 같은 함수.
+//   lib/youtubeQuotaCore ytMethodOf 와 같은 규칙(test-youtube-quota 가 둘이 같은지 확인). 셈 실패는 무시.
+export function ytMethodOfLocal(url: string, httpMethod = "GET"): string {
+  let path = "";
+  try { path = new URL(url).pathname; } catch { path = String(url || ""); }
+  const m = path.replace(/^.*\/youtube\/v3\//, "");
+  const post = String(httpMethod || "GET").toUpperCase() === "POST";
+  if (m.startsWith("liveChat/messages/stream")) return "liveChatMessages.streamList";
+  if (m.startsWith("liveChat/messages")) return post ? "liveChatMessages.insert" : "liveChatMessages.list";
+  if (m.startsWith("liveBroadcasts")) return post ? "liveBroadcasts.update" : "liveBroadcasts.list";
+  if (m.startsWith("videos")) return post ? "videos.update" : "videos.list";
+  if (m.startsWith("channels")) return "channels.list";
+  if (m.startsWith("search")) return "search.list";
+  return (m.split(/[/?]/)[0] || "other") + (post ? ".write" : ".list");
+}
+async function ytApiFetch(url: string, init?: RequestInit): Promise<Response> {
+  const method = ytMethodOfLocal(url, init?.method || "GET");
+  try { return await fetch(url, init); } finally {
+    try {
+      const sb = getServiceClient();
+      const day = new Date(Date.now() - 8 * 3600_000).toISOString().slice(0, 10);
+      const key = "a:" + method;
+      const { data } = await sb.from("youtube_api_usage").select("id,calls").eq("day", day).eq("method", key).limit(1).maybeSingle();
+      const row = data as { id?: number; calls?: number } | null;
+      if (row && row.id != null) await sb.from("youtube_api_usage").update({ calls: Number(row.calls || 0) + 1 }).eq("id", row.id);
+      else await sb.from("youtube_api_usage").insert({ day, method: key, calls: 1 });
+    } catch { /* 셈 실패 무시 */ }
+  }
+}
+
 // ---- 설정(settings) 읽기/쓰기 (서비스롤) ----
 export async function readSetting(sb: SupabaseClient, key: string): Promise<string> {
   const { data } = await sb.from("settings").select("value").eq("key", key).limit(1).maybeSingle();
@@ -159,7 +190,7 @@ export async function getYoutubeDiag(): Promise<Record<string, unknown>> {
     const accessToken = await getAccessToken(refreshToken);
     let channel: Record<string, unknown> = {};
     try {
-      const r = await fetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", {
+      const r = await ytApiFetch("https://www.googleapis.com/youtube/v3/channels?part=snippet&mine=true", {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       const j: any = await r.json().catch(() => ({}));
@@ -180,7 +211,7 @@ export async function getYoutubeDiag(): Promise<Record<string, unknown>> {
     let videosChatId = "(없음)";
     try {
       if (videoId) {
-        const r = await fetch(
+        const r = await ytApiFetch(
           `https://www.googleapis.com/youtube/v3/liveBroadcasts?part=snippet&id=${encodeURIComponent(videoId)}`,
           { headers: { Authorization: `Bearer ${accessToken}` } }
         );
@@ -188,7 +219,7 @@ export async function getYoutubeDiag(): Promise<Record<string, unknown>> {
         const c = String(j?.items?.[0]?.snippet?.liveChatId || "");
         idChatId = c ? c.slice(0, 14) + "…" : `(없음·items=${Array.isArray(j?.items) ? j.items.length : 0}${j?.error?.message ? "·" + j.error.message : ""})`;
 
-        const r2 = await fetch(
+        const r2 = await ytApiFetch(
           `https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=${encodeURIComponent(videoId)}`,
           { headers: { Authorization: `Bearer ${accessToken}` } }
         );
@@ -282,7 +313,7 @@ export async function resolveLiveChatId(sb: SupabaseClient, accessToken: string)
   //   (실측 확인: 이 값이 진짜 살아있는 chatId. liveBroadcasts active는 엉뚱한 방송을 잡을 수 있어 후순위.)
   if (videoId) {
     try {
-      const res = await fetch(
+      const res = await ytApiFetch(
         `https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=${encodeURIComponent(videoId)}`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
@@ -297,7 +328,7 @@ export async function resolveLiveChatId(sb: SupabaseClient, accessToken: string)
   // 2순위: 소유자 + 그 영상(id) 직접 조회
   if (videoId) {
     try {
-      const r = await fetch(
+      const r = await ytApiFetch(
         `https://www.googleapis.com/youtube/v3/liveBroadcasts?part=snippet&id=${encodeURIComponent(videoId)}`,
         { headers: { Authorization: `Bearer ${accessToken}` } }
       );
@@ -311,7 +342,7 @@ export async function resolveLiveChatId(sb: SupabaseClient, accessToken: string)
 
   // 3순위: 소유자 활성 방송(첫 번째)
   try {
-    const ownRes = await fetch(
+    const ownRes = await ytApiFetch(
       "https://www.googleapis.com/youtube/v3/liveBroadcasts?part=snippet&broadcastStatus=active&broadcastType=all&maxResults=1",
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
@@ -361,7 +392,7 @@ export async function fetchYoutubeLiveStats(): Promise<{ concurrentViewers: numb
     const videoId = extractVideoId(await readActiveBroadcastLiveUrl(sb));
     if (!videoId) return empty;
     const accessToken = await getAccessToken(refreshToken);
-    const res = await fetch(
+    const res = await ytApiFetch(
       `https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,statistics&id=${encodeURIComponent(videoId)}`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );
@@ -399,7 +430,7 @@ export async function postLiveChatMessage(messageText: string, opts?: { forceEve
     if (!liveChatId) return { ok: false, skipped: true, reason: "활성 라이브 채팅을 찾지 못함(라이브 URL 확인)" };
 
     const postOnce = async (chatId: string) => {
-      return fetch("https://www.googleapis.com/youtube/v3/liveChat/messages?part=snippet", {
+      return ytApiFetch("https://www.googleapis.com/youtube/v3/liveChat/messages?part=snippet", {
         method: "POST",
         headers: { Authorization: `Bearer ${accessToken}`, "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -504,7 +535,7 @@ export async function readActiveBroadcastId(sb: SupabaseClient): Promise<string>
 export async function resolveVideoLiveChatId(accessToken: string, videoId: string): Promise<string> {
   if (!videoId) return "";
   try {
-    const res = await fetch(
+    const res = await ytApiFetch(
       `https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails&id=${encodeURIComponent(videoId)}`,
       { headers: { Authorization: `Bearer ${accessToken}` } }
     );

@@ -8,6 +8,7 @@ import { parseWidgetRotation, widgetRotationSettingKey } from "@/lib/widgetProdu
 import { appendSample, extractCodes, liveMetricsKey, minuteIso, parseSamples, rotationStateOf, type LiveSample } from "@/lib/liveMetrics";
 import { chatLogRowFromApi, YOUTUBE_CHAT_LOG_TABLE, type ChatLogRow } from "@/lib/youtubeChatLog";
 import { isMirrorAlive } from "@/lib/youtubeChatMirror";
+import { ytApiFetch } from "@/lib/youtubeQuota";
 
 type TickResult = { ok: boolean; skipped?: boolean; reason?: string; broadcastId?: string; sample?: LiveSample };
 
@@ -70,7 +71,7 @@ export async function recordLiveMetricsTick(nowMs = Date.now()): Promise<TickRes
           await markYoutubeAuth(sb, false, e instanceof Error ? e.message : String(e));
           throw e;
         }
-        const vr = await fetch(`https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,statistics&id=${encodeURIComponent(videoId)}`, { headers: { Authorization: `Bearer ${accessToken}` } });
+        const vr = await ytApiFetch(`https://www.googleapis.com/youtube/v3/videos?part=liveStreamingDetails,statistics&id=${encodeURIComponent(videoId)}`, { headers: { Authorization: `Bearer ${accessToken}` } });
         const vj: any = await vr.json().catch(() => ({}));
         const item = vj?.items?.[0];
         const lsd = item?.liveStreamingDetails || {};
@@ -101,7 +102,7 @@ export async function recordLiveMetricsTick(nowMs = Date.now()): Promise<TickRes
             url.searchParams.set("part", "snippet,authorDetails");
             url.searchParams.set("maxResults", "2000");
             if (savedChat === chatId && savedToken) url.searchParams.set("pageToken", savedToken);
-            const cr = await fetch(url.toString(), { headers: { Authorization: `Bearer ${accessToken}` } });
+            const cr = await ytApiFetch(url.toString(), { headers: { Authorization: `Bearer ${accessToken}` } });
             if (cr.ok) {
               const cj: any = await cr.json().catch(() => ({}));
               const botChannelId = (await readSetting(sb, "chat_order_bot_channel_id")).trim();

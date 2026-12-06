@@ -1,6 +1,7 @@
 import type {SupabaseClient} from '@supabase/supabase-js';
 import {getAccessToken,readRefreshToken,readSetting} from '@/lib/youtube';
 import {emptyYoutubeViewer,mergeYoutubeViewer,type YoutubeViewerState} from './youtubeViewer';
+import { ytApiFetch } from "@/lib/youtubeQuota";
 
 type ApiResult = {ok:boolean;status:number;json:Record<string, any>};
 type Options = {now?:()=>number;request?:(path:string)=>Promise<ApiResult>};
@@ -32,7 +33,7 @@ export async function readYoutubeViewer(sb:SupabaseClient,bc:string,videoId:stri
   let token='';
   const request=options.request || (async(path:string):Promise<ApiResult>=>{
    if(!token){const refresh=await readRefreshToken(sb);if(!refresh)throw new Error('Disconnected');token=await getAccessToken(refresh);}
-   const response=await fetch('https://www.googleapis.com/youtube/v3/'+path,{headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(12_000),cache:'no-store'});
+   const response=await ytApiFetch('https://www.googleapis.com/youtube/v3/'+path,{headers:{Authorization:`Bearer ${token}`},signal:AbortSignal.timeout(12_000),cache:'no-store'});
    return {ok:response.ok,status:response.status,json:await response.json()};
   });
   const checked=async(path:string)=>{
