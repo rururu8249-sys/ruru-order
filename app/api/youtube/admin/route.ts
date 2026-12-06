@@ -12,13 +12,15 @@ import {
   getYoutubeTestClientId,
   readTestRefreshToken,
   clearTestRefreshToken,
+  extractVideoId,
 } from "@/lib/youtube";
 import { mirrorUnitsToday, YT_MIRROR_ALIVE_KEY, YT_MIRROR_LAST_KEY } from "@/lib/youtubeChatMirror";
-import { YT_SCRAPE_ALIVE_KEY, YT_SCRAPE_LAST_KEY } from "@/lib/youtubeChatScrape";
+import { YT_SCRAPE_ALIVE_KEY, YT_SCRAPE_LAST_KEY, scrapeProbe } from "@/lib/youtubeChatScrape";
 import { YT_FALLBACK_A_LAST_KEY } from "@/lib/youtubeChatFallbackA";
 import { youtubeUnitsToday } from "@/lib/youtubeQuota";
 
 export const runtime = "nodejs";
+export const maxDuration = 30;
 
 // 관리자 전용: 유튜브 알림 상태 조회 / 설정 저장 / 테스트 발송
 export async function GET(request: NextRequest) {
@@ -28,6 +30,13 @@ export async function GET(request: NextRequest) {
   if (request.nextUrl.searchParams.get("state") === "1") {
     const auth = parseYoutubeAuthState(await readSetting(getServiceClient(), SETTING_AUTH_STATE));
     return NextResponse.json({ ok: true, auth }, { headers: { "Cache-Control": "no-store" } });
+  }
+  // [2026-12-07] ?scrapeTest=<영상 주소나 번호> → 서버에서 채팅 화면 주소 읽기가 되는지 8초 시험(DB 쓰기 0)
+  const probe = request.nextUrl.searchParams.get("scrapeTest");
+  if (probe) {
+    const vid = extractVideoId(probe);
+    if (!vid) return NextResponse.json({ ok: false, reason: "영상 주소를 못 읽음" }, { status: 400 });
+    return NextResponse.json({ videoId: vid, ...(await scrapeProbe(vid)) }, { headers: { "Cache-Control": "no-store" } });
   }
   // [2026-12-05] ?mirror=1 → 시험용 유튜브 연결(B, 채팅 가져오기) 상태만 — 구글 호출 없음
   if (request.nextUrl.searchParams.get("mirror") === "1") {

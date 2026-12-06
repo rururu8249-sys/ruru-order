@@ -144,3 +144,40 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
     return { ok: false, reason: String(e?.message || e) };
   }
 }
+
+/** [2026-12-07 사장님 「종료된 영상으로 실험 가능?」] 시험용 — 아무 «지금 라이브 중» 영상으로 서버(Vercel)에서 채팅 화면 주소 읽기가 되는지만 확인.
+ *  DB 에 아무것도 안 씀(사이트 채팅·기록 무변경). 몇 초 동안 읽고 받은 글 수·앞 글 3개·지연을 돌려줌. 끝난 영상은 「다시보기」로 나옴. */
+export async function scrapeProbe(videoId: string, ms = 8_000): Promise<{ ok: boolean; reason?: string; replay?: boolean; polls: number; received: number; lagMs: number | null; sample: Array<{ name: string; text: string; at: string }> }> {
+  const out = { ok: false, polls: 0, received: 0, lagMs: null as number | null, sample: [] as Array<{ name: string; text: string; at: string }> };
+  const p = await openChatPage(videoId);
+  if (!p.ok || !p.info) return { ...out, reason: p.reason, replay: p.reason === "다시보기(방송 끝)" };
+  let cont = p.info.continuation;
+  const t0 = Date.now();
+  let lagSum = 0, lagN = 0;
+  while (Date.now() - t0 < ms && cont) {
+    let res: Response | null = null;
+    try {
+      res = await fetchWithTimeout("https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?prettyPrint=false" + (p.info.apiKey ? "&key=" + encodeURIComponent(p.info.apiKey) : ""), {
+        method: "POST",
+        headers: { ...HEADERS, "Content-Type": "application/json", Origin: "https://www.youtube.com", "X-YouTube-Client-Name": "1", "X-YouTube-Client-Version": p.info.clientVersion },
+        body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: p.info.clientVersion, hl: "ko", gl: "KR" } }, continuation: cont }),
+      }, 8_000);
+    } catch (e: any) { return { ...out, reason: "읽기 실패: " + String(e?.message || e) }; }
+    out.polls += 1;
+    if (!res.ok) return { ...out, reason: `읽기 ${res.status}` };
+    const b = parseGetLiveChat(await res.json().catch(() => null));
+    out.ok = true;
+    out.received += b.items.length;
+    const now = Date.now();
+    for (const it of b.items) {
+      const at = Date.parse(it.snippet.publishedAt);
+      if (Number.isFinite(at)) { lagSum += Math.max(0, now - at); lagN += 1; }
+      if (out.sample.length < 3) out.sample.push({ name: String(it.authorDetails.displayName || ""), text: String(it.snippet.displayMessage || "").slice(0, 60), at: it.snippet.publishedAt });
+    }
+    if (b.ended) break;
+    cont = b.continuation;
+    await sleep(scrapeWaitMs(b.timeoutMs));
+  }
+  out.lagMs = lagN ? Math.round(lagSum / lagN) : null;
+  return out;
+}
