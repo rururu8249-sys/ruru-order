@@ -182,3 +182,26 @@ export async function scrapeProbe(videoId: string, ms = 8_000): Promise<{ ok: bo
   out.lagMs = lagN ? Math.round(lagSum / lagN) : null;
   return out;
 }
+
+/** [2026-12-07 00:30 사장님 「지금 테스트 할 수 있냐」] 시험 화면용 — 한 번 읽기(이어 읽기 표를 화면이 들고 다님). DB 쓰기 0 */
+export async function scrapeStep(videoId: string, cont: string, ver: string, key: string): Promise<{ ok: boolean; reason?: string; cont: string; ver: string; key: string; items: Array<{ id: string; name: string; text: string; at: string; owner: boolean }>; waitMs: number }> {
+  let c = cont, v = ver, k = key;
+  if (!c || !v) {
+    const p = await openChatPage(videoId);
+    if (!p.ok || !p.info) return { ok: false, reason: p.reason, cont: "", ver: "", key: "", items: [], waitMs: 0 };
+    c = p.info.continuation; v = p.info.clientVersion; k = p.info.apiKey;
+  }
+  try {
+    const res = await fetchWithTimeout("https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?prettyPrint=false" + (k ? "&key=" + encodeURIComponent(k) : ""), {
+      method: "POST",
+      headers: { ...HEADERS, "Content-Type": "application/json", Origin: "https://www.youtube.com", "X-YouTube-Client-Name": "1", "X-YouTube-Client-Version": v },
+      body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: v, hl: "ko", gl: "KR" } }, continuation: c }),
+    }, 8_000);
+    if (!res.ok) return { ok: false, reason: `읽기 ${res.status}`, cont: "", ver: "", key: "", items: [], waitMs: 0 };
+    const b = parseGetLiveChat(await res.json().catch(() => null));
+    return {
+      ok: true, cont: b.continuation, ver: v, key: k, waitMs: scrapeWaitMs(b.timeoutMs), reason: b.ended ? "방송 끝" : undefined,
+      items: b.items.map((it) => ({ id: String(it.id), name: String(it.authorDetails.displayName || ""), text: String(it.snippet.displayMessage || "").slice(0, 200), at: it.snippet.publishedAt, owner: Boolean(it.authorDetails.isChatOwner) })),
+    };
+  } catch (e: any) { return { ok: false, reason: "읽기 실패: " + String(e?.message || e), cont: "", ver: "", key: "", items: [], waitMs: 0 }; }
+}
