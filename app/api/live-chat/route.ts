@@ -36,6 +36,7 @@ import { chatRoleOfKakao, moderateChatMessage, pinChatMessage, setChatManager } 
 import { normalizeWidgetTarget } from "@/lib/widgetProductLibrary";
 import { chatIdentityFromRequest, sameChatOrigin, verifiedChatRole } from "@/lib/liveChatSession";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
+import { parseYtTestWatch, ytTestWatchActive, YT_TEST_BROADCAST_ID, YT_TEST_WATCH_KEY } from "@/lib/ytTestWatch";
 import { manualChatOperator, validManualSelection, manualChatFailure } from "@/lib/liveAutomationManualChat";
 import { AUTO_TEST_AVATAR, AUTO_TEST_KAKAO_ID } from "@/lib/autoTestOrder";
 import {readAutomationRequest,AutomationError} from '@/lib/liveAutomationAuth';
@@ -121,7 +122,13 @@ export async function POST(request: NextRequest) {
 
     // 방송이 켜져 있을 때만
     const bcRow = bcRes.data as { status?: unknown; widget_card_enabled?: boolean; youtube_live_url?: string } | null;
-    if (!bcRow || String(bcRow.status ?? "") !== "ON") return fail("방송 중에만 쓸 수 있어요.", 403);
+    // [2026-12-07 사장님 「시험 방송에서 글도 써지는지」] 관리자 시험 방송(숨김 줄 OFF)은 켜 둔 시간 안 + 관리자 로그인일 때만 방송 중처럼 씀
+    let ytTestOn = false;
+    if (bc === YT_TEST_BROADCAST_ID && !automation) {
+      const { data: tw } = await sb.from("settings").select("value").eq("key", YT_TEST_WATCH_KEY).maybeSingle();
+      ytTestOn = ytTestWatchActive(parseYtTestWatch((tw as { value?: string } | null)?.value)) && Boolean(await verifyAdminSessionFromRequest(request));
+    }
+    if (!bcRow || (String(bcRow.status ?? "") !== "ON" && !ytTestOn)) return fail("방송 중에만 쓸 수 있어요.", 403);
 
     // 닉네임은 회원 표에서(카카오 계정 기준, 최신 1줄)
     const c = custRes.data as { id?: string; youtube_nickname?: string; is_blocked?: unknown; kakao_profile_image?: unknown } | null;
