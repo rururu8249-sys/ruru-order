@@ -40,7 +40,7 @@ async function openChatPage(videoId: string): Promise<{ ok: boolean; info?: Retu
     const html = await res.text();
     const info = parseLiveChatPage(html);
     if (info.replay) return { ok: false, reason: "다시보기(방송 끝)" };
-    if (!info.continuation || !info.clientVersion) return { ok: false, reason: /consent|unusual traffic|not a robot|로봇/i.test(html) ? "유튜브가 막음(봇 확인)" : "이어 읽기 표 없음" };
+    if (!info.continuation || !info.clientVersion) return { ok: false, reason: /consent|unusual traffic|not a robot|로봇/i.test(html) ? "유튜브가 막음(봇 확인)" : "채팅을 못 찾음 — 지금 라이브 중이 아니거나 비공개 영상(비공개는 로그인 없이 못 읽음 · 일부 공개는 됨)" };
     return { ok: true, info };
   } catch (e: any) { return { ok: false, reason: "채팅 화면 열기 실패: " + String(e?.message || e) }; }
 }
