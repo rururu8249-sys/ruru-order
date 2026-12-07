@@ -49,7 +49,6 @@ import { useLiveGreeting } from "@/lib/useLiveGreeting";
 import { useLiveResume } from "@/lib/useLiveResume";
 import { ChatBodyView, YtChatBody, emojiMapOf } from "@/components/customer/ChatBodyView";
 import { useYtChatAssets } from "@/lib/useYtChatAssets";
-import { useYtMirrorAlive } from "@/lib/useYtMirrorAlive";
 import { useYtChatMode } from "@/lib/useYtChatMode";
 import { ChatModeSelect } from "@/components/chat/ChatModeSelect";
 import { ytEmojiTabOf, type YtEmojiTab } from "@/lib/youtubeChatScrapeCore";
@@ -555,9 +554,13 @@ export default function LiveWatchView(props: Props) {
   const canEmoji = Boolean(chat?.canEmoji) && emojiItems.length > 0;
   // [2026-12-07] 유튜브 글 그림 이모지·프로필 사진(화면에 나온 것만, 채팅 뷰어와 같은 훅)
   const { emojiMap: ytEmojiMap, photos: ytPhotos, addEmojis: addYtEmojis } = useYtChatAssets(chat?.messages ?? []);
-  // [2026-12-07 01:53 사장님 「유튜브 채팅 가져오기가 되면 유튜브 기본 채팅창 없애고, 끊기면 자동으로 원래대로」]
-  //   손님 화면은 안 물음(관리자·채팅 관리 권한 PC 화면만 — 손님 수만큼 서버를 부르지 않게)
-  const ytMirrorAlive = useYtMirrorAlive(Boolean(videoId && isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases))));
+  // [2026-12-08 사장님 01:57 「관리자가 손님 페이지로 볼 때 유튜브 채팅창 그냥 다시 보이게」] 12/07 «가져오기 되면 유튜브 채팅창 숨김» 폐기 —
+  //   관리자(채팅 관리 권한) 넓은 PC는 늘 [유튜브 채팅 | 사이트 채팅] 두 칸. 사이트 칸은 기본으로 유튜브에서 가져온 글을 빼서(왼쪽에 이미 있음)
+  //   두 칸이 겹치지 않게, 「유튜브 글도 보기」로 켜면 같이(이 PC 기억 — 화면 편의값).
+  const adminDual = Boolean(isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases)) && videoId);
+  const [siteShowYt, setSiteShowYtState] = useState(false);
+  useEffect(() => { try { setSiteShowYtState(localStorage.getItem("ruru_site_chat_show_yt") === "1"); } catch { /* 무시 */ } }, []);
+  const setSiteShowYt = (v: boolean) => { setSiteShowYtState(v); try { localStorage.setItem("ruru_site_chat_show_yt", v ? "1" : "0"); } catch { /* 무시 */ } };
   // [2026-12-07 01:17 사장님 「손님들도 그 이모지를 쓸 수 있게 · 탭으로 정렬」] 유튜브 기본 이모지 고르기 목록(순서·그림) — 처음 한 번
   const [ytPicker, setYtPicker] = useState<Array<{ name: string; url: string }>>([]);
   useEffect(() => {
@@ -760,11 +763,15 @@ export default function LiveWatchView(props: Props) {
     if (!greetOpen) { setGreetingAnchor(null); return; }
     setGreetingAnchor(anchor => anchor ?? {afterId: chat?.messages.at(-1)?.id ?? null});
   }, [greetOpen, chat?.messages]);
-  const hasChat = visibleChatMessages.length > 0;
-  const chatColorMap = useMemo(() => chatColors(visibleChatMessages), [visibleChatMessages]);
+  const chatRows = useMemo(
+    () => (adminDual && !siteShowYt ? visibleChatMessages.filter((m) => !(m.badge !== "bot" && (m.botRef || "").startsWith("yt:"))) : visibleChatMessages),
+    [adminDual, siteShowYt, visibleChatMessages],
+  );
+  const hasChat = chatRows.length > 0;
+  const chatColorMap = useMemo(() => chatColors(chatRows), [chatRows]);
   // 80개 상한에서도 내용 변경·그림 로드·화면 크기를 추적. 사용자가 지난 글을 읽을 때만 멈춘다.
   const { boxRef: chatBoxRef, contentRef: chatContentRef, atBottom: chatAtBottom, followLatest: chatToBottom } = useChatAutoScroll(
-    visibleChatMessages, `${isDesktop}:${focus}:${chatView.size}:${chatView.height}:${chatView.bold}:${viewerMode}`,
+    chatRows, `${isDesktop}:${focus}:${chatView.size}:${chatView.height}:${chatView.bold}:${viewerMode}:${siteShowYt}`,
     Boolean(chat && (hasChat || isDesktop || greetOpen)),
   );
   useEffect(() => {
@@ -1160,10 +1167,9 @@ export default function LiveWatchView(props: Props) {
 
   // 사장님 유튜브 비교 화면처럼 넓은 PC에서는 채팅에 약 1/3을 배정한다.
   // [2026-11-12 사장님 22:34] 관리자(채팅 관리 권한)는 넓은 PC에서 유튜브 채팅창을 사이트 채팅 옆에 나란히 — 두 칸이면 조금 좁게
-  // [2026-12-07 01:53 사장님] 유튜브 채팅이 사이트 채팅에 들어오는 중(ytMirrorAlive)이면 유튜브 기본 채팅창은 숨기고 한 채팅창(유튜브 PC 화면처럼).
+  // [2026-12-07 01:53] (12/08 폐기 — 관리자는 늘 두 칸, 위 adminDual 주석 참고)
   //   가져오기가 끊기면(2번 연속 확인) 자동으로 예전처럼 유튜브 채팅창 + 사이트 채팅 두 칸.
   //   [17:29] 처음 열 땐 한 채팅창으로 시작(예전엔 두 칸으로 시작했다가 15~30초 뒤 사라져 깜빡였음) — 끊긴 상태면 첫 확인(1초 안쪽)에 바로 두 칸.
-  const adminDual = Boolean(isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases)) && videoId && ytMirrorAlive === false);
   const desktopChatWidth = adminDual ? "clamp(260px, 24vw, 440px)" : isWidePc ? "clamp(280px, 35vw, 560px)" : "clamp(260px, 33vw, 330px)";
   const videoRight = isDesktop && !focus ? (adminDual ? `calc(${desktopChatWidth} * 2)` : desktopChatWidth) : 0;
   // [11:46 사장님] 자주 쓰는 말 판이 열려 있으면 영상 칸을 그만큼 좁혀 영상이 왼쪽으로 가고, 판은 영상과 채팅 사이 빈칸에(영상 안 가림)
@@ -1679,9 +1685,11 @@ export default function LiveWatchView(props: Props) {
       <div aria-hidden="true" style={{ display: isDesktop || focus || seekMode ? "none" : "block", position: "absolute", left: 0, right: 0, bottom: 0, height: `calc(${CHAT_HEIGHTS[chatView.height]} + 170px + env(safe-area-inset-bottom))`, background: "linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,0.22) 30%, rgba(0,0,0,0.45) 65%, rgba(0,0,0,0.6) 100%)", pointerEvents: "none" }} />
       {/* [2026-11-12 사장님 22:34] 관리자 — 유튜브 채팅창을 사이트 채팅 옆에 나란히(넓은 PC만) */}
       {adminDual && isDesktop && !focus && pageHost ? (
-        <div data-live-yt-chat-panel="1" style={{ position: "absolute", top: 0, bottom: 0, right: desktopChatWidth, width: desktopChatWidth, display: "flex", flexDirection: "column", borderLeft: "1px solid #333333", background: "#0F0F0F", boxSizing: "border-box", zIndex: 3 }}>
+        <div data-live-yt-chat-panel="1" style={{ position: "absolute", top: 0, bottom: 0, right: desktopChatWidth, width: desktopChatWidth, display: "flex", flexDirection: "column", borderLeft: "1px solid #333333", borderTop: "3px solid #FF0033", background: "#0F0F0F", boxSizing: "border-box", zIndex: 3 }}>
           <div style={{ flexShrink: 0, padding: "20px 16px 16px", borderBottom: "1px solid #333333", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
-            <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>루루동이 유튜브 채팅창</span>
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", minWidth: 0, fontSize: "16px", fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+              <svg aria-hidden="true" width="22" height="16" viewBox="0 0 15 11" style={{ flexShrink: 0 }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg>유튜브 채팅
+            </span>
             {viewCanManage && props.onOpenProductForm ? <button type="button" onClick={() => props.onOpenProductForm?.()} title="단축키 ⌥ Option + N (윈도우 Alt + N)" aria-label="상품 등록 창 열기"
               style={{ flexShrink: 0, height: "32px", padding: "0 12px", border: "none", borderRadius: "9999px", background: "#FFFFFF", color: "#111111", fontSize: "13px", fontWeight: 700, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>+ 상품 등록</button> : null}
             <span aria-label={`유튜브 시청자 ${props.viewers ?? "-"}명`} style={{ flexShrink: 0, display: "inline-flex", alignItems: "center", gap: "6px", height: "32px", padding: "0 10px", border: "1px solid #444444", borderRadius: "9999px", background: "#1F1F1F", fontSize: "13px", fontWeight: 600 }}>
@@ -1742,9 +1750,21 @@ export default function LiveWatchView(props: Props) {
           </div>
         </div>
       ) : null}
-      <div data-live-chat-panel="1" data-live-rps-layout={rpsActive ? "1" : "0"} data-live-seek={!isDesktop && seekMode ? "1" : "0"} style={{ display: focus ? "none" : "flex", position: "absolute", left: isDesktop ? "auto" : "16px", right: isDesktop ? 0 : "16px", bottom: isDesktop ? 0 : bottomBarHeight === null ? "calc(78px + env(safe-area-inset-bottom))" : `${bottomBarHeight + 4}px`, flexDirection: "column", gap: "8px", pointerEvents: isDesktop ? "auto" : "none", opacity: !isDesktop && seekMode ? 0.06 : 1, transition: "opacity 0.2s", ...(isDesktop ? { top: 0, width: desktopChatWidth, padding: "0 16px", boxSizing: "border-box", borderLeft: "1px solid #333333", background: "#0F0F0F", minHeight: 0 } : { maxHeight: rpsActive ? rpsOverlayBottom ? `max(0px, calc(100% - ${rpsOverlayBottom + (bottomBarHeight ?? 78) + 16}px))` : "28dvh" : "min(52dvh, 460px)" }) }}>
+      <div data-live-chat-panel="1" data-live-rps-layout={rpsActive ? "1" : "0"} data-live-seek={!isDesktop && seekMode ? "1" : "0"} style={{ display: focus ? "none" : "flex", position: "absolute", left: isDesktop ? "auto" : "16px", right: isDesktop ? 0 : "16px", bottom: isDesktop ? 0 : bottomBarHeight === null ? "calc(78px + env(safe-area-inset-bottom))" : `${bottomBarHeight + 4}px`, flexDirection: "column", gap: "8px", pointerEvents: isDesktop ? "auto" : "none", opacity: !isDesktop && seekMode ? 0.06 : 1, transition: "opacity 0.2s", ...(isDesktop ? { top: 0, width: desktopChatWidth, padding: "0 16px", boxSizing: "border-box", borderLeft: "1px solid #333333", ...(adminDual ? { borderTop: "3px solid #3EA6FF" } : {}), background: "#0F0F0F", minHeight: 0 } : { maxHeight: rpsActive ? rpsOverlayBottom ? `max(0px, calc(100% - ${rpsOverlayBottom + (bottomBarHeight ?? 78) + 16}px))` : "28dvh" : "min(52dvh, 460px)" }) }}>
         {isDesktop ? <div data-live-chat-heading style={{ flexShrink: 0, padding: "20px 0 16px", borderBottom: "1px solid #333333", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
-          {hasYtRows ? <ChatModeSelect mode={ytChatMode.mode} onChange={ytChatMode.setMode} /> : <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>루루동이 실시간 채팅</span>}
+          {adminDual ? (
+            <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", minWidth: 0 }}>
+              <span style={{ display: "inline-flex", alignItems: "center", gap: "8px", fontSize: "16px", fontWeight: 700, whiteSpace: "nowrap" }}>
+                <span aria-hidden="true" style={{ width: "10px", height: "10px", borderRadius: "9999px", background: "#3EA6FF", flexShrink: 0 }} />사이트 채팅
+              </span>
+              {hasYtRows ? (
+                <button type="button" aria-pressed={siteShowYt} onClick={() => setSiteShowYt(!siteShowYt)} title={siteShowYt ? "유튜브에서 가져온 글도 같이 보는 중" : "유튜브 글은 왼쪽 칸에서 — 눌러서 같이 보기"}
+                  style={{ flexShrink: 0, height: "28px", padding: "0 10px", borderRadius: "9999px", border: siteShowYt ? "1px solid #FF0033" : "1px solid #3A3A3A", background: siteShowYt ? "rgba(255,0,51,0.15)" : "#1F1F1F", color: siteShowYt ? "#FFFFFF" : "#AAAAAA", fontSize: "12px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
+                  {siteShowYt ? "유튜브 글 같이 보는 중" : "유튜브 글도 보기"}
+                </button>
+              ) : null}
+            </span>
+          ) : hasYtRows ? <ChatModeSelect mode={ytChatMode.mode} onChange={ytChatMode.setMode} /> : <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>루루동이 실시간 채팅</span>}
           {/* [2026-12-07 17:29·17:32 사장님 「PC로 일하면서 방송 체크하려고」] 관리자(채팅 관리 권한) PC 화면만 — 지금 방송 유튜브 화면을 새 창으로 */}
           {videoId && chat?.canManage ? <button type="button" onClick={() => window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, "_blank", "noopener")} aria-label="유튜브 라이브로 가기" title="유튜브 라이브로 가기"
             style={{ flexShrink: 0, minHeight: 36, padding: "6px 10px", border: "1px solid #3A3A3A", borderRadius: 8, background: "#1F1F1F", color: "#F1F1F1", fontWeight: 700, fontSize: 12, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
@@ -1807,7 +1827,7 @@ export default function LiveWatchView(props: Props) {
           >
             <div ref={chatContentRef} style={{ display: "flex", flexDirection: "column", gap: "8px", flexShrink: 0 }}>
             {greetingAnchor?.afterId === null ? greetingRow : null}
-            {visibleChatMessages.map((m) => { const palette=notificationPresentation(m); const color = m.badge === "bot" ? "#FFFFFF" : (chatColorMap.get(m.id) || "#FFFFFF");
+            {chatRows.map((m) => { const palette=notificationPresentation(m); const color = m.badge === "bot" ? "#FFFFFF" : (chatColorMap.get(m.id) || "#FFFFFF");
               const displayNick = viewerMode ? m.nickname.replace(/^\[테스트\]\s*/, "") : m.nickname;
               // 루루동이AI — 이 화면에만 끼운 알림 줄(번호가 소수)은 관리 창 없음 / 상품 안내 줄은 누르면 그 상품 옵션 창
               const localLine = !Number.isInteger(m.id);
