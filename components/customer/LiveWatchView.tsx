@@ -182,7 +182,6 @@ const MenuIcon = ({ k }: { k: string }) => {
   const p = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "#FFFFFF", strokeWidth: 1.8 } as const;
   if (k === "notice") return <svg aria-hidden="true" {...p}><rect x="3" y="5" width="18" height="14" rx="1" /><path d="M3 7l9 6 9-6" /></svg>;
   if (k === "orders") return <svg aria-hidden="true" {...p}><path d="M12 3l8 4v10l-8 4-8-4V7z" /><path d="M4 7l8 4 8-4M12 11v10" /></svg>;
-  if (k === "youtube") return <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4" fill="#FF0033" /><path d="M10 9v6l5-3z" fill="#FFFFFF" /></svg>;
   if (k === "chatview") return <svg aria-hidden="true" {...p}><path d="M3 6h10M8 6v13M13 11h8M17 11v8" /></svg>;
   if (k === "install") return <svg aria-hidden="true" {...p}><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M12 7v7M9 11l3 3 3-3" /></svg>;
   if (k === "share") return <svg aria-hidden="true" {...p}><path d="M14 5v4C7 10 4 14 3 20c2.5-3.5 6-5 11-5v4l7-7z" /></svg>;
@@ -1746,8 +1745,8 @@ export default function LiveWatchView(props: Props) {
       <div data-live-chat-panel="1" data-live-rps-layout={rpsActive ? "1" : "0"} data-live-seek={!isDesktop && seekMode ? "1" : "0"} style={{ display: focus ? "none" : "flex", position: "absolute", left: isDesktop ? "auto" : "16px", right: isDesktop ? 0 : "16px", bottom: isDesktop ? 0 : bottomBarHeight === null ? "calc(78px + env(safe-area-inset-bottom))" : `${bottomBarHeight + 4}px`, flexDirection: "column", gap: "8px", pointerEvents: isDesktop ? "auto" : "none", opacity: !isDesktop && seekMode ? 0.06 : 1, transition: "opacity 0.2s", ...(isDesktop ? { top: 0, width: desktopChatWidth, padding: "0 16px", boxSizing: "border-box", borderLeft: "1px solid #333333", background: "#0F0F0F", minHeight: 0 } : { maxHeight: rpsActive ? rpsOverlayBottom ? `max(0px, calc(100% - ${rpsOverlayBottom + (bottomBarHeight ?? 78) + 16}px))` : "28dvh" : "min(52dvh, 460px)" }) }}>
         {isDesktop ? <div data-live-chat-heading style={{ flexShrink: 0, padding: "20px 0 16px", borderBottom: "1px solid #333333", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
           {hasYtRows ? <ChatModeSelect mode={ytChatMode.mode} onChange={ytChatMode.setMode} /> : <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>루루동이 실시간 채팅</span>}
-          {/* [2026-12-07 17:29 사장님 「유튜브 라이브 바로가기 버튼」] 지금 방송 유튜브 화면을 새 창으로 */}
-          {videoId ? <button type="button" onClick={() => window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, "_blank", "noopener")} aria-label="유튜브 라이브로 가기" title="유튜브 라이브로 가기"
+          {/* [2026-12-07 17:29·17:32 사장님 「PC로 일하면서 방송 체크하려고」] 관리자(채팅 관리 권한) PC 화면만 — 지금 방송 유튜브 화면을 새 창으로 */}
+          {videoId && chat?.canManage ? <button type="button" onClick={() => window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, "_blank", "noopener")} aria-label="유튜브 라이브로 가기" title="유튜브 라이브로 가기"
             style={{ flexShrink: 0, minHeight: 36, padding: "6px 10px", border: "1px solid #3A3A3A", borderRadius: 8, background: "#1F1F1F", color: "#F1F1F1", fontWeight: 700, fontSize: 12, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
             <svg aria-hidden="true" width="18" height="13" viewBox="0 0 15 11"><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg>유튜브
           </button> : null}
@@ -1978,7 +1977,6 @@ export default function LiveWatchView(props: Props) {
                   { key: "guide", label: "주문 방법", onClick: () => setGuideOpen(true), badge: 0 },
                   ...(chat ? [{ key: "chathide", label: focus ? "채팅 보이기" : "채팅 숨기기", onClick: () => { const next = !focus; setFocus(next); setChatHint(next ? "채팅을 숨겼어요. 더보기에서 다시 켤 수 있어요." : "채팅을 다시 보여 드려요."); }, badge: 0 }] : []),
                   { key: "reload", label: "방송 새로고침", onClick: reloadPlayer, badge: 0 },
-                  ...(videoId ? [{ key: "youtube", label: "유튜브에서 보기", onClick: () => window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, "_blank", "noopener"), badge: 0 }] : []),
                   ...(chat ? [{ key: "chatview", label: hasYtRows ? "채팅 설정" : "채팅 글자 크기", sub: hasYtRows ? (ytChatMode.mode === "top" ? "주요 채팅" : "실시간 채팅") : undefined, onClick: () => setChatViewOpen(true), badge: 0 }] : []),
                   ...(viewCanManage && props.broadcastId && videoId ? [{ key: "hotspot", label: "위젯 위치 맞추기", onClick: () => { setFocus(false); setSeekMode(false); setHotspotEdit(widgetHotspot ?? WIDGET_HOTSPOT_DRAFT); }, badge: 0 }] : []),
                   ...(viewCanManage && props.onOpenProductForm ? [{ key: "product-form", label: "상품 등록", onClick: () => props.onOpenProductForm?.(), badge: 0 }] : []),

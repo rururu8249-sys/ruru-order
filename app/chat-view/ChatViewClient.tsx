@@ -343,7 +343,6 @@ export default function ChatViewClient() {
           <span style={{ fontSize: 12, color: bc && !bc.paused ? "#A5D8FF" : C.soft }}>{!loaded ? "연결 중" : !bc ? "방송 대기" : bc.paused ? "방송 쉬는 중" : "방송 중"}</span>
         </div>
         {fullscreenAvailable ? <button type="button" className="ruru-chat-control" onClick={() => void toggleFullscreen()}>{fullscreen ? "전체화면 해제" : "전체화면"}</button> : null}
-        {bc?.videoId ? <button type="button" className="ruru-chat-control" onClick={() => window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(bc.videoId)}`, "_blank", "noopener")} aria-label="유튜브 라이브로 가기"><svg aria-hidden="true" width="18" height="13" viewBox="0 0 15 11"><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg>유튜브</button> : null}
         <button type="button" className="ruru-chat-control" onClick={() => window.location.reload()} aria-label="채팅 화면 새로고침">새로고침</button>
       </div>
       {screenError ? <div role="status" style={{ padding: "8px 12px", fontSize: 14 }}>{screenError}</div> : null}
