@@ -230,7 +230,7 @@ function SmallGift({ x, y, color, ribbon }: { x: number; y: number; color: strin
 /** 전구 줄 위로 가끔(약 40초에 한 번, 14초 동안) 지나가는 작은 산타 썰매 — 루돌프 3마리·선물 가득 */
 export function LiveXmasSleigh() {
   return (
-    <div aria-hidden="true" data-live-xmas-sleigh style={{ position: "absolute", left: 0, right: 0, top: -44, height: 32, pointerEvents: "none", overflow: "hidden" }}>
+    <div aria-hidden="true" data-live-xmas-sleigh style={{ position: "absolute", left: 0, right: 0, top: -38, height: 32, pointerEvents: "none", overflow: "hidden" }}>
       <div className="ruru-live-sleigh-run" style={{ position: "absolute", top: 0, height: 32 }}>
         <svg className="ruru-live-sleigh-bob" width="66" height="32" viewBox="-2 -22 192 98" style={{ display: "block", overflow: "visible", filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.35))" }}>
           <Reindeer x={0} />
