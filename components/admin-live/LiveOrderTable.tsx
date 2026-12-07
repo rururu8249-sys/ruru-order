@@ -570,6 +570,8 @@ type Props = {
   loading?: boolean;
   filters: LiveOrderFilters;
   onFiltersChange: (filters: LiveOrderFilters) => void;
+  /** [2026-12-08] 검색어가 지금 범위 밖 주문에도 맞는 개수(전체 주문 기준) */
+  keywordEverywhereCount?: number;
   broadcastOptions: BroadcastOption[];
   broadcastCalendar?: BroadcastCalendarItem[];
   shopOrderCalendar?: BroadcastCalendarItem[];
@@ -596,6 +598,7 @@ export default function LiveOrderTable({
   loading = false,
   filters,
   onFiltersChange,
+  keywordEverywhereCount,
   broadcastOptions,
   broadcastCalendar = [],
   shopOrderCalendar = [],
@@ -1009,6 +1012,7 @@ export default function LiveOrderTable({
 
   const resetFilters = () => {
     setPendingKeyword("");
+    setWorkFilter(""); // [2026-12-08] 작업 현황 거르기도 같이 풂
     setSortMode("latest");
     setPageSize(10);
     onFiltersChange({
@@ -1302,10 +1306,14 @@ export default function LiveOrderTable({
                 className="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-ink outline-none"
                 value={pendingKeyword}
                 onChange={(event) => setPendingKeyword(event.target.value)}
-                onKeyDown={(event) => { if (event.key === "Enter") applyKeyword(); }}
+                onKeyDown={(event) => { if (event.key === "Enter") applyKeyword(); if (event.key === "Escape") { setPendingKeyword(""); updateFilter("keyword", ""); } }}
                 onBlur={() => { if (pendingKeyword !== filters.keyword) applyKeyword(); }}
                 placeholder="닉네임 · 이름 · 전화 · 상품번호"
               />
+              {pendingKeyword || filters.keyword ? (
+                <button type="button" aria-label="검색어 지우기" onMouseDown={(e) => e.preventDefault()} onClick={() => { setPendingKeyword(""); updateFilter("keyword", ""); }}
+                  className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-ink-mute hover:bg-surface-2 hover:text-ink">✕</button>
+              ) : null}
             </label>
             <select aria-label="주문 범위" className="h-11 rounded-[10px] border border-line bg-surface px-3 text-[14px] font-semibold text-ink outline-none focus:border-ink"
               value={filters.scope}
@@ -1328,6 +1336,11 @@ export default function LiveOrderTable({
               className={`border ${mobileFiltersOpen || workFilter || filters.date !== "all" ? "border-ink !bg-ink !text-white" : "border-line bg-surface hover:bg-surface-2"}`}>
               필터{filters.date !== "all" || workFilter ? " ●" : ""}
             </button>
+            {filters.date !== "all" || filters.status !== "all" || filters.keyword || workFilter || filters.scope !== "all" ? (
+              <button type="button" onClick={resetFilters} title="검색·범위·기간·상태·작업현황 모두 처음으로" className="border border-line bg-surface !text-ink-soft hover:bg-surface-2">
+                초기화
+              </button>
+            ) : null}
             <button
               type="button"
               onClick={() => setWorkPickerKind("picking")}
@@ -1656,9 +1669,6 @@ export default function LiveOrderTable({
           <option value="ready">출고대기</option>
         </select>
 
-        {!isMobile && (filters.date !== "all" || filters.status !== "all" || filters.keyword || workFilter || filters.scope !== "all") ? (
-          <button className="h-10 flex-none rounded-xl px-2 text-[13px] font-bold text-ink-soft underline underline-offset-2 hover:text-ink" type="button" onClick={resetFilters}>필터 초기화</button>
-        ) : null}
         {isMobile ? (
           <button type="button" onClick={() => { resetFilters(); setMobileFiltersOpen(false); }} className="h-11 w-full rounded-xl border border-line bg-surface text-[13px] font-bold text-ink-soft">필터 초기화</button>
         ) : null}
@@ -1715,7 +1725,13 @@ export default function LiveOrderTable({
               {loading ? (
                 <div className="px-3 py-10 text-center text-sm font-black text-ink-mute">실제 주문 데이터를 불러오는 중입니다.</div>
               ) : visibleOrders.length === 0 ? (
+                filters.keyword && (keywordEverywhereCount ?? 0) > 0 ? (
+                  <div className="ru-empty"><div className="ru-empty-title">이 범위엔 「{filters.keyword}」 주문이 없어요</div>
+                    <button type="button" onClick={() => { setWorkFilter(""); onFiltersChange({ ...filters, broadcast: "all", scope: "all", date: "all", customStartDate: "", customEndDate: "", status: "all" }); }}
+                      className="mt-3 h-10 rounded-xl bg-ink px-4 text-[14px] font-bold text-white">전체 주문에서 찾기 · {keywordEverywhereCount}건</button></div>
+                ) : (
                 <div className="ru-empty"><div className="ru-empty-title">이 조건의 주문이 없어요</div><div className="ru-empty-hint">위 기간·방송·상태를 「전체」로 바꾸면 다른 주문도 보여요.</div></div>
+                )
               ) : (
                 visibleOrders.map((order) => {
                   const selected = order.id === selectedOrderId;

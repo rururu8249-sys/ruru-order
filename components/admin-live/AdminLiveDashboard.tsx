@@ -46,6 +46,7 @@ import LiveOrderTable, { isUnmatchedLiveDeposit, type LiveOrderFilters } from ".
 import LiveOrderDetailDrawer from "./LiveOrderDetailDrawer";
 import LiveFloatingMatchPanel from "./LiveFloatingMatchPanel";
 import CanceledDepositAlerts from "./CanceledDepositAlerts";
+import { orderMatchesKeyword } from "@/lib/orderKeywordSearch";
 import AdminLiveDepositModeChips from "./AdminLiveDepositModeChips";
 import {
   activateBroadcast,
@@ -112,10 +113,6 @@ function toDateKey(value: string | null | undefined) {
   const month = String(date.getMonth() + 1).padStart(2, "0");
   const day = String(date.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
-}
-
-function normalizeText(value: unknown) {
-  return String(value || "").replace(/\s+/g, "").toLowerCase();
 }
 
 function formatMonthDay(value?: string | null) {
@@ -1593,26 +1590,18 @@ export default function AdminLiveDashboard() {
     return pulledForScope.length ? [...base, ...pulledForScope] : base;
   }, [orders, filters, broadcasts, activeBroadcast, pulledVirtualOrders, wholeMovedIds]);
 
+  // [2026-12-08] 검색 = 하이픈·띄어쓰기 무시·받는 분·전화 숫자·상품번호 별칭까지(lib/orderKeywordSearch)
   const filteredOrdersForCounts = useMemo(() => {
-    const keyword = normalizeText(filters.keyword);
-
-    return pickingBaseOrders.filter((order) => {
-      const matchKeyword =
-        !keyword ||
-        normalizeText([
-          order.groupId,
-          order.orderNo,
-          order.nickname,
-          order.name,
-          order.phone,
-          order.paymentMethod,
-          order.orderSummary,
-          ...order.items.map((item) => `${item.productName} ${item.optionText}`),
-        ].join(" ")).includes(keyword);
-
-      return matchKeyword;
-    });
+    const keyword = String(filters.keyword || "").trim();
+    if (!keyword) return pickingBaseOrders;
+    return pickingBaseOrders.filter((order) => orderMatchesKeyword(order, keyword));
   }, [pickingBaseOrders, filters.keyword]);
+  // 지금 범위(방송·기간·상태) 밖에도 같은 검색 결과가 있으면 개수 — 「전체에서 찾기」 안내용
+  const keywordEverywhereCount = useMemo(() => {
+    const keyword = String(filters.keyword || "").trim();
+    if (!keyword) return 0;
+    return orders.filter((order) => !order.pickPull && orderMatchesKeyword(order, keyword)).length;
+  }, [orders, filters.keyword]);
 
   const filteredOrders = useMemo(
     () => filteredOrdersForCounts.filter((order) => matchesStatus(order, filters.status)),
@@ -2127,6 +2116,7 @@ export default function AdminLiveDashboard() {
                         setDrawer({kind: "order", orderId: order.id});
                       }}
                       onFiltersChange={setFilters}
+                      keywordEverywhereCount={keywordEverywhereCount}
                       onRefresh={loadOrders}
                       onOpenManualMatch={(order) => openManualMatchForOrder(toRealOrder(order))}
                       onOpenCardPay={(order) => setCardPayOrder(toRealOrder(order))}
