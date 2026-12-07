@@ -18,12 +18,14 @@ export function orderMatchesKeyword(order: SearchableOrder, keyword: string): bo
   if (!raw) return true;
   const k = normalizeOrderSearch(raw);
   if (!k) return true;
-  const hay = normalizeOrderSearch([
-    order.groupId, order.orderNo, order.nickname, order.name, order.recipientName,
-    order.paymentMethod, order.orderSummary,
-    ...(order.items || []).map((i) => `${i.productName ?? ""} ${i.optionText ?? ""}`),
-  ].join(" "));
-  if (hay.includes(k)) return true;
+  const who = normalizeOrderSearch([order.groupId, order.orderNo, order.nickname, order.name, order.recipientName, order.paymentMethod].join(" "));
+  if (who.includes(k)) return true;
+  // 상품번호처럼 생긴 검색어(bb58·버58·PD-202)는 번호 경계를 지키는 상품 검색만 — bb58 이 BB-580 까지 걸리지 않게
+  const codeLike = /^[a-z가-힣]{1,8}-?\d{1,5}$/i.test(raw.replace(/\s+/g, ""));
+  if (!codeLike) {
+    const goods = normalizeOrderSearch([order.orderSummary, ...(order.items || []).map((i) => `${i.productName ?? ""} ${i.optionText ?? ""}`)].join(" "));
+    if (goods.includes(k)) return true;
+  }
   // 전화: 숫자 4자리 이상이면 숫자만 비교
   const digits = raw.replace(/\D/g, "");
   if (digits.length >= 4 && digits.length === raw.replace(/[\s\-]/g, "").length) {

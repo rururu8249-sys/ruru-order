@@ -1818,14 +1818,25 @@ export default function LiveOrderTable({
                       {/* 시각 — 오늘이면 시:분만 */}
                       <div className="whitespace-nowrap px-2 py-2 text-[13px] text-ink-mute tabular-nums">{orderTimeText(order.createdAt || order.submittedAt)}</div>
                       {/* 닉네임 · 이름 */}
-                      <div className="relative min-w-0 px-2 py-2 text-left">
+                      <div className="min-w-0 px-2 py-2 text-left">
                         <button type="button" onClick={() => onSelectOrder(order)} className="max-w-full truncate text-left text-[14px] font-bold text-ink underline-offset-2 hover:underline">
                           {order.isTestOrder ? "[테스트]" : ""}{order.nickname}
                         </button>
                         <AdminMemoPin memos={memosOf(order)} />
                         {order.name ? <div className="truncate text-[12px] text-ink-mute">{order.name}</div> : null}
+                        <div className="flex flex-wrap gap-1 mt-0.5">
+                            <ChatLogMatchBadge order={order} map={chatMatch} quiet />
+                            {pickPullBadge(order)}
+                            {subscribeBadge(order)}
+                            {inventoryStatusBadge(order)}
+                            {testOrderBadge(order)}
+                            {returnBadge(order)}
+                          </div>
+                      </div>
+                      {/* 주문 — 사진 · 첫 상품(외 N개) · 옵션 · 개수 */}
+                      <div className="relative flex min-w-0 items-center gap-2.5 px-2 py-2">
                         {order.pickPull && !order.pickPull.whole ? null : (
-                        <div className="absolute right-1 top-1 z-[1] hidden gap-1 rounded-lg bg-surface-2 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
+                        <div className="absolute right-2 top-1/2 z-[1] -translate-y-1/2 hidden gap-1 rounded-lg bg-surface-2 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); void copyOrderItemsOnly([order]); }}
@@ -1844,17 +1855,6 @@ export default function LiveOrderTable({
                           </button>
                         </div>
                         )}
-                        <div className="flex flex-wrap gap-1 mt-0.5">
-                            <ChatLogMatchBadge order={order} map={chatMatch} quiet />
-                            {pickPullBadge(order)}
-                            {subscribeBadge(order)}
-                            {inventoryStatusBadge(order)}
-                            {testOrderBadge(order)}
-                            {returnBadge(order)}
-                          </div>
-                      </div>
-                      {/* 주문 — 사진 · 첫 상품(외 N개) · 옵션 · 개수 */}
-                      <div className="flex min-w-0 items-center gap-2.5 px-2 py-2">
                         {orderPhotos[String(order.id)] ? (
                           // eslint-disable-next-line @next/next/no-img-element
                           <img src={orderPhotos[String(order.id)]} alt="" className="h-9 w-9 shrink-0 rounded-lg bg-surface-2 object-cover" loading="lazy" />

@@ -107,7 +107,9 @@ function orderBodyLines(orderForView: LiveOrder, rawOrder?: LiveOrder, withHeade
   lines.push(extras.join(" · "));
   lines.push(`총 ${money(payableTotal)} (${clean(o.paymentMethod) || "무통장입금"})`);
   const ps = String(o.paymentStatus || "");
-  if (["paid", "auto_paid", "manual_paid", "card_paid"].includes(ps)) {
+  if (ps === "card_paid") {
+    lines.push("✅ 카드결제 완료");
+  } else if (["paid", "auto_paid", "manual_paid"].includes(ps)) {
     lines.push("✅ 입금확인 완료");
   } else if (ps === "unpaid" || ps === "manual_match_needed") {
     lines.push(`💳 입금계좌: ${bankLineForOrder(o)}`);
@@ -154,7 +156,7 @@ export function buildManyCustomerOrderCopyText(orders: LiveOrder[]): string {
   const who = clean(orders[0].nickname) || clean(orders[0].name) || "손님";
   const sameWho = orders.every((o) => (clean(o.nickname) || clean(o.name)) === (clean(orders[0].nickname) || clean(orders[0].name)));
   const out: string[] = [];
-  if (sameWho) out.push(`[루루동이] ${who}님 주문내역 ${orders.length}건`);
+  out.push(sameWho ? `[루루동이] ${who}님 주문내역 ${orders.length}건` : `[루루동이] 주문내역 ${orders.length}건`);
   orders.forEach((o, idx) => {
     out.push("");
     out.push(sameWho ? `${idx + 1}) ${clean(o.orderNo)}` : `${idx + 1}) ${clean(o.nickname) || clean(o.name) || "손님"}님 ${clean(o.orderNo)}`);
