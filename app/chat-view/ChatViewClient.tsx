@@ -417,9 +417,10 @@ export default function ChatViewClient() {
             return (
               <div key={m.id} data-chat-id={m.id} className={`ruru-chat-row${isNew ? " ruru-chat-new" : ""}`} style={{ display: "flex", alignItems: "flex-start", gap: "var(--chat-row-gap, 10px)", padding: "var(--chat-row-padding, 7px 8px)" }}>
                 <ChatProfileAvatar src={palette?.avatar || m.avatar} nick={palette?.nickname || m.nickname} size={36} frame={palette?.frame || staffAvatarFrame(m.badge)} color={palette ? undefined : avatarColorMap.get(m.id)} photo={isYoutubeChatMessage(m) ? ytPhotos[m.nickname] : undefined} />
-                {/* [2026-12-07 사장님 「갤럭시탭에서 채팅 글 잘 보이게」] 닉네임은 작게 윗줄, 글은 크게 아랫줄(멀리서 글부터 읽힘) · 루루동이 자동 알림은 작고 흐리게 */}
+                {/* [2026-12-07 17:12 사장님 「한 줄이 나아?」] 닉네임+글 한 줄(유튜브처럼) 유지 — 진행자가 「OO님 ~」으로 닉네임과 글을 같이 읽고, 한 화면에 글이 더 많이 보임.
+                    루루동이 자동 알림만 작고 흐리게 */}
                 <div style={{ minWidth: 0, flex: 1, wordBreak: "break-word", color: C.ink, opacity: m.deletedByAuthor ? 0.55 : m.badge === "bot" ? 0.6 : 1, fontSize: m.badge === "bot" ? "0.8em" : undefined }}>
-                  <div style={{ fontSize: m.badge === "bot" ? "0.85em" : "0.68em", lineHeight: 1.3, marginBottom: m.badge === "bot" ? 0 : "2px", display: m.badge === "bot" ? "inline" : "block" }}>
+                  <div style={{ display: "inline" }}>
                   {m.deletedByAuthor ? <span style={{ display: "block", fontSize: "0.7em" }}>작성자가 삭제한 글 · 관리자에게만 표시</span> : null}
                   {m.privateCommand ? <span style={{ display: "block", fontSize: "0.7em", color: "#a8c7fa" }}>나만 보이는 명령어</span> : null}
                   <span style={{ fontWeight: 700, color: palette?.nick || chatViewSoftNickColor(avatarColorMap.get(m.id) || "#FFFFFF"), marginRight: "8px" }}>{(testMessageIds.has(m.id)||m.avatar==='autotest')&&m.badge!=='bot'&&!m.nickname.startsWith('[테스트]')?`[테스트]${m.nickname}`:m.nickname}</span>
@@ -427,7 +428,7 @@ export default function ChatViewClient() {
                   {isNew ? <span aria-label="새 글" style={{ display: "inline-block", marginRight: "6px", padding: "1px 5px", borderRadius: "4px", background: "rgba(116,192,252,.14)", color: "#A5D8FF", fontSize: "0.6em", fontWeight: 700, verticalAlign: "0.15em", letterSpacing: ".04em" }}>NEW</span> : null}
                   {isYoutubeChatMessage(m) ? <svg role="img" aria-label="유튜브 채팅" width="20" height="14" viewBox="0 0 15 11" style={{ display: "inline-block", marginRight: "6px", verticalAlign: "-2px" }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg> : null}
                   </div>
-                  <div style={{ display: m.badge === "bot" ? "inline" : "block", lineHeight: 1.35 }}>{isYoutubeChatMessage(m) ? <YtChatBody body={m.body} map={ytEmojiMap} /> : <ChatBodyView body={m.body} emojis={emojiMap} ytMap={ytEmojiMap} />}</div>
+                  <div style={{ display: "inline" }}>{isYoutubeChatMessage(m) ? <YtChatBody body={m.body} map={ytEmojiMap} /> : <ChatBodyView body={m.body} emojis={emojiMap} ytMap={ytEmojiMap} />}</div>
                 </div>
               </div>
             );

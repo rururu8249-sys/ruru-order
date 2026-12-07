@@ -1971,7 +1971,7 @@ export default function LiveWatchView(props: Props) {
                   { key: "guide", label: "주문 방법", onClick: () => setGuideOpen(true), badge: 0 },
                   ...(chat ? [{ key: "chathide", label: focus ? "채팅 보이기" : "채팅 숨기기", onClick: () => { const next = !focus; setFocus(next); setChatHint(next ? "채팅을 숨겼어요. 더보기에서 다시 켤 수 있어요." : "채팅을 다시 보여 드려요."); }, badge: 0 }] : []),
                   { key: "reload", label: "방송 새로고침", onClick: reloadPlayer, badge: 0 },
-                  ...(chat ? [{ key: "chatview", label: "채팅 글자 크기", onClick: () => setChatViewOpen(true), badge: 0 }] : []),
+                  ...(chat ? [{ key: "chatview", label: hasYtRows ? "채팅 설정" : "채팅 글자 크기", sub: hasYtRows ? (ytChatMode.mode === "top" ? "주요 채팅" : "실시간 채팅") : undefined, onClick: () => setChatViewOpen(true), badge: 0 }] : []),
                   ...(viewCanManage && props.broadcastId && videoId ? [{ key: "hotspot", label: "위젯 위치 맞추기", onClick: () => { setFocus(false); setSeekMode(false); setHotspotEdit(widgetHotspot ?? WIDGET_HOTSPOT_DRAFT); }, badge: 0 }] : []),
                   ...(viewCanManage && props.onOpenProductForm ? [{ key: "product-form", label: "상품 등록", onClick: () => props.onOpenProductForm?.(), badge: 0 }] : []),
                   ...(chat?.canManage ? [{ key: "operator-mode", label: operatorMode ? "시청자 모드" : "관리자 복귀", onClick: () => { setOperatorMode(v => !v); setQuickOpen(false); setModTarget(null); setChatMenu(null); }, badge: 0 }] : []),
@@ -2001,6 +2001,18 @@ export default function LiveWatchView(props: Props) {
               </div>
               <button type="button" onClick={() => setChatViewOpen(false)} aria-label="닫기" style={{ width: "40px", height: "40px", border: "none", borderRadius: "9999px", background: "#F5F5F5", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}><IconClose /></button>
             </div>
+            {/* [2026-12-07 17:12 사장님 「손님 폰이든 PC든 유튜브처럼 주요/실시간 고르기」] 유튜브 글이 들어오는 방송일 때만 */}
+            {hasYtRows ? (
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minHeight: "52px" }}>
+                <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", flexShrink: 0 }}>채팅 보기</span>
+                <div style={{ display: "flex", gap: "6px", minWidth: 0 }}>
+                  {([["top", "주요 채팅"], ["live", "실시간 채팅"]] as const).map(([v, t]) => {
+                    const on = ytChatMode.mode === v;
+                    return <button key={v} type="button" aria-pressed={on} onClick={() => ytChatMode.setMode(v)} style={{ height: "40px", minWidth: "48px", padding: "0 10px", whiteSpace: "nowrap", borderRadius: "9999px", border: on ? "2px solid #111111" : "1px solid #E5E5E5", background: "#FFFFFF", color: on ? "#111111" : "#707072", fontSize: "14px", fontWeight: on ? 700 : 500, fontFamily: "inherit", cursor: "pointer" }}>{t}</button>;
+                  })}
+                </div>
+              </div>
+            ) : null}
             {([
               ["글자 크기", "size", [["base", "기본"], ["mid", "중간"], ["big", "크게"]]],
               ["채팅창 높이", "height", [["base", "기본"], ["low", "낮게"], ["high", "높게"]]],
