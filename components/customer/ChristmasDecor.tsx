@@ -173,12 +173,20 @@ export function LiveXmasGarland() {
           <path d="M0 6 Q15 14 30 6 T60 6" fill="none" stroke="#1f6b3a" strokeWidth="5" strokeLinecap="round" />
           <path d="M0 6 Q15 14 30 6 T60 6" fill="none" stroke="#2f8a4e" strokeWidth="2" strokeDasharray="2 3" strokeLinecap="round" />
           <path d="M0 6 Q15 14 30 6 T60 6" fill="none" stroke="#C9A24A" strokeWidth="0.8" />
+          {/* [2026-12-08 사장님 06:06] 전구 줄 위에 소복이 쌓인 눈 — 솔잎 윗면을 따라 울퉁불퉁한 흰 덩어리 */}
+          <path d="M-2 3.2 Q15 11.2 30 3.2 T62 3.2" fill="none" stroke="#F4F8FB" strokeWidth="3.4" strokeLinecap="round" strokeDasharray="9 3 5 2 12 3" />
+          <circle cx="8" cy="4.6" r="2.1" fill="#F4F8FB" />
+          <circle cx="23" cy="5.2" r="1.8" fill="#F4F8FB" />
+          <circle cx="38" cy="5.4" r="2.2" fill="#F4F8FB" />
+          <circle cx="52" cy="4.4" r="1.7" fill="#F4F8FB" />
+          <circle cx="30" cy="2.2" r="0.7" fill="#ffffff" />
         </pattern>
       </defs>
       <rect x="0" y="0" width="100%" height="20" fill="url(#ruruLiveGarland)" />
       {Array.from({ length: 40 }, (_, i) => (
         <g key={i} transform={`translate(${15 + i * 30} ${i % 2 === 0 ? 10 : 6})`}>
           <rect x="-1.5" y="-1" width="3" height="3" rx="0.6" fill="#8a8a8a" />
+          <ellipse cx="0" cy="-1.4" rx="2.4" ry="1.2" fill="#F4F8FB" />
           <ellipse cx="0" cy="5" rx="3" ry="4.2" fill={GARLAND_LIGHTS[i % 4]} className="ruru-xmas-twinkle" style={{ animationDelay: `${(i % 5) * 0.32}s`, filter: `drop-shadow(0 0 3px ${GARLAND_LIGHTS[i % 4]})` }} />
         </g>
       ))}
