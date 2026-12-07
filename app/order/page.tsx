@@ -9013,7 +9013,7 @@ export default function OrderPage() {
                     if (subscribeAskPending && selectedItemEntries.length > 0) {
                       setSubscribeAskHighlight(true);
                       document.querySelector<HTMLElement>('[data-subscribe-ask="true"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
-                      showCustomerNotice("유튜브 구독 여부를 먼저 눌러 주세요.", "warning");
+                      showCustomerNotice("구독했어요 / 안 했어요 먼저 눌러 주세요.", "warning");
                       return;
                     }
                     if (!finalSubmitReady) {
@@ -9027,7 +9027,7 @@ export default function OrderPage() {
                   disabled={submitting || checkingPurchaseConsent || customerBlockStatus.blocked || (uiS3 && selectedItemEntries.length === 0)}
                   style={uiS3 ? { width: "100%", height: "52px", padding: "0 16px", background: submitting || checkingPurchaseConsent || customerBlockStatus.blocked || !finalSubmitReady || subscribeAskPending || selectedItemEntries.length === 0 ? "#E5E5E5" : "#111111", color: submitting || checkingPurchaseConsent || customerBlockStatus.blocked || !finalSubmitReady || subscribeAskPending || selectedItemEntries.length === 0 ? "#707072" : "#FFFFFF", border: "none", borderRadius: "9999px", fontSize: "16px", fontWeight: 600, cursor: submitting || checkingPurchaseConsent || customerBlockStatus.blocked ? "not-allowed" : "pointer" } : { width: "100%", padding: "14px", background: submitting || checkingPurchaseConsent || customerBlockStatus.blocked || !finalSubmitReady || subscribeAskPending ? "#cbd5e1" : "#7A1E47", color: "#fff", border: "none", borderRadius: "12px", fontSize: "15px", fontWeight: 700, cursor: submitting || checkingPurchaseConsent || customerBlockStatus.blocked ? "default" : "pointer" }}
                 >
-                  {customerBlockStatus.blocked ? "주문 제한됨" : submitting ? "제출 중..." : checkingPurchaseConsent ? "구매 조건 확인 중..." : uiS3 && selectedItemEntries.length === 0 ? "상품을 담아 주세요" : subscribeAnswerSaving ? "구독 확인 중..." : subscribeAskPending ? "위에서 구독 여부를 눌러 주세요" : `${won(finalPaymentAmount)} · 주문서 제출`}
+                  {customerBlockStatus.blocked ? "주문 제한됨" : submitting ? "제출 중..." : checkingPurchaseConsent ? "구매 조건 확인 중..." : uiS3 && selectedItemEntries.length === 0 ? "상품을 담아 주세요" : subscribeAnswerSaving ? "구독 확인 중..." : subscribeAskPending ? "구독 먼저 눌러 주세요" : `${won(finalPaymentAmount)} · 주문서 제출`}
                 </button>
               </>
             )}
@@ -9055,11 +9055,11 @@ export default function OrderPage() {
                     <div role="status" style={{ display: "flex", gap: "10px", alignItems: "flex-start", background: "#E6F4EC", border: "1.5px solid #007D48", borderRadius: "12px", padding: "12px 14px", color: "#007D48", lineHeight: 1.45, wordBreak: "keep-all" }}>
                       <span aria-hidden="true" style={{ flexShrink: 0, width: "26px", height: "26px", borderRadius: "50%", background: "#007D48", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "15px", fontWeight: 800 }}>✓</span>
                       <span style={{ minWidth: 0 }}>
-                        <span style={{ display: "block", fontSize: "16px", fontWeight: 700 }}>구독 확인 · 배송비 {subscribeWaivedAmount > 0 ? `${subscribeWaivedAmount.toLocaleString()}원 ` : ""}무료</span>
+                        <span style={{ display: "block", fontSize: "16px", fontWeight: 700 }}>구독 확인! 배송비 0원</span>
                         <span style={{ display: "block", marginTop: "2px", fontSize: "13px", fontWeight: 500, color: "#1F5C3F" }}>
                           {shipCreditApplied > 0
-                            ? `앞 주문서 배송비 ${shipCreditApplied.toLocaleString()}원도 이번 주문에서 빼 드려요`
-                            : `이 주문서를 제출하면 무료배송이 적용돼요${subscribeOnce ? " (1회)" : ""}`}
+                            ? `앞 주문 배송비 ${shipCreditApplied.toLocaleString()}원도 빼 드려요`
+                            : `${subscribeWaivedAmount > 0 ? `${subscribeWaivedAmount.toLocaleString()}원 아꼈어요` : "배송비 무료예요"}${subscribeOnce ? " (1회)" : ""}`}
                         </span>
                       </span>
                     </div>

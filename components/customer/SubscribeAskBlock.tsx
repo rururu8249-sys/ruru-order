@@ -90,7 +90,7 @@ export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFe
     : creditAmount > 0 && saveAmount > creditAmount
       ? `${won(saveAmount)} 빠져요`
       : creditAmount > 0
-        ? `앞 배송비 ${won(creditAmount)} 돌려받기`
+        ? `${won(creditAmount)} 돌려받기`
         : "배송비 0원";
   const noSub = shippingFee > 0 ? `배송비 ${won(shippingFee)}` : "배송비 그대로";
   return (
@@ -108,7 +108,7 @@ export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFe
         {channelLabel}{channelLabel.includes("루루동이") ? "" : "(루루동이)"} 유튜브 채널 구독하셨어요?
       </div>
       <div style={{ marginTop: "4px", fontSize: "15px", fontWeight: 500, color: "#39393B", lineHeight: 1.5, wordBreak: "keep-all" }}>
-        구독하신 분은 배송비가 무료예요
+        구독하면 배송비 0원!
       </div>
       <div style={{ marginTop: "12px", display: "grid", gap: "8px" }}>
         <Choice selected={answer === "yes"} title="구독했어요" sub={yesSub} onClick={onYes} disabled={saving} />
@@ -117,14 +117,14 @@ export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFe
       {error ? (
         <div role="alert" style={{ marginTop: "8px", fontSize: "14px", fontWeight: 600, color: "#D30005", lineHeight: 1.5 }}>{error}</div>
       ) : highlight ? (
-        <div role="alert" style={{ marginTop: "8px", fontSize: "14px", fontWeight: 600, color: "#D30005", lineHeight: 1.5 }}>둘 중 하나를 눌러 주세요</div>
+        <div role="alert" style={{ marginTop: "8px", fontSize: "14px", fontWeight: 600, color: "#D30005", lineHeight: 1.5 }}>둘 중 하나 눌러 주세요</div>
       ) : null}
       <button
         type="button"
         onClick={openOurYoutubeChannelInApp}
         style={{ marginTop: "10px", minHeight: "44px", padding: "0 4px", border: "none", background: "transparent", color: "#111111", fontSize: "15px", fontWeight: 600, textDecoration: "underline", textUnderlineOffset: "3px", cursor: "pointer", fontFamily: "inherit" }}
       >
-        아직이면 유튜브에서 구독하기 ›
+        지금 구독하러 가기 ›
       </button>
     </section>
   );
