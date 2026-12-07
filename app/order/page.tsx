@@ -159,7 +159,7 @@ import PromoPopup from "@/components/customer/PromoPopup";
 import { PROMO_POPUP_KEY, PROMO_POPUP_LEGACY_KEY, parsePromoPopup, type PromoPopupConfig } from "@/lib/promoPopup";
 import SubscribeAskBlock from "@/components/customer/SubscribeAskBlock";
 import { pickShipCreditRow } from "@/lib/subscribeShipCredit";
-import { DEFAULT_SUBSCRIBE_FREE_SHIP, SUBSCRIBE_FREE_SHIP_KEY, SUBSCRIBE_GROUP_LABEL, applySubscribeWaiver, isSubscribeFreeShipActive, parseSubscribeFreeShip, subscribeChannelLabel, type SubscribeFreeShipConfig } from "@/lib/subscribeFreeShip";
+import { DEFAULT_SUBSCRIBE_FREE_SHIP, SUBSCRIBE_FREE_SHIP_KEY, SUBSCRIBE_GROUP_LABEL, applySubscribeWaiver, isSubscribeFreeShipActive, parseSubscribeFreeShip, subscribeChannelList, type SubscribeFreeShipConfig } from "@/lib/subscribeFreeShip";
 import CartAddFeedbackV2 from "@/components/customer/CartAddFeedbackV2";
 import LiveBadgeCompactV2 from "@/components/customer/LiveBadgeCompactV2";
 // [2026-09-08] 문의 방식·표시용 입금계좌는 설정 › 상점 정보에서 온다(하드코딩 제거). 못 읽으면 예전 값 그대로.
@@ -9036,7 +9036,7 @@ export default function OrderPage() {
                 {subscribeAskVisible && selectedItemEntries.length > 0 ? (
                   <div style={{ padding: "16px 16px 0" }}>
                     <SubscribeAskBlock
-                      channelLabel={subscribeChannelLabel(subscribeConfig.channelName)}
+                      channelLabel={subscribeChannelList(subscribeConfig.channelName)[0]}
                       saveAmount={subscribePotentialAmount + shipCreditPotentialApplied}
                       shippingFee={shippingFee}
                       creditAmount={shipCreditPotentialApplied}

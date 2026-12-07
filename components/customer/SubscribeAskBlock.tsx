@@ -14,7 +14,7 @@ import {
 } from "@/lib/youtubeChannelLink";
 
 type Props = {
-  /** 「나야루루」처럼 괄호까지 붙은 이름(lib/subscribeFreeShip subscribeChannelLabel) */
+  /** 구독 채널 이름(설정 첫 번째, 예: 나야루루) — 제목은 「나야루루(루루동이) 유튜브 채널 구독하셨어요?」 */
   channelLabel: string;
   /** 「구독했어요」면 이번 주문서에서 빠지는 금액(배송비 + 앞 주문서 배송비) */
   saveAmount: number;
@@ -105,7 +105,7 @@ export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFe
       }}
     >
       <div style={{ fontSize: "18px", fontWeight: 700, color: "#111111", lineHeight: 1.4, wordBreak: "keep-all" }}>
-        유튜브 {channelLabel} 구독하셨어요?
+        {channelLabel}{channelLabel.includes("루루동이") ? "" : "(루루동이)"} 유튜브 채널 구독하셨어요?
       </div>
       <div style={{ marginTop: "4px", fontSize: "15px", fontWeight: 500, color: "#39393B", lineHeight: 1.5, wordBreak: "keep-all" }}>
         구독하신 분은 배송비가 무료예요
