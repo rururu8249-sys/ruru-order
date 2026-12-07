@@ -4,8 +4,11 @@
  *   채팅 관리자 누구나 같은 목록을 씀(기기 달라도 같음).
  */
 export const QUICK_PHRASES_KEY = "live_chat_quick_phrases_v1";
-export const QUICK_PHRASES_MAX = 12;
-export const QUICK_PHRASE_MAX_LEN = 100; // 채팅 한 글 길이와 같음
+// [2026-12-08 사장님 「글자 수·12개 제한 없애 줘」] 사실상 무제한(설정 한 줄 크기만 지키는 안전선).
+//   사이트 채팅은 한 글 100자라, 긴 말은 보낼 때 100자씩 나눠 차례로 올린다(splitForSiteChat).
+export const QUICK_PHRASES_MAX = 300;
+export const QUICK_PHRASE_MAX_LEN = 1000;
+export const SITE_CHAT_PIECE_LEN = 100; // lib/liveChat LIVE_CHAT_MAX_LEN 과 같음
 
 export const DEFAULT_QUICK_PHRASES = [
   "루루스펙 159cm/48kg",
@@ -46,4 +49,20 @@ export function quickPhraseIndexFromKey(e: { altKey: boolean; ctrlKey: boolean; 
   if (!e.altKey || e.ctrlKey || e.metaKey) return -1;
   const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code || "");
   return m ? Number(m[1]) - 1 : -1;
+}
+
+/** 사이트 채팅 한 글(100자)보다 긴 말을 띄어쓰기 자리에서 나눔. 짧으면 그대로 한 개. */
+export function splitForSiteChat(text: string, max = SITE_CHAT_PIECE_LEN): string[] {
+  const chars = Array.from(String(text || "").trim());
+  const out: string[] = [];
+  let i = 0;
+  while (i < chars.length) {
+    if (chars.length - i <= max) { out.push(chars.slice(i).join("").trim()); break; }
+    let end = i + max;
+    for (let k = end; k > i + Math.floor(max / 2); k--) { if (chars[k] === " ") { end = k; break; } }
+    out.push(chars.slice(i, end).join("").trim());
+    i = end;
+    while (chars[i] === " ") i++;
+  }
+  return out.filter(Boolean);
 }

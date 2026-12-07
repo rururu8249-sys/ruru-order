@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { chatIdentityHeaders } from "@/lib/useLiveChatPrivate";
-import { DEFAULT_QUICK_PHRASES, QUICK_PHRASES_MAX, QUICK_PHRASE_MAX_LEN, cleanQuickPhrases, quickPhraseIndexFromKey } from "@/lib/liveChatQuickPhrases";
+import { DEFAULT_QUICK_PHRASES, QUICK_PHRASES_MAX, QUICK_PHRASE_MAX_LEN, cleanQuickPhrases, quickPhraseIndexFromKey, splitForSiteChat } from "@/lib/liveChatQuickPhrases";
 
 const OPEN_KEY = "ruru_quick_phrases_open_v1"; // 이 PC 에서 접어 뒀는지만(편의값)
 type SendResult = { ok: boolean; message?: string };
@@ -64,8 +64,16 @@ export default function ChatQuickPhrases({ onSendSite, onNotice, right, onOpenCh
     }
     setBusy(`${to}:${i}`);
     try {
-      const r = await onSendSite(p).catch(() => ({ ok: false, message: "사이트 채팅에 못 보냈어요" }));
-      onNotice?.(r.ok ? "사이트 채팅에 보냈어요" : r.message || "사이트 채팅에 못 보냈어요");
+      // 사이트 채팅 한 글은 100자 — 길면 나눠서 1.2초 간격으로 차례로(서버 1초 간격 규칙).
+      const pieces = splitForSiteChat(p);
+      let r: SendResult = { ok: true };
+      for (let k = 0; k < pieces.length; k++) {
+        if (k > 0) await new Promise((res) => setTimeout(res, 1200));
+        r = await onSendSite(pieces[k]).catch(() => ({ ok: false, message: "사이트 채팅에 못 보냈어요" }));
+        if (!r.ok && k > 0) { await new Promise((res) => setTimeout(res, 1500)); r = await onSendSite(pieces[k]).catch(() => ({ ok: false, message: "사이트 채팅에 못 보냈어요" })); }
+        if (!r.ok) break;
+      }
+      onNotice?.(r.ok ? (pieces.length > 1 ? `사이트 채팅에 ${pieces.length}번에 나눠 보냈어요` : "사이트 채팅에 보냈어요") : r.message || "사이트 채팅에 못 보냈어요");
     } finally { setBusy(""); }
   };
 
@@ -167,17 +175,17 @@ export default function ChatQuickPhrases({ onSendSite, onNotice, right, onOpenCh
               {editing.map((p, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                   <span style={{ width: "20px", flexShrink: 0, textAlign: "center", fontSize: "13px", fontWeight: 700, color: "#707072" }}>{i + 1}</span>
-                  <input data-live-chat-input value={p} maxLength={QUICK_PHRASE_MAX_LEN} autoFocus={i === editing.length - 1 && !p} placeholder="예: 루루스펙 159cm/48kg" aria-label={`${i + 1}번 말`}
+                  <textarea data-live-chat-input value={p} maxLength={QUICK_PHRASE_MAX_LEN} rows={p.length > 40 ? 3 : 1} autoFocus={i === editing.length - 1 && !p} placeholder="예: 루루스펙 159cm/48kg" aria-label={`${i + 1}번 말`}
                     onChange={(e) => setEditing((list) => list ? list.map((v, k) => k === i ? e.target.value : v) : list)}
-                    onKeyDown={(e) => { if (e.key === "Enter" && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); } }}
-                    style={{ flex: 1, minWidth: 0, height: "44px", padding: "0 12px", border: "1px solid #E5E5E5", borderRadius: "8px", fontSize: "16px", fontFamily: "inherit", color: "#111111", background: "#FFFFFF", outline: "none", boxSizing: "border-box" }} />
+                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); } }}
+                    style={{ flex: 1, minWidth: 0, minHeight: "44px", padding: "11px 12px", resize: "vertical", lineHeight: 1.4, border: "1px solid #E5E5E5", borderRadius: "8px", fontSize: "16px", fontFamily: "inherit", color: "#111111", background: "#FFFFFF", outline: "none", boxSizing: "border-box" }} />
                   <button type="button" onClick={() => move(i, -1)} disabled={i === 0} aria-label={`${i + 1}번 위로`} style={{ width: "32px", height: "44px", border: "1px solid #E5E5E5", borderRadius: "8px", background: "#FFFFFF", color: i === 0 ? "#CCCCCC" : "#111111", fontSize: "14px", cursor: i === 0 ? "default" : "pointer", flexShrink: 0 }}>↑</button>
                   <button type="button" onClick={() => move(i, 1)} disabled={i === editing.length - 1} aria-label={`${i + 1}번 아래로`} style={{ width: "32px", height: "44px", border: "1px solid #E5E5E5", borderRadius: "8px", background: "#FFFFFF", color: i === editing.length - 1 ? "#CCCCCC" : "#111111", fontSize: "14px", cursor: i === editing.length - 1 ? "default" : "pointer", flexShrink: 0 }}>↓</button>
                   <button type="button" onClick={() => setEditing((list) => list ? list.filter((_, k) => k !== i) : list)} aria-label={`${i + 1}번 지우기`} style={{ height: "44px", padding: "0 10px", border: "none", background: "transparent", color: "#D30005", fontSize: "14px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer", flexShrink: 0 }}>지우기</button>
                 </div>
               ))}
               {editing.length < QUICK_PHRASES_MAX ? (
-                <button type="button" onClick={() => setEditing((list) => list ? [...list, ""] : list)} style={{ height: "44px", border: "1px dashed #CCCCCC", borderRadius: "8px", background: "#FFFFFF", color: "#111111", fontSize: "14px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>+ 말 추가 ({editing.length}/{QUICK_PHRASES_MAX})</button>
+                <button type="button" onClick={() => setEditing((list) => list ? [...list, ""] : list)} style={{ height: "44px", border: "1px dashed #CCCCCC", borderRadius: "8px", background: "#FFFFFF", color: "#111111", fontSize: "14px", fontWeight: 600, fontFamily: "inherit", cursor: "pointer" }}>+ 말 추가</button>
               ) : <div style={{ fontSize: "13px", color: "#707072" }}>{QUICK_PHRASES_MAX}개까지 넣을 수 있어요.</div>}
             </div>
             {note ? <div role="alert" style={{ padding: "0 16px 8px", fontSize: "13px", color: "#D30005", flexShrink: 0 }}>{note}</div> : null}
