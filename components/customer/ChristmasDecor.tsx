@@ -277,10 +277,31 @@ function PileGift({ x, y, w, h, color, ribbon }: { x: number; y: number; w: numb
   );
 }
 
+const SLEIGH_CSS = `
+[data-live-xmas-sleigh] .ruru-sleigh-run2 { left: 100%; animation: ruruSleighRun2 40s linear 4s infinite; }
+@keyframes ruruSleighRun2 { 0% { left: 100%; } 35% { left: -140px; } 100% { left: -140px; } }
+[data-live-xmas-sleigh] .ruru-deer-bounce { animation: ruruDeerBounce2 .3s ease-in-out infinite alternate; }
+@keyframes ruruDeerBounce2 { from { transform: translateY(1px) rotate(2deg); } to { transform: translateY(-6px) rotate(-4deg); } }
+[data-live-xmas-sleigh] .ruru-deer-leg-a, [data-live-xmas-sleigh] .ruru-deer-leg-b { transform-box: fill-box; animation: ruruDeerLegA2 .3s ease-in-out infinite alternate; }
+[data-live-xmas-sleigh] .ruru-deer-leg-a { transform-origin: 80% 0%; }
+[data-live-xmas-sleigh] .ruru-deer-leg-b { transform-origin: 15% 0%; animation-name: ruruDeerLegB2; }
+@keyframes ruruDeerLegA2 { from { transform: rotate(-35deg); } to { transform: rotate(38deg); } }
+@keyframes ruruDeerLegB2 { from { transform: rotate(36deg); } to { transform: rotate(-34deg); } }
+[data-live-xmas-sleigh] .ruru-rudolph-nose { animation: ruruRudolphNose2 .8s ease-in-out infinite; }
+@keyframes ruruRudolphNose2 { 0%,100% { opacity: 1; } 50% { opacity: 0.45; } }
+[data-live-xmas-sleigh] .ruru-santa-wave { transform-box: fill-box; transform-origin: 100% 100%; animation: ruruSantaWave2 .6s ease-in-out infinite alternate; }
+@keyframes ruruSantaWave2 { from { transform: rotate(-14deg); } to { transform: rotate(18deg); } }
+[data-live-xmas-sleigh] .ruru-sleigh-sparkle { animation: ruruSleighSparkle2 .4s ease-in-out infinite alternate; }
+@keyframes ruruSleighSparkle2 { from { opacity: 0.3; transform: translateX(0); } to { opacity: 1; transform: translateX(5px); } }
+[data-live-xmas-sleigh] .ruru-sled-bob { animation: ruruDeerBounce2 .3s ease-in-out infinite alternate; animation-delay: -.15s; }
+@media (prefers-reduced-motion: reduce) { [data-live-xmas-sleigh] { display: none; } }
+`;
+
 export function LiveXmasSleigh() {
   return (
     <div aria-hidden="true" data-live-xmas-sleigh style={{ position: "absolute", left: 0, right: 0, top: -50, height: 46, pointerEvents: "none", overflow: "hidden" }}>
-      <div className="ruru-live-sleigh-run" style={{ position: "absolute", top: 0, height: 46 }}>
+      <style>{SLEIGH_CSS}</style>
+      <div className="ruru-sleigh-run2" style={{ position: "absolute", top: 0, height: 46 }}>
         <svg width="118" height="46" viewBox="-8 -32 286 112" style={{ display: "block", overflow: "visible", filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,0.45))" }}>
           {/* 고삐 */}
           <path d="M14 34 Q60 44 104 34 Q130 30 150 44" stroke="#ffd34d" strokeWidth="1.3" fill="none" />
@@ -288,7 +309,8 @@ export function LiveXmasSleigh() {
           <RunningDeer x={0} lead delay={0} />
           <RunningDeer x={46} delay={-0.11} />
           <RunningDeer x={92} delay={-0.22} />
-          {/* 선물 더미(썰매 뒤로 수북) */}
+          {/* 선물 더미·썰매·산타 — 순록 박자에 맞춰 덜컹 */}
+          <g className="ruru-sled-bob">
           <g>
             <PileGift x={186} y={14} w={20} h={16} color="#2f7d4f" ribbon="#ffd34d" />
             <PileGift x={204} y={18} w={18} h={14} color="#4aa3ff" ribbon="#ffffff" />
@@ -324,6 +346,7 @@ export function LiveXmasSleigh() {
               <path d="M5 16 Q-3 10 -4 2" stroke="#d8312f" strokeWidth="5" strokeLinecap="round" fill="none" />
               <circle cx="-4" cy="1" r="3" fill="#ffffff" />
             </g>
+          </g>
           </g>
           {/* 반짝이 꼬리 */}
           <g className="ruru-sleigh-sparkle">
