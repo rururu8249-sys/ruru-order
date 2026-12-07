@@ -3,13 +3,26 @@
 //   ④ 유튜브가 막으면 ok:false(→ 예비로) ⑤ 공식 API 로 이미 들어온 같은 글은 또 안 넣음
 import assert from "node:assert/strict";
 import { createUiLoader } from "./admin-ui-test-loader.mjs";
-import { parseLiveChatPage, parseGetLiveChat, runsToText, scrapeWaitMs, emojisFromPage } from "../lib/youtubeChatScrapeCore.ts";
+import { parseLiveChatPage, parseGetLiveChat, runsToText, scrapeWaitMs, emojisFromPage, pickNotTop } from "../lib/youtubeChatScrapeCore.ts";
 import { mirrorChatRowFromApi } from "../lib/youtubeChatMirrorCore.ts";
 
 // ① 채팅 화면
 const page = `<script>ytcfg.set({"INNERTUBE_API_KEY":"AIzaTEST","INNERTUBE_CLIENT_VERSION":"2.20261201.01.00"});</script>
 <script>var ytInitialData = {"contents":{"liveChatRenderer":{"continuations":[{"invalidationContinuationData":{"invalidationId":{"objectSource":1},"timeoutMs":10000,"continuation":"CONT_A"}}],"actions":[]}}};</script>`;
-assert.deepEqual(parseLiveChatPage(page), { apiKey: "AIzaTEST", clientVersion: "2.20261201.01.00", continuation: "CONT_A", replay: false });
+assert.deepEqual(parseLiveChatPage(page), { apiKey: "AIzaTEST", clientVersion: "2.20261201.01.00", continuation: "CONT_A", replay: false, liveContinuation: "", topContinuation: "" });
+// 주요 채팅 / 실시간 채팅 고르기(0번 주요, 1번 실시간) 표
+const page2 = page.replace('"actions":[]', '"actions":[],"header":{"liveChatHeaderRenderer":{"viewSelector":{"sortFilterSubMenuRenderer":{"subMenuItems":[{"title":"주요 채팅","selected":true,"continuation":{"reloadContinuationData":{"continuation":"TOP_A"}}},{"title":"실시간 채팅","selected":false,"continuation":{"reloadContinuationData":{"continuation":"LIVE_A"}}}]}}}}');
+assert.equal(parseLiveChatPage(page2).liveContinuation, "LIVE_A");
+assert.equal(parseLiveChatPage(page2).topContinuation, "TOP_A");
+// 주요 채팅에 안 든 글 고르기: 8초 지나도 주요에 없으면 고름 · 주요를 6초 넘게 못 읽었으면 안 고름
+{
+  const pend = new Map([["a", 0], ["b", 0], ["c", 5_000]]);
+  const top = new Set(["a"]);
+  assert.deepEqual(pickNotTop(pend, top, 9_000, 8_500), ["b"]);
+  assert.equal(pend.has("a"), false); assert.equal(pend.has("c"), true, "아직 8초 안 됨");
+  const pend2 = new Map([["x", 0]]);
+  assert.deepEqual(pickNotTop(pend2, new Set(), 20_000, 1_000), [], "주요 채팅을 못 읽는 중엔 안 고름");
+}
 assert.equal(parseLiveChatPage(page.replace('"actions"', '"isReplay":true,"actions"')).replay, true);
 assert.equal(parseLiveChatPage("<html>로봇이 아닙니다</html>").continuation, "");
 

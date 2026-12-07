@@ -16,6 +16,14 @@ export async function GET(request: NextRequest) {
       const { data } = await sb.from("settings").select("value").eq("key", "yt_emoji_map").maybeSingle();
       let map: Record<string, string> = {};
       try { map = JSON.parse(String((data as { value?: string } | null)?.value || "{}")) || {}; } catch { map = {}; }
+      // [2026-12-07 16:57] ?nottop=<방송 번호> → 주요 채팅에 안 든 유튜브 글 번호(«주요 채팅»을 고른 화면만 물음)
+      const notTopBc = String(request.nextUrl.searchParams.get("nottop") || "").trim();
+      if (/^[0-9a-f-]{36}$/i.test(notTopBc)) {
+        const { data: nt } = await sb.from("settings").select("value").eq("key", "yt_not_top:" + notTopBc).maybeSingle();
+        let ids: string[] = [];
+        try { ids = JSON.parse(String((nt as { value?: string } | null)?.value || "[]")) || []; } catch { ids = []; }
+        return NextResponse.json({ ok: true, ids: ids.filter((x) => typeof x === "string").slice(-1000) }, { headers: { "Cache-Control": "public, max-age=5, s-maxage=5" } });
+      }
       // [2026-12-07 01:35] ?photos=@a,@b → 유튜브 프로필 사진(화면에 나온 닉네임만)
       const wantPhotos = String(request.nextUrl.searchParams.get("photos") || "").split(",").map((x) => x.trim()).filter((x) => x.startsWith("@") && x.length <= 40).slice(0, 200);
       if (wantPhotos.length) {

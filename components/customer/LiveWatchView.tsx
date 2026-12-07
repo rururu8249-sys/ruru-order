@@ -50,6 +50,8 @@ import { useLiveResume } from "@/lib/useLiveResume";
 import { ChatBodyView, YtChatBody, emojiMapOf } from "@/components/customer/ChatBodyView";
 import { useYtChatAssets } from "@/lib/useYtChatAssets";
 import { useYtMirrorAlive } from "@/lib/useYtMirrorAlive";
+import { useYtChatMode } from "@/lib/useYtChatMode";
+import { ChatModeSelect } from "@/components/chat/ChatModeSelect";
 import { ytEmojiTabOf, type YtEmojiTab } from "@/lib/youtubeChatScrapeCore";
 import { ChatProductPicker } from "@/components/customer/ChatProductPicker";
 import { widgetTargetKey } from "@/lib/widgetProductLibrary";
@@ -483,11 +485,14 @@ export default function LiveWatchView(props: Props) {
   // Viewer preview must display the same public chat (including test actors).
   // Only staff-only command receipts and deleted entries remain hidden.
   // The [테스트] prefix is presentation-only and removed below, not the message.
+  // [2026-12-07 16:57] 주요 채팅 / 실시간 채팅(유튜브처럼) — 주요 채팅이면 유튜브가 걸러 낸 유튜브 글만 숨김
+  const ytChatMode = useYtChatMode(props.broadcastId || "");
+  const hasYtRows = useMemo(() => (chat?.messages ?? []).some((m) => m.badge !== "bot" && (m.botRef || "").startsWith("yt:")), [chat?.messages]);
   const visibleChatMessages = useMemo(() => {
-    const rows = chat?.messages ?? [];
+    const rows = (chat?.messages ?? []).filter((m) => ytChatMode.show(m));
     if (!viewerMode) return rows;
     return rows.filter(m => !m.privateCommand && !m.deletedByAuthor);
-  }, [chat?.messages, viewerMode]);
+  }, [chat?.messages, viewerMode, ytChatMode.show]);
   const [composeOpen, setComposeOpen] = useState(false);
   const manualChat = useManualAutomationChat(props.broadcastId || "", Boolean(chat?.canWrite && !viewerMode));
   // PC는 상시 입력칸. 폰 쓰기 창을 연 채 PC 폭으로 바뀌면 방문 기록도 기존 정리 절차로 되돌린다.
@@ -1738,7 +1743,7 @@ export default function LiveWatchView(props: Props) {
       ) : null}
       <div data-live-chat-panel="1" data-live-rps-layout={rpsActive ? "1" : "0"} data-live-seek={!isDesktop && seekMode ? "1" : "0"} style={{ display: focus ? "none" : "flex", position: "absolute", left: isDesktop ? "auto" : "16px", right: isDesktop ? 0 : "16px", bottom: isDesktop ? 0 : bottomBarHeight === null ? "calc(78px + env(safe-area-inset-bottom))" : `${bottomBarHeight + 4}px`, flexDirection: "column", gap: "8px", pointerEvents: isDesktop ? "auto" : "none", opacity: !isDesktop && seekMode ? 0.06 : 1, transition: "opacity 0.2s", ...(isDesktop ? { top: 0, width: desktopChatWidth, padding: "0 16px", boxSizing: "border-box", borderLeft: "1px solid #333333", background: "#0F0F0F", minHeight: 0 } : { maxHeight: rpsActive ? rpsOverlayBottom ? `max(0px, calc(100% - ${rpsOverlayBottom + (bottomBarHeight ?? 78) + 16}px))` : "28dvh" : "min(52dvh, 460px)" }) }}>
         {isDesktop ? <div data-live-chat-heading style={{ flexShrink: 0, padding: "20px 0 16px", borderBottom: "1px solid #333333", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
-          <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>루루동이 실시간 채팅</span>
+          {hasYtRows ? <ChatModeSelect mode={ytChatMode.mode} onChange={ytChatMode.setMode} /> : <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>루루동이 실시간 채팅</span>}
           {chat?.canManage ? <button type="button" onClick={() => { setOperatorMode(v => !v); setQuickOpen(false); setWatchersOpen(false); setModTarget(null); setChatMenu(null); }} aria-label={operatorMode ? "시청자 모드로 보기" : "관리자 모드로 돌아가기"} style={{ fontSize: 12, padding: "6px 9px", border: "1px solid #555", borderRadius: 8, background: operatorMode ? "#303030" : "#fff", color: operatorMode ? "#fff" : "#111", cursor: "pointer", whiteSpace: "nowrap" }}>{operatorMode ? "시청자 모드" : "관리자 복귀"}</button> : null}
           {viewCanManage ? <button type="button" disabled={clearingChatScreen} onClick={async () => {
             if (!props.broadcastId || !(await showAdminConfirm('채팅 기록은 지워지지 않고, 새 채팅은 그대로 보여요.', { title: '지금까지 채팅을 모든 화면에서 숨길까요?', confirmText: '숨기기', tone: 'warning' }))) return;

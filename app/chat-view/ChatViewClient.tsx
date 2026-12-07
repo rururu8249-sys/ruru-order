@@ -17,6 +17,8 @@ import type { ChatEmoji } from "@/lib/liveChatEmoji";
 import { ChatBodyView, YtChatBody, emojiMapOf } from "@/components/customer/ChatBodyView";
 import { isYoutubeChatMessage, useYtChatAssets } from "@/lib/useYtChatAssets";
 import { useYtMirrorAlive } from "@/lib/useYtMirrorAlive";
+import { useYtChatMode } from "@/lib/useYtChatMode";
+import { ChatModeSelect } from "@/components/chat/ChatModeSelect";
 import { CHAT_FONT_SIZES as SIZES, CHAT_YT_SCALES as YT_SCALES, CHAT_FONT_KEY as SIZE_KEY, CHAT_YT_SCALE_KEY as YT_SIZE_KEY, readChatViewSizeIndex } from "@/lib/chatViewSize";
 
 import {createChatViewUnread, reduceChatViewUnread} from "@/lib/chatViewUnread";
@@ -299,6 +301,9 @@ export default function ChatViewClient() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [unified]);
   const { emojiMap: ytEmojiMap, photos: ytPhotos } = useYtChatAssets(displayMessages);
+  // [2026-12-07 16:57 사장님] 주요 채팅 / 실시간 채팅(유튜브처럼) — 한 채팅창일 때 제목 자리에서 고름
+  const ytChatMode = useYtChatMode(bcId);
+  const shownMessages = useMemo(() => displayMessages.filter((m) => ytChatMode.show(m)), [displayMessages, ytChatMode.show]);
   useEffect(() => {
     const readVisible = () => { if(document.visibilityState === "visible" && tabRef.current === "site") dispatchUnread({type:"read",bc:bcId}); };
     document.addEventListener("visibilitychange",readVisible);
@@ -380,9 +385,9 @@ export default function ChatViewClient() {
       <section id="chat-panel-site" role="tabpanel" aria-labelledby="chat-tab-site" className="ruru-chat-panel" hidden={tab!=="site"} style={{ display:tab==="site"?"flex":"none", gridArea:"1 / 1", zIndex:1, borderTop: "3px solid #74C0FC" }}>
         <header className="ruru-chat-panel-head">
           <div className="ruru-chat-panel-title">
-            <h2>{unified ? "방송 채팅 (유튜브 + 사이트)" : "사이트 채팅"}</h2>
+            {unified ? <ChatModeSelect mode={ytChatMode.mode} onChange={ytChatMode.setMode} fontSize={20} /> : <h2>사이트 채팅</h2>}
             {!privateChat.canReviewDeleted ? <button type="button" onClick={privateChat.verify} style={{ border: 0, background: "transparent", color: C.soft, fontSize: 12 }}>관리자 본인 확인</button> : <span style={{ color: C.soft, fontSize: 12 }}>삭제글 확인 중</span>}
-            <div className="ruru-chat-panel-meta">접속 {bc && counts.site != null ? `${counts.site.toLocaleString("ko-KR")}명` : "—"}</div>
+            <div className="ruru-chat-panel-meta">{unified ? `유튜브 시청자 ${bc && counts.yt != null ? counts.yt.toLocaleString("ko-KR") + "명" : "—"} · 사이트 접속 ${bc && counts.site != null ? counts.site.toLocaleString("ko-KR") + "명" : "—"}` : `접속 ${bc && counts.site != null ? `${counts.site.toLocaleString("ko-KR")}명` : "—"}`}</div>
           </div>
           <div className="ruru-chat-size">
             {sizeBtn("가−", "사이트 채팅 글자 작게", () => changeSize(-1), sizeIdx === 0, "15px")}
@@ -405,21 +410,24 @@ export default function ChatViewClient() {
             <div style={{ padding: "24px", textAlign: "center", color: C.mute, fontSize: "18px" }}>{loaded ? "지금 켜진 방송이 없어요." : "불러오는 중…"}</div>
           ) : displayMessages.length === 0 ? (
             <div style={{ padding: "24px", textAlign: "center", color: C.mute, fontSize: "18px" }}>아직 글이 없어요. 손님이 쓰면 바로 나와요.</div>
-          ) : displayMessages.map((m) => {
+          ) : shownMessages.map((m) => {
             const isNew = !m.deletedByAuthor && !m.privateCommand && recent.some((r) => r.id === m.id);
             const palette=notificationPresentation(m);
             const b = palette ? {label:"AI",bg:palette.badge,fg:palette.ink} : m.badge ? BADGE[m.badge] : null;
             return (
               <div key={m.id} data-chat-id={m.id} className={`ruru-chat-row${isNew ? " ruru-chat-new" : ""}`} style={{ display: "flex", alignItems: "flex-start", gap: "var(--chat-row-gap, 10px)", padding: "var(--chat-row-padding, 7px 8px)" }}>
-                <ChatProfileAvatar src={palette?.avatar || m.avatar} nick={palette?.nickname || m.nickname} size={30} frame={palette?.frame || staffAvatarFrame(m.badge)} color={palette ? undefined : avatarColorMap.get(m.id)} photo={isYoutubeChatMessage(m) ? ytPhotos[m.nickname] : undefined} />
-                <div style={{ minWidth: 0, flex: 1, wordBreak: "break-word", color: C.ink, opacity: m.deletedByAuthor ? 0.55 : 1 }}>
+                <ChatProfileAvatar src={palette?.avatar || m.avatar} nick={palette?.nickname || m.nickname} size={36} frame={palette?.frame || staffAvatarFrame(m.badge)} color={palette ? undefined : avatarColorMap.get(m.id)} photo={isYoutubeChatMessage(m) ? ytPhotos[m.nickname] : undefined} />
+                {/* [2026-12-07 사장님 「갤럭시탭에서 채팅 글 잘 보이게」] 닉네임은 작게 윗줄, 글은 크게 아랫줄(멀리서 글부터 읽힘) · 루루동이 자동 알림은 작고 흐리게 */}
+                <div style={{ minWidth: 0, flex: 1, wordBreak: "break-word", color: C.ink, opacity: m.deletedByAuthor ? 0.55 : m.badge === "bot" ? 0.6 : 1, fontSize: m.badge === "bot" ? "0.8em" : undefined }}>
+                  <div style={{ fontSize: m.badge === "bot" ? "0.85em" : "0.68em", lineHeight: 1.3, marginBottom: m.badge === "bot" ? 0 : "2px", display: m.badge === "bot" ? "inline" : "block" }}>
                   {m.deletedByAuthor ? <span style={{ display: "block", fontSize: "0.7em" }}>작성자가 삭제한 글 · 관리자에게만 표시</span> : null}
                   {m.privateCommand ? <span style={{ display: "block", fontSize: "0.7em", color: "#a8c7fa" }}>나만 보이는 명령어</span> : null}
                   <span style={{ fontWeight: 700, color: palette?.nick || chatViewSoftNickColor(avatarColorMap.get(m.id) || "#FFFFFF"), marginRight: "8px" }}>{(testMessageIds.has(m.id)||m.avatar==='autotest')&&m.badge!=='bot'&&!m.nickname.startsWith('[테스트]')?`[테스트]${m.nickname}`:m.nickname}</span>
                   {b ? <span style={{ display: "inline-flex", alignItems: "center", height: "1.25em", padding: "0 0.4em", marginRight: "6px", borderRadius: "6px", background: b.bg, color: b.fg, fontSize: "0.7em", fontWeight: 800, verticalAlign: "0.12em" }}>{b.label}</span> : null}
                   {isNew ? <span aria-label="새 글" style={{ display: "inline-block", marginRight: "6px", padding: "1px 5px", borderRadius: "4px", background: "rgba(116,192,252,.14)", color: "#A5D8FF", fontSize: "0.6em", fontWeight: 700, verticalAlign: "0.15em", letterSpacing: ".04em" }}>NEW</span> : null}
-                  {isYoutubeChatMessage(m) ? <svg role="img" aria-label="유튜브 채팅" width="18" height="13" viewBox="0 0 15 11" style={{ display: "inline-block", marginRight: "6px", verticalAlign: "-1px" }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg> : null}
-                  {isYoutubeChatMessage(m) ? <YtChatBody body={m.body} map={ytEmojiMap} /> : <ChatBodyView body={m.body} emojis={emojiMap} ytMap={ytEmojiMap} />}
+                  {isYoutubeChatMessage(m) ? <svg role="img" aria-label="유튜브 채팅" width="20" height="14" viewBox="0 0 15 11" style={{ display: "inline-block", marginRight: "6px", verticalAlign: "-2px" }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg> : null}
+                  </div>
+                  <div style={{ display: m.badge === "bot" ? "inline" : "block", lineHeight: 1.35 }}>{isYoutubeChatMessage(m) ? <YtChatBody body={m.body} map={ytEmojiMap} /> : <ChatBodyView body={m.body} emojis={emojiMap} ytMap={ytEmojiMap} />}</div>
                 </div>
               </div>
             );

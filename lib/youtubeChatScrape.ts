@@ -7,18 +7,20 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getServiceClient, readSetting, writeSetting, extractVideoId } from "@/lib/youtube";
 import { handleItems, YT_MIRROR_ALIVE_KEY } from "@/lib/youtubeChatMirror";
-import { emojisFromPage, parseGetLiveChat, parseLiveChatPage, scrapeWaitMs } from "@/lib/youtubeChatScrapeCore";
+import { emojisFromPage, parseGetLiveChat, parseLiveChatPage, pickNotTop, scrapeWaitMs } from "@/lib/youtubeChatScrapeCore";
 import { parseYtTestWatch, ytTestWatchActive, YT_TEST_BROADCAST_ID, YT_TEST_WATCH_KEY } from "@/lib/ytTestWatch";
 
 const K_LOCK = "yt_scrape_lock_until";
 const K_STATE = "yt_scrape_state";
 export const YT_SCRAPE_ALIVE_KEY = "yt_scrape_alive_ms";
 export const YT_SCRAPE_LAST_KEY = "yt_scrape_last";
+/** 방송별 «주요 채팅에 안 든 유튜브 글» 번호(최근 1,000개) — 화면에서 «주요 채팅»을 고르면 이 글만 숨김 */
+export const ytNotTopKey = (broadcastId: string) => "yt_not_top:" + broadcastId;
 /** 유튜브 전용 그림 이모지 :이름: → 그림 주소(채팅 화면 이모지 목록 전체 + 가져올 때 모음, 최대 1,500개) */
 export const YT_EMOJI_MAP_KEY = "yt_emoji_map";
 const BOT_CHANNEL_KEY = "chat_order_bot_channel_id";
 
-type State = { videoId: string; apiKey: string; clientVersion: string; continuation: string; sinceMs: number };
+type State = { videoId: string; apiKey: string; clientVersion: string; continuation: string; sinceMs: number; contTop?: string; live?: boolean };
 export type ScrapeRun = { ok: boolean; skipped?: boolean; reason?: string; polls?: number; received?: number; inserted?: number; hidden?: number; lagMs?: number | null };
 
 const UA = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -97,6 +99,8 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
     await writeSetting(sb, K_LOCK, String(Date.now() + budgetMs + 5_000));
 
     let st = readState(await readSetting(sb, K_STATE));
+    // 예전 저장 표(주요 채팅으로만 읽던 것)는 한 번 버리고 실시간 채팅 표로 다시 열기
+    if (st && st.videoId === videoId && st.continuation && !st.live) st = { ...st, continuation: "" };
     if (!st || st.videoId !== videoId || !st.continuation) {
       const p = await openChatPage(videoId);
       if (!p.ok || !p.info) {
@@ -106,7 +110,8 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
       }
       // 이 영상에서 처음 읽는 순간 — 그 1분 전 글부터만 사이트에 넣음(지난 글이 한꺼번에 쏟아지지 않게). 영상이 같으면 기준 시각 유지
       const sinceMs = st && st.videoId === videoId ? st.sinceMs : Date.now() - 60_000;
-      st = { videoId, apiKey: p.info.apiKey, clientVersion: p.info.clientVersion, continuation: p.info.continuation, sinceMs };
+      // 모든 글 = 실시간 채팅 표(없으면 기본 표), 주요 채팅 표는 «주요에 든 글» 표시용
+      st = { videoId, apiKey: p.info.apiKey, clientVersion: p.info.clientVersion, continuation: p.info.liveContinuation || p.info.continuation, sinceMs, contTop: p.info.liveContinuation ? p.info.topContinuation : "", live: true };
       await writeSetting(sb, K_STATE, JSON.stringify(st));
       await mergeEmojiMap(sb, p.emojis || {}); // 처음 열 때 이모지 목록 전체를 미리
     }
@@ -119,15 +124,43 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
     let savedCont = st.continuation;
     let lagSum = 0, lagN = 0;
     let reason = "";
+    // 주요 채팅 표시용: 실시간으로 받은 글(번호→받은 시각) · 주요 채팅에 나온 번호 · 마지막으로 주요 채팅을 읽은 시각
+    const pending = new Map<string, number>();
+    const topSeen = new Set<string>();
+    let topOkAt = 0, topFails = 0, iter = 0;
+    const notTopNew: string[] = [];
+    let notTopSavedAt = Date.now();
+    const saveNotTop = async () => {
+      if (!notTopNew.length) return;
+      try {
+        let list: string[] = [];
+        try { list = JSON.parse((await readSetting(sb!, ytNotTopKey(broadcastId))) || "[]") || []; } catch { list = []; }
+        const merged = Array.from(new Set([...list, ...notTopNew])).slice(-1000);
+        notTopNew.length = 0;
+        await writeSetting(sb!, ytNotTopKey(broadcastId), JSON.stringify(merged));
+      } catch { /* 다음에 */ }
+    };
+    const postChat = (cont: string) => fetchWithTimeout("https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?prettyPrint=false" + (st!.apiKey ? "&key=" + encodeURIComponent(st!.apiKey) : ""), {
+      method: "POST",
+      headers: { ...HEADERS, "Content-Type": "application/json", Origin: "https://www.youtube.com", "X-YouTube-Client-Name": "1", "X-YouTube-Client-Version": st!.clientVersion },
+      body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: st!.clientVersion, hl: "ko", gl: "KR" } }, continuation: cont }),
+    }, 10_000);
     while (Date.now() - t0 < budgetMs - 2_500) {
-      const url = "https://www.youtube.com/youtubei/v1/live_chat/get_live_chat?prettyPrint=false" + (st.apiKey ? "&key=" + encodeURIComponent(st.apiKey) : "");
+      iter += 1;
+      // 2번에 1번(약 3초마다) 주요 채팅도 읽어 «주요에 든 글» 번호를 모음 — 실패해도 실시간 채팅은 그대로
+      if (st.contTop && topFails < 3 && iter % 2 === 1) {
+        try {
+          const tr = await postChat(st.contTop);
+          if (tr.ok) {
+            const tb = parseGetLiveChat(await tr.json().catch(() => null));
+            for (const it of tb.items) topSeen.add(String(it.id));
+            if (tb.continuation) { st.contTop = tb.continuation; topOkAt = Date.now(); topFails = 0; } else topFails += 1;
+          } else topFails += 1;
+        } catch { topFails += 1; }
+      }
       let res: Response | null = null;
       try {
-        res = await fetchWithTimeout(url, {
-          method: "POST",
-          headers: { ...HEADERS, "Content-Type": "application/json", Origin: "https://www.youtube.com", "X-YouTube-Client-Name": "1", "X-YouTube-Client-Version": st.clientVersion },
-          body: JSON.stringify({ context: { client: { clientName: "WEB", clientVersion: st.clientVersion, hl: "ko", gl: "KR" } }, continuation: st.continuation }),
-        }, 10_000);
+        res = await postChat(st.continuation);
       } catch (e: any) { res = null; reason = "읽기 실패: " + String(e?.message || e); }
       polls += 1;
       if (!res || !res.ok) {
@@ -150,10 +183,13 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
       received += b.items.length;
       if (b.items.length) {
         const now = Date.now();
-        for (const it of b.items) { const at = Date.parse(it.snippet.publishedAt); if (Number.isFinite(at) && at >= st.sinceMs) { lagSum += Math.max(0, now - at); lagN += 1; } }
+        for (const it of b.items) { const at = Date.parse(it.snippet.publishedAt); if (Number.isFinite(at) && at >= st.sinceMs) { lagSum += Math.max(0, now - at); lagN += 1; if (st.contTop) pending.set(String(it.id), now); } }
         inserted += await handleItems(sb, b.items, ctx);
       }
       if (b.deletedIds.length || b.removedAuthors.length) hidden += await hideDeleted(sb, broadcastId, b.deletedIds, b.removedAuthors);
+      for (const id of pickNotTop(pending, topSeen, Date.now(), topOkAt)) notTopNew.push(id);
+      if (topSeen.size > 3000) topSeen.clear();
+      if (Date.now() - notTopSavedAt >= 10_000) { notTopSavedAt = Date.now(); await saveNotTop(); }
       // [2026-12-07 01:57 사장님 「서버 부담 없나」] 살아 있음 표시·이어 읽기 표는 10초에 한 번만 저장(1~2초마다 쓰면 DB 쓰기가 분당 100번↑).
       //   이어 읽기 표를 늦게 저장해도 다음 회차가 최대 10초 앞에서 다시 읽을 뿐 — 같은 글은 글 번호로 한 번만 들어감.
       const nowW = Date.now();
@@ -169,6 +205,7 @@ export async function runYoutubeChatScrape(budgetMs = 54_000): Promise<ScrapeRun
       if (Date.now() - t0 + wait > budgetMs - 2_500) break;
       await sleep(wait);
     }
+    await saveNotTop();
     // 회차 끝: 마지막 이어 읽기 표 저장(다음 회차가 정확히 이어 받게)
     if (st.continuation && st.continuation !== savedCont) await writeSetting(sb, K_STATE, JSON.stringify(st));
     const lagMs = lagN ? Math.round(lagSum / lagN) : null;

@@ -4,7 +4,7 @@
 //   여기서는 받은 응답을 «공식 API 글 모양»으로 바꿔서, 기존 저장·사이트 넣기 코드(youtubeChatMirror handleItems)를 그대로 쓴다.
 //   유튜브가 내부 모양을 바꾸면 여기만 고치면 됨. 이상한 덩어리는 버리고 절대 throw 하지 않는다.
 
-export type ScrapePageInfo = { apiKey: string; clientVersion: string; continuation: string; replay: boolean };
+export type ScrapePageInfo = { apiKey: string; clientVersion: string; continuation: string; replay: boolean; liveContinuation: string; topContinuation: string };
 
 /** 채팅 화면(https://www.youtube.com/live_chat?v=…) HTML 에서 이어 읽기 표·키·버전을 꺼냄. 못 찾으면 빈 값 */
 export function parseLiveChatPage(html: string): ScrapePageInfo {
@@ -17,7 +17,44 @@ export function parseLiveChatPage(html: string): ScrapePageInfo {
     pick(/["'](?:invalidationContinuationData|timedContinuationData|reloadContinuationData)["']\s*:\s*\{[^{}]*?["']continuation["']\s*:\s*["']([^"']+)["']/) ||
     pick(/["']continuation["']\s*:\s*["']([^"']+)["']/);
   const replay = /["']isReplay["']\s*:\s*true/.test(s);
-  return { apiKey, clientVersion, continuation, replay };
+  // [2026-12-07 16:57 사장님 「주요 채팅 / 실시간 채팅 고를 수 있게」] 채팅 화면 위 고르기(0번 = 주요 채팅, 1번 = 실시간 채팅)의 이어 읽기 표.
+  //   그냥 열면 «주요 채팅»(유튜브가 걸러 낸 것)이라, 모든 글은 «실시간 채팅» 표로 읽고 주요 채팅 표는 «주요에 든 글» 표시용으로만 읽음
+  let liveContinuation = "", topContinuation = "";
+  const subs = jsonAfter(s, '"subMenuItems":');
+  if (Array.isArray(subs)) {
+    const contOf = (x: any) => String(x?.continuation?.reloadContinuationData?.continuation || "");
+    topContinuation = contOf(subs[0]);
+    liveContinuation = contOf(subs[1]);
+  }
+  return { apiKey, clientVersion, continuation, replay, liveContinuation, topContinuation };
+}
+
+/** 글자 안 «key» 바로 뒤의 JSON 값 하나(배열·객체)를 괄호 짝 맞춰 읽음. 없거나 깨지면 null */
+export function jsonAfter(s: string, key: string): unknown {
+  const at0 = s.indexOf(key);
+  if (at0 < 0) return null;
+  const at = at0 + key.length;
+  let depth = 0, inStr = false, esc = false;
+  for (let i = at; i < s.length && i < at + 200_000; i += 1) {
+    const ch = s[i];
+    if (inStr) { if (esc) esc = false; else if (ch === "\\") esc = true; else if (ch === '"') inStr = false; continue; }
+    if (ch === '"') inStr = true;
+    else if (ch === "[" || ch === "{") depth += 1;
+    else if (ch === "]" || ch === "}") { depth -= 1; if (depth === 0) { try { return JSON.parse(s.slice(at, i + 1)); } catch { return null; } } }
+  }
+  return null;
+}
+
+/** [2026-12-07] «주요 채팅에 안 든 글» 고르기 — 실시간 채팅으로 받은 글 중 8초가 지나도록 주요 채팅에 안 나온 글.
+ *  주요 채팅 표를 최근 6초 안에 못 읽었으면 아무것도 고르지 않음(못 읽은 걸 «안 든 글»로 오해하지 않게) */
+export function pickNotTop(pending: Map<string, number>, topSeen: Set<string>, nowMs: number, topOkAt: number): string[] {
+  const out: string[] = [];
+  for (const [id, at] of pending) {
+    if (topSeen.has(id)) { pending.delete(id); continue; }
+    if (nowMs - topOkAt > 6_000) continue;
+    if (nowMs - at >= 8_000) { out.push(id); pending.delete(id); }
+  }
+  return out;
 }
 
 type Run = { text?: string; emoji?: { emojiId?: string; shortcuts?: string[]; isCustomEmoji?: boolean; image?: { thumbnails?: Array<{ url?: string }> } } };
