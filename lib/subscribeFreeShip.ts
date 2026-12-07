@@ -37,8 +37,11 @@ export type SubscribeFreeShipConfig = {
   exampleUrl: string;
   /** [2026-11-26 사장님] 혜택 방식 — always = 켜져 있는 동안 인증한 손님 주문마다 무료(기본) / once = 한 계정 1번만 */
   mode: SubscribeFreeShipMode;
+  /** [2026-12-08 사장님] 인증 방식 — self = 주문서에서 「구독했어요」 버튼(기본) / capture = 구독 화면 캡처를 올려 AI 확인 */
+  verifyMethod: SubscribeVerifyMethod;
 };
 export type SubscribeFreeShipMode = "always" | "once";
+export type SubscribeVerifyMethod = "self" | "capture";
 
 export const DEFAULT_SUBSCRIBE_FREE_SHIP: SubscribeFreeShipConfig = {
   enabled: false,
@@ -49,6 +52,7 @@ export const DEFAULT_SUBSCRIBE_FREE_SHIP: SubscribeFreeShipConfig = {
   channelName: DEFAULT_SUBSCRIBE_CHANNEL,
   exampleUrl: DEFAULT_SUBSCRIBE_EXAMPLE,
   mode: "always",
+  verifyMethod: "self",
 };
 
 const validTime = (v: unknown) => {
@@ -85,6 +89,8 @@ export function parseSubscribeFreeShip(input: unknown): SubscribeFreeShipConfig 
     exampleUrl: /^(https:\/\/|\/)/.test(exampleUrl) && exampleUrl !== OLD_DEFAULT_SUBSCRIBE_EXAMPLE ? exampleUrl : DEFAULT_SUBSCRIBE_EXAMPLE,
     // 저장값이 정확히 "once" 일 때만 1회. 값이 없거나 이상하면 «계속»(사장님 기본값).
     mode: r.mode === "once" ? "once" : "always",
+    // 저장값이 정확히 "capture" 일 때만 캡처 인증. 값이 없으면 지금 쓰는 «버튼으로 답하기».
+    verifyMethod: r.verifyMethod === "capture" ? "capture" : "self",
   };
 }
 

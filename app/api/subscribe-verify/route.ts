@@ -82,6 +82,8 @@ export async function POST(request: NextRequest) {
     // [2026-12-08 사장님 「캡처 올리기 어려워하는 손님이 많다」] 주문서 제출 창의 「구독했어요」 버튼 = 본인 응답.
     //   캡처 없이 «통과» 기록을 남긴다(관리자 목록에 「본인 응답」으로 보임). 배송비는 주문 제출 서버가 이 기록으로 다시 판단.
     if (body?.mode === "self") {
+      // [2026-12-08] 관리자가 «캡처 사진 올려 인증»을 고른 동안엔 버튼 응답을 받지 않는다(옛 화면이 열려 있어도 서버가 막음)
+      if (config.verifyMethod === "capture") return fail("지금은 구독 화면 캡처로만 인증해요. 새로고침 후 캡처를 올려 주세요.", 409);
       const selfPhone = String(body?.customer_phone || "").replace(/[^0-9]/g, "").slice(0, 11) || null;
       const selfNickname = String(body?.youtube_nickname || "").trim().slice(0, 60) || null;
       const selfWindow = await resolveSubscribeBenefitWindow(supabase);

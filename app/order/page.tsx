@@ -158,6 +158,7 @@ import { CUSTOMER_ORDER_FILTERS, cleanCustomerOptionValue, customerFilterMatches
 import PromoPopup from "@/components/customer/PromoPopup";
 import { PROMO_POPUP_KEY, PROMO_POPUP_LEGACY_KEY, parsePromoPopup, type PromoPopupConfig } from "@/lib/promoPopup";
 import SubscribeAskBlock from "@/components/customer/SubscribeAskBlock";
+import SubscribeFreeShipCard from "@/components/customer/SubscribeFreeShipCard";
 import { pickShipCreditRow } from "@/lib/subscribeShipCredit";
 import { DEFAULT_SUBSCRIBE_FREE_SHIP, SUBSCRIBE_FREE_SHIP_KEY, SUBSCRIBE_GROUP_LABEL, applySubscribeWaiver, isSubscribeFreeShipActive, parseSubscribeFreeShip, subscribeChannelList, type SubscribeFreeShipConfig } from "@/lib/subscribeFreeShip";
 import CartAddFeedbackV2 from "@/components/customer/CartAddFeedbackV2";
@@ -4302,7 +4303,9 @@ export default function OrderPage() {
   };
   const shipCreditApplied = subscribeWaiverOn && shipCreditAmount > 0 ? shipCreditPlanFor(items, paidShippingGroups, shipCreditAmount).applied : 0;
   const shipCreditPotentialApplied = subscribeShouldShow && shipCreditPotential > 0 ? shipCreditPlanFor(items, paidShippingGroups, shipCreditPotential).applied : 0;
-  const subscribeAskVisible = subscribeShouldShow && (subscribePotentialAmount > 0 || shipCreditPotentialApplied > 0);
+  // [2026-12-08 사장님] 인증 방식 — 「캡처 사진 올려 인증」이면 질문 대신 캡처 카드(답 안 해도 제출 가능)
+  const subscribeCaptureMode = subscribeConfig.verifyMethod === "capture";
+  const subscribeAskVisible = !subscribeCaptureMode && subscribeShouldShow && (subscribePotentialAmount > 0 || shipCreditPotentialApplied > 0);
   const subscribeAskPending = subscribeAskVisible && subscribeAnswer === null;
 
   const cardExtraBaseAmount = productAmount + shippingFee - shipCreditApplied;
@@ -9047,6 +9050,25 @@ export default function OrderPage() {
                       highlight={subscribeAskHighlight}
                       onYes={() => { void answerSubscribeYes(); }}
                       onNo={answerSubscribeNo}
+                    />
+                  </div>
+                ) : null}
+                {subscribeCaptureMode && subscribeShouldShow && selectedItemEntries.length > 0 ? (
+                  <div style={{ padding: "16px 16px 0" }}>
+                    <SubscribeFreeShipCard
+                      variant="card"
+                      channelName={subscribeConfig.channelName}
+                      exampleUrl={subscribeConfig.exampleUrl}
+                      groupsText={subscribeGroupsText}
+                      once={subscribeConfig.mode === "once"}
+                      verified={subscribeVerified}
+                      waivedAmount={subscribeWaivedAmount}
+                      potentialAmount={subscribePotentialAmount}
+                      collapsible
+                      kakaoId={subscribeKakaoId}
+                      customerPhone={customerPhone}
+                      youtubeNickname={youtubeNickname}
+                      onVerified={onSubscribeVerified}
                     />
                   </div>
                 ) : null}

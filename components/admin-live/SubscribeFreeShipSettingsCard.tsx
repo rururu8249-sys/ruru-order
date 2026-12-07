@@ -144,7 +144,7 @@ export default function SubscribeFreeShipSettingsCard() {
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-bold text-ink">구독 인증 무료배송</h2>
-          <p className="mt-1 text-xs text-ink-mute">손님이 「채널 이름 + 구독중」 캡처를 올리면 AI 가 확인해 고른 배송비를 0원으로 · 켠 시간에만 · {cfg.mode === "once" ? "한 계정에 1번" : "켜져 있는 동안 인증한 손님 주문마다"}</p>
+          <p className="mt-1 text-xs text-ink-mute">구독한 손님은 고른 배송비 0원 · 켠 시간에만 · {cfg.mode === "once" ? "한 계정에 1번" : "켜져 있는 동안 주문마다"}</p>
         </div>
         <button
           type="button"
@@ -172,6 +172,18 @@ export default function SubscribeFreeShipSettingsCard() {
           <span className={`text-xs font-semibold ${active ? "text-ok-tx" : "text-ink-mute"}`}>
             {active ? "지금 손님 화면에 보이는 중" : cfg.enabled ? "시간 밖이라 지금은 안 보여요" : "꺼져 있어요"}
           </span>
+        </div>
+
+        <div>
+          <span className="mb-1 block text-[13px] font-semibold text-ink">인증 방식</span>
+          <div role="radiogroup" aria-label="인증 방식" className="inline-flex rounded-full border border-line bg-surface p-1">
+            {([["self", "손님이 버튼으로 답하기"], ["capture", "캡처 사진 올려 인증"]] as const).map(([v, label]) => (
+              <button key={v} type="button" role="radio" aria-checked={cfg.verifyMethod === v} onClick={() => set({ verifyMethod: v })} className={`h-8 rounded-full px-4 text-sm font-semibold ${cfg.verifyMethod === v ? "bg-ink text-white" : "text-ink-soft"}`}>
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-1 text-xs text-ink-mute">{cfg.verifyMethod === "capture" ? "주문서에서 구독 화면 캡처를 올리면 AI 가 확인해요. 안 올려도 주문은 돼요(배송비만 붙음)." : "주문서 제출 전에 「구독했어요 / 안 했어요」를 물어요. 답해야 제출돼요."}</p>
         </div>
 
         <div>
@@ -205,10 +217,11 @@ export default function SubscribeFreeShipSettingsCard() {
         </div>
 
         <label className="block">
-          <span className="mb-1 block text-[13px] font-semibold text-ink">캡처에 보여야 하는 채널 이름 <span className="font-normal text-ink-mute">· 여러 채널이면 쉼표로 (예: 나야루루, 루루동이#3)</span></span>
+          <span className="mb-1 block text-[13px] font-semibold text-ink">{cfg.verifyMethod === "capture" ? "캡처에 보여야 하는 채널 이름" : "채널 이름"} <span className="font-normal text-ink-mute">· {cfg.verifyMethod === "capture" ? "여러 채널이면 쉼표로 (예: 나야루루, 루루동이#3)" : "손님 질문에 첫 번째 이름이 보여요"}</span></span>
           <input value={cfg.channelName} onChange={(e) => set({ channelName: e.target.value })} className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm" />
         </label>
 
+        {cfg.verifyMethod === "capture" ? (
         <div>
           <span className="mb-1 block text-[13px] font-semibold text-ink">손님에게 보여 줄 예시 사진</span>
           <div className="flex items-center gap-3">
@@ -225,6 +238,7 @@ export default function SubscribeFreeShipSettingsCard() {
             </div>
           </div>
         </div>
+        ) : null}
 
         <div className="flex justify-end">
           <button type="button" disabled={saving} onClick={() => void save()} className="h-10 rounded-full bg-ink px-6 text-sm font-bold text-white disabled:opacity-50">
