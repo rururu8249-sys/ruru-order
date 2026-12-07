@@ -1881,7 +1881,6 @@ export default function LiveWatchView(props: Props) {
                   {botProduct ? (
                     <span style={{ display: "inline", marginLeft: "6px", color: "inherit", fontSize: "1em", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: "3px", whiteSpace: "nowrap" }}>‹ 담기</span>
                   ) : null}
-                </span>
                 {viewCanManage && !localLine && m.badge !== "bot" && !m.deletedByAuthor && !m.privateCommand && !isSiteStaffBadgeValue(m.badge) ? (() => {
                   const on = accepts.acceptedIds.has(m.id);
                   return (
@@ -1890,11 +1889,12 @@ export default function LiveWatchView(props: Props) {
                       onClick={async (e) => { e.stopPropagation(); const r = await accepts.toggle(m.id, !on); setChatHint(r.ok ? (on ? `${displayNick} 접수 취소` : `${displayNick} 접수 · 위 「접수」에서 주문서 맞춰 보기`) : (r.message || "저장하지 못했어요.")); }}
                       aria-label={on ? `${displayNick} 접수 취소` : `${displayNick} 접수`}
                       title={on ? "누르면 접수 취소" : "방송 접수 목록에 넣기"}
-                      style={{ flexShrink: 0, alignSelf: "center", height: 28, padding: "0 10px", borderRadius: 9999, border: on ? "1px solid #2E6B43" : "1px solid #555", background: on ? "#16301F" : "#262626", color: on ? "#8BE0A8" : "#FFFFFF", fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
+                      style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle", marginLeft: 8, height: 26, padding: "0 10px", borderRadius: 9999, border: on ? "1px solid #2E6B43" : "1px solid #555", background: on ? "#16301F" : "#262626", color: on ? "#8BE0A8" : "#FFFFFF", fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
                       {on ? "✓ 접수" : "접수"}
                     </button>
                   );
                 })() : null}
+                </span>
               </div>{greetingAnchor?.afterId === m.id ? greetingRow : null}</Fragment>
             ); })}
             </div>
