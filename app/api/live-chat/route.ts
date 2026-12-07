@@ -72,6 +72,16 @@ export async function GET(request: NextRequest) {
         : { ok: true, enabled: false, notice: "", entryNotice: setting.entry, messages: [], pinned: null });
     }
     const cols = "id, broadcast_id, nickname, body, created_at, hidden_at, badge, pinned_at, public_avatar_id, public_avatar_version, public_avatar_key, bot_ref";
+    // [2026-12-08 07:01 사장님 「과거 글을 다 볼 수 없네」] 이전 글 더 보기 — before 번호보다 오래된 공개 글 100개(같은 공개 범위)
+    const before = Number(request.nextUrl.searchParams.get("before") || 0);
+    if (Number.isInteger(before) && before > 0) {
+      const setting = await readSetting(sb);
+      if (!setting.enabled) return NextResponse.json({ ok: true, messages: [], more: false });
+      const r = await sb.from("live_chat_messages").select(cols).eq("broadcast_id", bc).is("hidden_at", null).lt("id", before).order("id", { ascending: false }).limit(100);
+      if (r.error) return fail("채팅을 못 불러왔어요.", 500);
+      const rows = r.data ?? [];
+      return NextResponse.json({ ok: true, messages: rows.map(row=>parseChatMessage(publicChatRow(row))).filter(Boolean).reverse(), more: rows.length === 100 });
+    }
     const [setting, listRes, pinRes] = await Promise.all([
       readSetting(sb),
       sb.from("live_chat_messages").select(cols).eq("broadcast_id", bc).is("hidden_at", null).order("id", { ascending: false }).limit(LIVE_CHAT_RECENT),

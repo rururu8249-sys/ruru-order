@@ -490,11 +490,30 @@ export default function LiveWatchView(props: Props) {
   // [2026-12-07 16:57] 주요 채팅 / 실시간 채팅(유튜브처럼) — 주요 채팅이면 유튜브가 걸러 낸 유튜브 글만 숨김
   const ytChatMode = useYtChatMode(props.broadcastId || "");
   const hasYtRows = useMemo(() => (chat?.messages ?? []).some((m) => m.badge !== "bot" && (m.botRef || "").startsWith("yt:")), [chat?.messages]);
+  // [2026-12-08 07:01 사장님 「과거 글을 다 볼 수 없네」] 관리자 — 이전 글 더 보기(방송 화면은 최근 80개만 들고 있음)
+  const [olderChat, setOlderChat] = useState<{ bc: string; list: LiveChatMessage[]; more: boolean; loading: boolean }>({ bc: "", list: [], more: true, loading: false });
+  const olderList = olderChat.bc === (props.broadcastId || "") ? olderChat.list : [];
+  const loadOlderChat = async () => {
+    const bc = props.broadcastId || "";
+    const firstId = [...olderList, ...(chat?.messages ?? [])].filter(m => m.id < 1e12).reduce((a, m) => Math.min(a, m.id), Number.MAX_SAFE_INTEGER);
+    if (!bc || !Number.isFinite(firstId) || firstId === Number.MAX_SAFE_INTEGER || olderChat.loading) return;
+    setOlderChat(o => ({ ...(o.bc === bc ? o : { bc, list: [], more: true }), loading: true }));
+    try {
+      const r = await fetch(`/api/live-chat?bc=${encodeURIComponent(bc)}&before=${firstId}`, { cache: "no-store" });
+      const p = await r.json().catch(() => null);
+      const got: LiveChatMessage[] = Array.isArray(p?.messages) ? p.messages : [];
+      setOlderChat(o => ({ bc, list: [...got, ...(o.bc === bc ? o.list : [])], more: Boolean(p?.more), loading: false }));
+      if (!r.ok) setChatHint("이전 글을 못 불러왔어요.");
+    } catch { setOlderChat(o => ({ ...o, loading: false })); setChatHint("이전 글을 못 불러왔어요."); }
+  };
   const visibleChatMessages = useMemo(() => {
-    const rows = (chat?.messages ?? []).filter((m) => ytChatMode.show(m));
+    const cur = chat?.messages ?? [];
+    const curIds = new Set(cur.map(m => m.id));
+    const merged = olderList.length ? [...olderList.filter(m => !curIds.has(m.id)), ...cur] : cur;
+    const rows = merged.filter((m) => ytChatMode.show(m));
     if (!viewerMode) return rows;
     return rows.filter(m => !m.privateCommand && !m.deletedByAuthor);
-  }, [chat?.messages, viewerMode, ytChatMode.show]);
+  }, [chat?.messages, olderList, viewerMode, ytChatMode.show]);
   const [composeOpen, setComposeOpen] = useState(false);
   const manualChat = useManualAutomationChat(props.broadcastId || "", Boolean(chat?.canWrite && !viewerMode));
   // PC는 상시 입력칸. 폰 쓰기 창을 연 채 PC 폭으로 바뀌면 방문 기록도 기존 정리 절차로 되돌린다.
@@ -1836,6 +1855,12 @@ export default function LiveWatchView(props: Props) {
             style={{ minHeight: 0, pointerEvents: "auto", overscrollBehavior: "contain", maxHeight: isDesktop ? "none" : CHAT_HEIGHTS[chatView.height], height: isDesktop ? "100%" : undefined, overflowY: "auto", scrollbarWidth: isDesktop ? "thin" : "none", display: "flex", flexDirection: "column", gap: "8px", maskImage: isDesktop ? "none" : "linear-gradient(transparent, #000 24px)", WebkitMaskImage: isDesktop ? "none" : "linear-gradient(transparent, #000 24px)", padding: "16px 0 0 0", boxSizing: "border-box", width: "100%" }}
           >
             <div ref={chatContentRef} style={{ display: "flex", flexDirection: "column", gap: "8px", flexShrink: 0 }}>
+            {viewCanManage && (chat?.messages.length ?? 0) >= 40 && (olderChat.bc !== (props.broadcastId || "") || olderChat.more) ? (
+              <button type="button" disabled={olderChat.loading} onClick={() => void loadOlderChat()}
+                style={{ alignSelf: "center", height: 32, padding: "0 14px", borderRadius: 9999, border: "1px solid #444", background: "#1F1F1F", color: "#DDDDDD", fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", pointerEvents: "auto" }}>
+                {olderChat.loading ? "불러오는 중…" : "이전 글 더 보기"}
+              </button>
+            ) : null}
             {greetingAnchor?.afterId === null ? greetingRow : null}
             {chatRows.map((m) => { const palette=notificationPresentation(m); const color = m.badge === "bot" ? "#FFFFFF" : (chatColorMap.get(m.id) || "#FFFFFF");
               const displayNick = viewerMode ? m.nickname.replace(/^\[테스트\]\s*/, "") : m.nickname;
