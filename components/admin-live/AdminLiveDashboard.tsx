@@ -45,6 +45,7 @@ import LiveMissionGauge from "./LiveMissionGauge";
 import LiveOrderTable, { isUnmatchedLiveDeposit, type LiveOrderFilters } from "./LiveOrderTable";
 import LiveOrderDetailDrawer from "./LiveOrderDetailDrawer";
 import LiveFloatingMatchPanel from "./LiveFloatingMatchPanel";
+import CanceledDepositAlerts from "./CanceledDepositAlerts";
 import AdminLiveDepositModeChips from "./AdminLiveDepositModeChips";
 import {
   activateBroadcast,
@@ -2253,6 +2254,14 @@ export default function AdminLiveDashboard() {
             moreOpen={navOpen}
             badge={exceptionBadges.needMatch + exceptionBadges.cardUnpaid}
           />
+
+          {/* [2026-12-08] 취소한 주문서 뒤에 들어온 입금 알림(읽기 전용) */}
+          <CanceledDepositAlerts refreshKey={deposits.length} onOpen={(depositId, name) => {
+            setMatchInitial({ depositId, search: name });
+            setSelectedOrderForMatch(null);
+            if (name) setFilters((prev) => ({ ...prev, keyword: name }));
+            setDrawer({ kind: "match", orderId: null });
+          }} />
 
           {/* 주문상세 / 입금매칭 — 우측 오버레이 드로어(슬라이드인, 위로 떠서 표를 밀지 않음). 단일 슬롯. */}
           {drawer.kind !== "closed" ? (

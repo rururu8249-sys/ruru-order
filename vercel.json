@@ -234,6 +234,11 @@
       "regions": [
         "sin1"
       ]
+    },
+    "app/api/admin-live/canceled-deposit-alerts/route.ts": {
+      "regions": [
+        "sin1"
+      ]
     }
   },
   "crons": [
