@@ -182,6 +182,7 @@ const MenuIcon = ({ k }: { k: string }) => {
   const p = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "#FFFFFF", strokeWidth: 1.8 } as const;
   if (k === "notice") return <svg aria-hidden="true" {...p}><rect x="3" y="5" width="18" height="14" rx="1" /><path d="M3 7l9 6 9-6" /></svg>;
   if (k === "orders") return <svg aria-hidden="true" {...p}><path d="M12 3l8 4v10l-8 4-8-4V7z" /><path d="M4 7l8 4 8-4M12 11v10" /></svg>;
+  if (k === "youtube") return <svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="4" fill="#FF0033" /><path d="M10 9v6l5-3z" fill="#FFFFFF" /></svg>;
   if (k === "chatview") return <svg aria-hidden="true" {...p}><path d="M3 6h10M8 6v13M13 11h8M17 11v8" /></svg>;
   if (k === "install") return <svg aria-hidden="true" {...p}><rect x="7" y="2.5" width="10" height="19" rx="2" /><path d="M12 7v7M9 11l3 3 3-3" /></svg>;
   if (k === "share") return <svg aria-hidden="true" {...p}><path d="M14 5v4C7 10 4 14 3 20c2.5-3.5 6-5 11-5v4l7-7z" /></svg>;
@@ -1162,7 +1163,8 @@ export default function LiveWatchView(props: Props) {
   // [2026-11-12 사장님 22:34] 관리자(채팅 관리 권한)는 넓은 PC에서 유튜브 채팅창을 사이트 채팅 옆에 나란히 — 두 칸이면 조금 좁게
   // [2026-12-07 01:53 사장님] 유튜브 채팅이 사이트 채팅에 들어오는 중(ytMirrorAlive)이면 유튜브 기본 채팅창은 숨기고 한 채팅창(유튜브 PC 화면처럼).
   //   가져오기가 끊기면(2번 연속 확인) 자동으로 예전처럼 유튜브 채팅창 + 사이트 채팅 두 칸.
-  const adminDual = Boolean(isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases)) && videoId && ytMirrorAlive !== true);
+  //   [17:29] 처음 열 땐 한 채팅창으로 시작(예전엔 두 칸으로 시작했다가 15~30초 뒤 사라져 깜빡였음) — 끊긴 상태면 첫 확인(1초 안쪽)에 바로 두 칸.
+  const adminDual = Boolean(isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases)) && videoId && ytMirrorAlive === false);
   const desktopChatWidth = adminDual ? "clamp(260px, 24vw, 440px)" : isWidePc ? "clamp(280px, 35vw, 560px)" : "clamp(260px, 33vw, 330px)";
   const videoRight = isDesktop && !focus ? (adminDual ? `calc(${desktopChatWidth} * 2)` : desktopChatWidth) : 0;
   // [11:46 사장님] 자주 쓰는 말 판이 열려 있으면 영상 칸을 그만큼 좁혀 영상이 왼쪽으로 가고, 판은 영상과 채팅 사이 빈칸에(영상 안 가림)
@@ -1744,6 +1746,11 @@ export default function LiveWatchView(props: Props) {
       <div data-live-chat-panel="1" data-live-rps-layout={rpsActive ? "1" : "0"} data-live-seek={!isDesktop && seekMode ? "1" : "0"} style={{ display: focus ? "none" : "flex", position: "absolute", left: isDesktop ? "auto" : "16px", right: isDesktop ? 0 : "16px", bottom: isDesktop ? 0 : bottomBarHeight === null ? "calc(78px + env(safe-area-inset-bottom))" : `${bottomBarHeight + 4}px`, flexDirection: "column", gap: "8px", pointerEvents: isDesktop ? "auto" : "none", opacity: !isDesktop && seekMode ? 0.06 : 1, transition: "opacity 0.2s", ...(isDesktop ? { top: 0, width: desktopChatWidth, padding: "0 16px", boxSizing: "border-box", borderLeft: "1px solid #333333", background: "#0F0F0F", minHeight: 0 } : { maxHeight: rpsActive ? rpsOverlayBottom ? `max(0px, calc(100% - ${rpsOverlayBottom + (bottomBarHeight ?? 78) + 16}px))` : "28dvh" : "min(52dvh, 460px)" }) }}>
         {isDesktop ? <div data-live-chat-heading style={{ flexShrink: 0, padding: "20px 0 16px", borderBottom: "1px solid #333333", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0 }}>
           {hasYtRows ? <ChatModeSelect mode={ytChatMode.mode} onChange={ytChatMode.setMode} /> : <span style={{ fontSize: "16px", fontWeight: 600, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>루루동이 실시간 채팅</span>}
+          {/* [2026-12-07 17:29 사장님 「유튜브 라이브 바로가기 버튼」] 지금 방송 유튜브 화면을 새 창으로 */}
+          {videoId ? <button type="button" onClick={() => window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, "_blank", "noopener")} aria-label="유튜브 라이브로 가기" title="유튜브 라이브로 가기"
+            style={{ flexShrink: 0, minHeight: 36, padding: "6px 10px", border: "1px solid #3A3A3A", borderRadius: 8, background: "#1F1F1F", color: "#F1F1F1", fontWeight: 700, fontSize: 12, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}>
+            <svg aria-hidden="true" width="18" height="13" viewBox="0 0 15 11"><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg>유튜브
+          </button> : null}
           {chat?.canManage ? <button type="button" onClick={() => { setOperatorMode(v => !v); setQuickOpen(false); setWatchersOpen(false); setModTarget(null); setChatMenu(null); }} aria-label={operatorMode ? "시청자 모드로 보기" : "관리자 모드로 돌아가기"} style={{ fontSize: 12, padding: "6px 9px", border: "1px solid #555", borderRadius: 8, background: operatorMode ? "#303030" : "#fff", color: operatorMode ? "#fff" : "#111", cursor: "pointer", whiteSpace: "nowrap" }}>{operatorMode ? "시청자 모드" : "관리자 복귀"}</button> : null}
           {viewCanManage ? <button type="button" disabled={clearingChatScreen} onClick={async () => {
             if (!props.broadcastId || !(await showAdminConfirm('채팅 기록은 지워지지 않고, 새 채팅은 그대로 보여요.', { title: '지금까지 채팅을 모든 화면에서 숨길까요?', confirmText: '숨기기', tone: 'warning' }))) return;
@@ -1971,6 +1978,7 @@ export default function LiveWatchView(props: Props) {
                   { key: "guide", label: "주문 방법", onClick: () => setGuideOpen(true), badge: 0 },
                   ...(chat ? [{ key: "chathide", label: focus ? "채팅 보이기" : "채팅 숨기기", onClick: () => { const next = !focus; setFocus(next); setChatHint(next ? "채팅을 숨겼어요. 더보기에서 다시 켤 수 있어요." : "채팅을 다시 보여 드려요."); }, badge: 0 }] : []),
                   { key: "reload", label: "방송 새로고침", onClick: reloadPlayer, badge: 0 },
+                  ...(videoId ? [{ key: "youtube", label: "유튜브에서 보기", onClick: () => window.open(`https://www.youtube.com/watch?v=${encodeURIComponent(videoId)}`, "_blank", "noopener"), badge: 0 }] : []),
                   ...(chat ? [{ key: "chatview", label: hasYtRows ? "채팅 설정" : "채팅 글자 크기", sub: hasYtRows ? (ytChatMode.mode === "top" ? "주요 채팅" : "실시간 채팅") : undefined, onClick: () => setChatViewOpen(true), badge: 0 }] : []),
                   ...(viewCanManage && props.broadcastId && videoId ? [{ key: "hotspot", label: "위젯 위치 맞추기", onClick: () => { setFocus(false); setSeekMode(false); setHotspotEdit(widgetHotspot ?? WIDGET_HOTSPOT_DRAFT); }, badge: 0 }] : []),
                   ...(viewCanManage && props.onOpenProductForm ? [{ key: "product-form", label: "상품 등록", onClick: () => props.onOpenProductForm?.(), badge: 0 }] : []),
