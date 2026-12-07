@@ -375,7 +375,7 @@ export default function LiveHeader({
         if (d) line = buildDetailChatLine(d);
       }
       if (!line) line = buildChatAnnounceText(prow as Record<string, unknown>).replace(/[\r\n]+/g, " ").trim();
-      const text = `✅ ${line}`;
+      const text = line.startsWith("🛍") ? line : `✅ ${line}`;
       await navigator.clipboard.writeText(text);
       setCurrentCopied(true);
       window.setTimeout(() => setCurrentCopied(false), 1800);

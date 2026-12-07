@@ -1600,8 +1600,11 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
 
   // [2026-11-08 사장님 「순환 중인 상품 안내글 채팅창에 복사·붙여넣기 버튼 / 세부상품도 안내글 복사」]
   //   «소개»와 달리 현재상품 지정·방송 화면 고정 없이 «글만» 복사한다. 한 줄 = 「✅ 상품명 / 금액 / 색상 / 사이즈」(소개 문구와 같은 함수).
-  const announceLine = (p: ProductRow, detail?: DetailProduct) =>
-    `✅ ${detail ? buildDetailChatLine(detail) : buildChatAnnounceText(p).replace(/[\r\n]+/g, " ").trim()}`;
+  // [2026-12-08 07:49 사장님] 안내글이 이미 🛍 로 시작하면 앞 ✅ 은 안 붙임(이모지 두 개)
+  const announceLine = (p: ProductRow, detail?: DetailProduct) => {
+    const line = detail ? buildDetailChatLine(detail) : buildChatAnnounceText(p).replace(/[\r\n]+/g, " ").trim();
+    return line.startsWith("🛍") ? line : `✅ ${line}`;
+  };
   const copyAnnounceLines = async (lines: string[], what: string) => {
     const uniq = Array.from(new Set(lines.filter(Boolean)));
     if (uniq.length === 0) { showAdminToast(`${what} 안내글이 없어요.`, "error"); return; }
@@ -1727,7 +1730,7 @@ export default function AdminLiveProductManagePopup({ activeBroadcastId, onClose
     const line = detail
       ? buildDetailChatLine(detail)
       : buildChatAnnounceText(p).replace(/[\r\n]+/g, " ").trim();
-    const text = `✅ ${line}`;
+    const text = line.startsWith("🛍") ? line : `✅ ${line}`;
     try {
       const res = await fetch("/api/chat-orders/current", {
         method: "POST",
