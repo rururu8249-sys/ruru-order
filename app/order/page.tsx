@@ -9040,6 +9040,7 @@ export default function OrderPage() {
                       saveAmount={subscribePotentialAmount + shipCreditPotentialApplied}
                       shippingFee={shippingFee}
                       creditAmount={shipCreditPotentialApplied}
+                      yesShippingFee={Math.max(0, shippingFee - subscribePotentialAmount)}
                       answer={subscribeAnswer}
                       saving={subscribeAnswerSaving}
                       error={subscribeAnswerError}
@@ -9055,11 +9056,11 @@ export default function OrderPage() {
                     <div role="status" style={{ display: "flex", gap: "10px", alignItems: "flex-start", background: "#E6F4EC", border: "1.5px solid #007D48", borderRadius: "12px", padding: "12px 14px", color: "#007D48", lineHeight: 1.45, wordBreak: "keep-all" }}>
                       <span aria-hidden="true" style={{ flexShrink: 0, width: "26px", height: "26px", borderRadius: "50%", background: "#007D48", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "15px", fontWeight: 800 }}>✓</span>
                       <span style={{ minWidth: 0 }}>
-                        <span style={{ display: "block", fontSize: "16px", fontWeight: 700 }}>구독 확인! 배송비 0원</span>
+                        <span style={{ display: "block", fontSize: "16px", fontWeight: 700 }}>구독 확인! 배송비 {shippingFee > 0 ? `${shippingFee.toLocaleString()}원` : "0원"}</span>
                         <span style={{ display: "block", marginTop: "2px", fontSize: "13px", fontWeight: 500, color: "#1F5C3F" }}>
                           {shipCreditApplied > 0
                             ? `앞 주문 배송비 ${shipCreditApplied.toLocaleString()}원도 빼 드려요`
-                            : `${subscribeWaivedAmount > 0 ? `${subscribeWaivedAmount.toLocaleString()}원 아꼈어요` : "배송비 무료예요"}${subscribeOnce ? " (1회)" : ""}`}
+                            : `${subscribeWaivedAmount > 0 ? `${subscribeWaivedAmount.toLocaleString()}원 아꼈어요` : "배송비 무료예요"}${shippingFee > 0 ? " · 제주·도서산간 추가 배송비만 받아요" : ""}${subscribeOnce ? " (1회)" : ""}`}
                         </span>
                       </span>
                     </div>

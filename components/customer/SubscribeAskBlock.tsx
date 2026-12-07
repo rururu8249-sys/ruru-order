@@ -22,6 +22,8 @@ type Props = {
   shippingFee: number;
   /** 빠지는 금액 중 앞 주문서 배송비(돌려받기) */
   creditAmount: number;
+  /** 「구독했어요」면 남는 배송비(제주·도서산간 추가금을 안 빼 주는 설정일 때만 0원보다 큼) */
+  yesShippingFee?: number;
   answer: "yes" | "no" | null;
   saving: boolean;
   error: string;
@@ -84,14 +86,14 @@ function Choice({ selected, title, sub, onClick, disabled }: { selected: boolean
   );
 }
 
-export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFee, creditAmount, answer, saving, error, highlight, onYes, onNo }: Props) {
+export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFee, creditAmount, yesShippingFee = 0, answer, saving, error, highlight, onYes, onNo }: Props) {
   const yesSub = saving
     ? "확인 중…"
     : creditAmount > 0 && saveAmount > creditAmount
       ? `${won(saveAmount)} 빠져요`
       : creditAmount > 0
         ? `${won(creditAmount)} 돌려받기`
-        : "배송비 0원";
+        : `배송비 ${won(yesShippingFee)}`;
   const noSub = shippingFee > 0 ? `배송비 ${won(shippingFee)}` : "배송비 그대로";
   return (
     <section
