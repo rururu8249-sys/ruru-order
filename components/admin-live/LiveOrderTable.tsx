@@ -27,6 +27,7 @@ import ProductPagination from "./ProductPagination";
 import { pickPullBadgeText, pickPullAwayText, pickPullMovedFromText, pickPullMovedToText } from "@/lib/orderPickPull";
 import { pulledAwayTargets } from "./liveOrderPickPull";
 import { ChatLogMatchBadge, useChatLogMatch } from "./ChatLogMatchBadge";
+import { AcceptMatchBadge, useAcceptMatch } from "./AcceptMatchBadge";
 import { issueMarkKind, issueTargetItemIds, isStrikeKind, targetTextFromReturnReason } from "@/lib/orderIssueMarks";
 
 // 총금액 표시 전용: 포인트 사용 주문은 실결제금액(상품금액 + 택배비 - 사용포인트)으로 표시한다.
@@ -942,6 +943,7 @@ export default function LiveOrderTable({
   const safePage = Math.min(page, totalPages);
   const visibleOrders = workFilteredOrders.slice((safePage - 1) * pageSize, safePage * pageSize);
   const chatMatch = useChatLogMatch(visibleOrders);
+  const acceptMatch = useAcceptMatch(visibleOrders);
   // [2026-12-03] 손님·주문 메모 배지(읽기 전용)
   const memosOf = useAdminMemoPins(visibleOrders);
   // [2026-11-26 VER3 시안 Main] 주문 줄 사진 — 이 화면에 보이는 주문의 첫 상품만, 주문상세와 같은 규칙(resolveOrderItemPhoto). 상품 행은 한 번 읽으면 기억. 표시 전용.
@@ -1771,6 +1773,7 @@ export default function LiveOrderTable({
                         <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           {pickPullBadge(order)}
                           {subscribeBadge(order)}
+                          <AcceptMatchBadge order={order} map={acceptMatch} />
                           <ChatLogMatchBadge order={order} map={chatMatch} quiet />
                           {statusBadge(order, {
                             onMatch: onSelectForMatch ? () => onSelectForMatch(order) : undefined,
@@ -1825,7 +1828,8 @@ export default function LiveOrderTable({
                         <AdminMemoPin memos={memosOf(order)} />
                         {order.name ? <div className="truncate text-[12px] text-ink-mute">{order.name}</div> : null}
                         <div className="flex flex-wrap gap-1 mt-0.5">
-                            <ChatLogMatchBadge order={order} map={chatMatch} quiet />
+                            <AcceptMatchBadge order={order} map={acceptMatch} />
+                          <ChatLogMatchBadge order={order} map={chatMatch} quiet />
                             {pickPullBadge(order)}
                             {subscribeBadge(order)}
                             {inventoryStatusBadge(order)}
