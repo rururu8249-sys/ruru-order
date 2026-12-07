@@ -73,17 +73,20 @@ const STYLE: Record<Level, { text: (m: MatchRow) => string; cls: string; title: 
   none: { text: () => "채팅 없음", cls: "border-line bg-surface-2 text-ink-mute", title: "이 방송 유튜브 채팅에서 이 닉네임을 못 찾았어요(채팅은 1분마다 저장)" },
 };
 
-export function ChatLogMatchBadge({ order, map }: { order: LiveOrder; map: ChatMatchMap }) {
-  return <ChatLogMatchChip bc={String(order.broadcastId || "")} nick={nickOf(order)} kakao={String(order.kakao_id || "")} phone={String(order.phone || "")} map={map} />;
+// [2026-12-08 사장님 「배지 정신없음」] quiet = 주문서 목록용 — 채팅이 정상으로 찾아진 손님(같은 닉네임·사이트 채팅)은 배지 없음,
+//   «비슷·확인 필요·없음»처럼 볼 일이 있을 때만 보임. 채팅 기록은 주문상세 「채팅 기록」에서 그대로 열림.
+export function ChatLogMatchBadge({ order, map, quiet = false }: { order: LiveOrder; map: ChatMatchMap; quiet?: boolean }) {
+  return <ChatLogMatchChip bc={String(order.broadcastId || "")} nick={nickOf(order)} kakao={String(order.kakao_id || "")} phone={String(order.phone || "")} map={map} quiet={quiet} />;
 }
 
-export function ChatLogMatchChip({ bc, nick, kakao, phone, map }: { bc: string; nick: string; kakao?: string; phone?: string; map: ChatMatchMap }) {
+export function ChatLogMatchChip({ bc, nick, kakao, phone, map, quiet = false }: { bc: string; nick: string; kakao?: string; phone?: string; map: ChatMatchMap; quiet?: boolean }) {
   const n = String(nick || "").trim();
   const m = bc && n ? map[`${bc}\n${n}`] : undefined;
   if (!m) return null;
   const site = Number(m.site) || 0;
   // 유튜브엔 없어도 사이트 채팅에 글이 있으면 «사이트 채팅 N»(손님이 사이트 채팅만 쓴 경우)
   const siteOnly = m.level === "none" && site > 0;
+  if (quiet && (m.level === "same" || siteOnly)) return null;
   const st = STYLE[m.level];
   const label = siteOnly ? `사이트 채팅 ${site}` : st.text(m);
   const cls = siteOnly ? STYLE.same.cls : st.cls;

@@ -1771,7 +1771,7 @@ export default function LiveOrderTable({
                         <div className="mt-2 flex flex-wrap items-center gap-1.5" onClick={(e) => e.stopPropagation()}>
                           {pickPullBadge(order)}
                           {subscribeBadge(order)}
-                          <ChatLogMatchBadge order={order} map={chatMatch} />
+                          <ChatLogMatchBadge order={order} map={chatMatch} quiet />
                           {statusBadge(order, {
                             onMatch: onSelectForMatch ? () => onSelectForMatch(order) : undefined,
                             onCardPay: onOpenCardPay ? () => { openPaysterRightHalf(); onOpenCardPay(order); } : undefined,
@@ -1845,7 +1845,7 @@ export default function LiveOrderTable({
                         </div>
                         )}
                         <div className="flex flex-wrap gap-1 mt-0.5">
-                            <ChatLogMatchBadge order={order} map={chatMatch} />
+                            <ChatLogMatchBadge order={order} map={chatMatch} quiet />
                             {pickPullBadge(order)}
                             {subscribeBadge(order)}
                             {inventoryStatusBadge(order)}
