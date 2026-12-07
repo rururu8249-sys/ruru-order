@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import ts from 'typescript';
 import {createUiLoader} from './admin-ui-test-loader.mjs';
-const load = createUiLoader({'@/lib/supabase':{supabase:{}}});
+// [2026-12-08] 해결완료 규칙은 lib/issueActions 한 곳(고객이슈 탭·주문상세 공용) — 그 실제 함수를 시험한다.
+const dlg = {confirm: async()=>false, toast: ()=>{}};
+const load = createUiLoader({'@/lib/supabase':{supabase:{}}, './adminConfirm':{showAdminConfirm:(...a)=>dlg.confirm(...a)}, './adminToast':{showAdminToast:(...a)=>dlg.toast(...a)}, '@/lib/adminConfirm':{showAdminConfirm:(...a)=>dlg.confirm(...a)}, '@/lib/adminToast':{showAdminToast:(...a)=>dlg.toast(...a)}});
+const actions = load('lib/issueActions.ts');
+globalThis.window = globalThis.window || {dispatchEvent(){}};
+if (!globalThis.window.dispatchEvent) globalThis.window.dispatchEvent = ()=>{};
+globalThis.Event = globalThis.Event || class {};
+const resolveVia = (e) => async (task) => { globalThis.fetch = e.fetch; dlg.confirm = e.showAdminConfirm; dlg.toast = e.showAdminToast; return actions.resolveIssueWithLedger(task); };
 const {isRefundKindTask} = load('components/admin-live/AdminLiveCustomerIssueRail.tsx');
 
 // Exercise the actual event handlers; only network/dialog/state boundaries are replaced.
@@ -55,19 +62,19 @@ const env = {...base,
   setIssuePage(){}, setReloadKey(){},
   window:{dispatchEvent(){}}, Event:class {},
 };
-await handler('resolveIssueTask',env)(refund);
+await resolveVia(env)(refund);
 assert.equal(writes.length,0,'cancelled confirmation must never write');
 assert.match(confirms[0],/119,000/,'confirmation identifies amount being recorded');
 assert.match(confirms[0],/계좌이체/);
 assert.match(confirms[0],/실행하지 않/,'confirmation does not imply money is moved');
 
 confirms=[]; writes=[];
-await handler('resolveIssueTask',{...env,showAdminConfirm:async(m)=>{confirms.push(m);return true;}})(refund);
+await resolveVia({...env,showAdminConfirm:async(m)=>{confirms.push(m);return true;}})(refund);
 assert.equal(writes.length,2);
 assert.equal(JSON.parse(writes[0].options.body).mark_done,true);
 assert.equal(JSON.parse(writes[1].options.body).action,'resolve');
 confirms=[]; writes=[];
-await handler('resolveIssueTask',{...env,
+await resolveVia({...env,
   fetch:async(url,options)=>{
     if (!options?.method) return {ok:false,json:async()=>({ok:false,message:'lookup failed'})};
     writes.push({url,options}); return {ok:true,json:async()=>({ok:true})};
@@ -81,7 +88,7 @@ for (const items of [
   [{...ledger,admin_task_id:'other-issue'}],
 ]) {
   confirms=[]; writes=[];
-  await handler('resolveIssueTask',{...env,
+  await resolveVia({...env,
     fetch:async(url,options)=>{
       if (!options?.method) return {ok:true,json:async()=>({ok:true,items})};
       writes.push({url,options}); return {ok:true,json:async()=>({ok:true})};
@@ -91,11 +98,12 @@ for (const items of [
   assert.equal(confirms.length,0);
 }
 writes=[];
-await handler('resolveIssueTask',{...env,
+await resolveVia({...env,
   fetch:async(url,options)=>{
     if (!options?.method) return {ok:true,json:async()=>({ok:true,items:[ledger]})};
     writes.push({url,options}); return {ok:false,status:500,json:async()=>({ok:false})};
   },showAdminConfirm:async()=>true,
 })(refund);
 assert.equal(writes.length,1,'failed ledger completion cannot resolve issue');
+assert.match(source, /const resolveIssueTask = async \(task: AdminIssueTask\) => \{[\s\S]{0,200}resolveIssueWithLedger\(task\)/, 'tab uses the shared resolve rule');
 console.log('PASS refund completion is explicit and cannot be bypassed through bulk issue resolution');

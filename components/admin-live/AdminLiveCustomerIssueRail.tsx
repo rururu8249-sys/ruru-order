@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { showAdminToast } from "@/lib/adminToast";
+import { isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger } from "@/lib/issueActions";
 import { splitIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
 import { CUSTOMER_TERMS } from "./adminLiveCustomerTerms";
@@ -17,7 +18,7 @@ import { pickIssueProductRows } from "@/lib/issueProductLabel";
 import PickingPullModal from "./PickingPullModal";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
 import IssueRegisterModal, { type IssueRegisterSubmit } from "./IssueRegisterModal";
-import { issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix, transferCopyBlock } from "@/lib/refundLedger";
+import { issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix } from "@/lib/refundLedger";
 
 // [2026-09-26] refund_ledger 목록 요약 행(대표 선택·표시용). 같은 주문에 여러 개면 pickPrimaryLedger 로 1개.
 type LedgerRow = {
@@ -84,12 +85,7 @@ const ISSUE_GRID = "grid-cols-[36px_minmax(0,1fr)] xl:grid-cols-[36px_60px_184px
 
 // [2026-09-26] 교환·환불 처리 대상인 이슈인가 — task_type(exchange/return/refund) 또는 유형 칩(교환/반품/환불).
 //   이 줄에만 「환불 처리」 버튼·장부 요약을 붙인다.
-export function isRefundKindTask(task: { task_type?: string | null; raw_payload?: Record<string, unknown> | null }): boolean {
-  const extra = task.raw_payload?.issue_types;
-  return [task.task_type, ...(Array.isArray(extra) ? extra : [])].some((value) =>
-    ["exchange", "return", "refund"].includes(String(value ?? "").trim().toLowerCase())
-  );
-}
+export { isRefundKindTask };
 
 const ISSUE_TYPE_OPTIONS: Array<[string, string]> = [
   ["exchange", "교환"],
@@ -367,15 +363,7 @@ export function IssueCard({
   // 반품/교환 등록으로 만들어진 건인가 — 지울 때 포인트·반품기록까지 되돌려야 한다
   // [2026-12-03 고객이슈 재설계 4단계] 다음 단계 버튼 — 대표 환불·교환 기록이 있고 진행 중일 때만.
   //   회수가 없는 환불(품절·주문 취소 사유)에는 안 보인다. 날짜·단계만 기록, 금액·포인트 무접촉.
-  const nextStep: "requested" | "received" | null = (() => {
-    if (done || deleted || !isRefund || !isRepresentativeIssue || !ledgerInfo?.id) return null;
-    if (["완료", "거절·취소"].includes(clean(ledgerInfo.stage)) || clean(ledgerInfo.transferred_at)) return null; // 이미 보냈거나 끝난 기록
-    const first = getFullMemo(task).split("\n")[0].trim();
-    if (/품절|주문\s?취소|챙기기 전/.test(first)) return null; // 돌려받을 물건이 없는 환불(옛 메모 「품절상품주문 - …」 포함)
-    if (!clean(ledgerInfo.return_requested_on) && !clean(ledgerInfo.return_received_on)) return "requested";
-    if (!clean(ledgerInfo.return_received_on)) return "received";
-    return null;
-  })();
+  const nextStep: "requested" | "received" | null = issueNextStep(task, ledgerInfo, { representative: !!isRepresentativeIssue, deleted });
   const issueTypes = getIssueTypes(task);
   const nickname = getNickname(task);
   const name = getName(task);
@@ -391,14 +379,7 @@ export function IssueCard({
   //   → 목록도 수정창과 «같은 함수»를 쓴다. 기준이 갈라지면 또 이런다.
   const memo = getFullMemo(task);
   // [2026-10-23 사장님 「환불건은 안 열어보고 밖에서 바로 복사 · 내용도 같이」] 미완료·계좌이체·금액·계좌번호 있는 대표 기록만
-  const transferText = (() => {
-    if (!isRefund || !isRepresentativeIssue || !ledgerInfo) return "";
-    const st = clean(ledgerInfo.stage);
-    if (clean(ledgerInfo.done_at) || st === "완료" || st === "거절·취소") return "";
-    if (clean(ledgerInfo.method) !== "계좌이체" || !(Number(ledgerInfo.amount_final) > 0) || !clean(ledgerInfo.account_number)) return "";
-    const deduct = (ledgerInfo.adjustments || []).reduce((sum, a) => sum + (Number(a.amount) < 0 ? -Number(a.amount) : 0), 0);
-    return transferCopyBlock({ bankName: bankDisplayName(clean(ledgerInfo.bank)), account: ledgerInfo.account_number, holder: ledgerInfo.account_holder, amount: ledgerInfo.amount_final, nickname: getNickname(task), name: getName(task), orderCode: extractBodyField(task, "주문번호:"), products: extractBodyField(task, "대상상품:") || clean(task.related_product), memo, deduct });
-  })();
+  const transferText = issueTransferText(task, ledgerInfo, { representative: !!isRepresentativeIssue, nickname: getNickname(task), name: getName(task), products: extractBodyField(task, "대상상품:") || clean(task.related_product) });
 
   // 유형은 «색»으로 가른다 — 환불과 교환은 처리 방법이 완전히 달라서 한눈에 갈라져야 한다.
   const typeTone = (type: string) =>
@@ -909,18 +890,9 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
 
   // [2026-12-03 고객이슈 재설계 4단계] 「회수 신청함」「도착」 — 환불 기록의 날짜·단계만 바꾼다(PATCH 는 금액을 안 보내면 금액을 안 건드림).
   const markIssueStep = async (task: AdminIssueTask, ledgerId: string, step: "requested" | "received") => {
-    const kst = new Date(Date.now() + 9 * 3600 * 1000);
-    const today = `${kst.getUTCFullYear()}-${String(kst.getUTCMonth() + 1).padStart(2, "0")}-${String(kst.getUTCDate()).padStart(2, "0")}`;
-    const body = step === "requested"
-      ? { id: ledgerId, stage: "회수 대기", return_requested_on: today }
-      : { id: ledgerId, stage: "도착·검수", return_received_on: today };
     setSaving(true);
     try {
-      const res = await fetch("/api/admin-live/refund-ledger", { method: "PATCH", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify(body) });
-      const p = await res.json().catch(() => null);
-      if (!res.ok || !p?.ok) { showAdminToast("기록하지 못했어요: " + (clean(p?.message) || `오류 ${res.status}`), "error"); return; }
-      showAdminToast(`${getNickname(task) || "손님"} ${step === "requested" ? "회수 신청" : "상품 도착"} ${today.slice(5).replace("-", ".")} 기록`, "success");
-      setRefundReloadTick((v) => v + 1);
+      if (await markIssueLedgerStep(ledgerId, step, getNickname(task) || "손님")) setRefundReloadTick((v) => v + 1);
     } finally {
       setSaving(false);
     }
@@ -1406,78 +1378,10 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   };
 
   const resolveIssueTask = async (task: AdminIssueTask) => {
-    const id = clean(task.id);
-
-    if (!id) {
-      showAdminToast("해결 처리할 고객이슈 ID가 없습니다.");
-      return;
-    }
-
-    // [환불 통합] 이 이슈 주문에 «미완료» 대표 환불 기록이 있으면 먼저 완료 처리(done_at 기록) → 성공해야 resolve.
-    //   같은 주문의 다른 이슈는 건드리지 않는다(그 줄은 「보냄」으로 표시). 기록 없으면 기존대로 resolve 만.
-    const orderCode = extractBodyField(task, "주문번호:");
-    // Completion must not use the optional, potentially stale list summary.
-    let primary: LedgerRow | null = null;
-    if (isRefundKindTask(task)) {
-      try {
-        const query = orderCode ? `orderCodes=${encodeURIComponent(orderCode)}` : `taskIds=${encodeURIComponent(id)}`;
-        const response = await fetch(`/api/admin-live/refund-ledger?${query}`, { cache: "no-store" });
-        const payload = await response.json().catch(() => null);
-        if (!response.ok || !payload?.ok || !Array.isArray(payload.items)) throw new Error("환불·교환 기록을 확인하지 못했습니다.");
-        const rows = (payload.items as LedgerRow[]).filter((row) => orderCode ? clean(row.order_lookup_code) === orderCode : clean(row.admin_task_id) === id);
-        const linked = rows.filter((row) => clean(row.admin_task_id) === id);
-        const candidates = linked.length ? linked : rows.filter((row) => !clean(row.admin_task_id));
-        if (candidates.length > 1 || (rows.length > 0 && candidates.length === 0)) {
-          showAdminToast("연결된 환불·교환 기록이 여러 건이거나 다른 이슈에 연결되어 있습니다. 열기에서 처리할 기록을 확인해 주세요. 완료 상태는 변경하지 않았습니다.", "warning");
-          return;
-        }
-        primary = candidates[0] ?? null;
-      } catch {
-        showAdminToast("환불·교환 기록 조회에 실패했습니다. 완료 처리하지 않았으니 잠시 후 다시 시도해 주세요.", "warning");
-        return;
-      }
-    }
-    const primaryIncomplete = primary && !clean(primary.done_at) && String(primary.stage) !== "완료" && String(primary.stage) !== "거절·취소";
-    const confirmation = primary?.id && primaryIncomplete
-      ? `${clean(primary.method) || "처리 방법 미등록"} · ${Number(primary.amount_final).toLocaleString("ko-KR")}원\n\n실제 환불·교환 처리를 마쳤나요?\n확인하면 연결된 장부와 고객이슈를 완료로 기록합니다. 이 버튼은 송금·카드취소·포인트 지급·재발송을 실행하지 않습니다.`
-      : "이 고객이슈를 해결완료 처리할까요?\n고객이슈 상태만 변경하며 실제 환불·교환을 실행하지 않습니다.";
-    const ok = await showAdminConfirm(confirmation, { title: "처리완료 확인", confirmText: "처리 확인 후 완료", cancelText: "돌아가기", tone: "warning" });
-    if (!ok) return;
-    if (primary?.id && primaryIncomplete) {
-      try {
-        const lr = await fetch("/api/admin-live/refund-ledger", {
-          method: "PATCH",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: primary.id, mark_transferred: true, mark_done: true, stage: "완료" }),
-        });
-        const lp = await lr.json().catch(() => null);
-        if (!(lr.ok && lp?.ok)) { showAdminToast("환불 기록 완료 처리 실패: " + (lp?.message || `오류 ${lr.status}`)); return; }
-      } catch (e) { showAdminToast("환불 기록 완료 처리 실패: " + (e instanceof Error ? e.message : "네트워크 오류")); return; }
-    }
-
-    const response = await fetch("/api/admin-v2/admin-tasks", {
-      method: "PATCH",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({
-        id,
-        action: "resolve",
-        resolved_note: "고객관리에서 해결완료 처리",
-      }),
-    });
-
-    const payload = await response.json().catch(() => null);
-
-    if (!response.ok || !payload?.ok) {
-      showAdminToast("해결완료 처리 실패\n" + (payload?.message || "알 수 없는 오류"));
-      return;
-    }
-
+    // [2026-12-08] 규칙은 lib/issueActions 한 곳(주문상세와 같은 코드). 성공하면 목록만 새로 읽음.
+    if (!(await resolveIssueWithLedger(task))) return;
     setIssuePage(1);
     setReloadKey((value) => value + 1);
-    window.dispatchEvent(new Event("ruru-admin-task-updated"));
-    showAdminToast("고객이슈를 해결완료 처리했습니다.");
   };
 
   // [2026-09-27] 고객이슈 「삭제」는 이슈 카드만 「삭제함」으로. 포인트·반품기록은 주문상세 「반품 취소」에서만 되돌린다.

@@ -52,7 +52,23 @@ export async function GET(request: NextRequest) {
           task: latestRow,
         }
       : null;
-    return NextResponse.json({ ok: true, taskId: active[0] ? clean(active[0].id) : "", count: active.length, latest });
+    // [2026-12-08 사장님 「주문상세에서 바로 고객이슈 처리」] 이 주문의 이슈 «전부»(등록 경로 무관, 삭제함 제외) — 주문상세 카드용(읽기만).
+    //   위 taskId·latest(반품 취소·취소선용)는 그대로 order_return_flow 기준.
+    let issues: Array<Record<string, unknown>> = [];
+    const { data: allData, error: allError } = await supabase
+      .from("admin_tasks")
+      .select("id, status, created_at, resolved_at, title, body, task_type, priority, raw_payload, customer_name, customer_nickname, related_product, source")
+      .ilike("body", `%주문번호: ${orderCode}%`)
+      .order("created_at", { ascending: false })
+      .limit(20);
+    if (!allError) {
+      issues = ((allData as Array<Record<string, unknown>>) || []).filter((t) => {
+        if (clean(t.status).toLowerCase() === "deleted") return false;
+        // 「주문번호: RURU-AB」 가 「RURU-ABC」 에도 걸리지 않게 줄 단위로 정확히 맞춤
+        return String(t.body ?? "").split(/\r?\n/).some((l) => l.trim() === `주문번호: ${orderCode}` || l.trim() === `주문번호:${orderCode}`);
+      });
+    }
+    return NextResponse.json({ ok: true, taskId: active[0] ? clean(active[0].id) : "", count: active.length, latest, issues });
   } catch (error) {
     return NextResponse.json({ ok: false, message: error instanceof Error ? error.message : "조회 실패" }, { status: 500 });
   }

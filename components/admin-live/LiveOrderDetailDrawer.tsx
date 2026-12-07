@@ -21,7 +21,8 @@ import { resolveOrderItemPhoto } from "@/lib/orderItemPhoto";
 import AdminLiveCustomerBlockReasonModal from "./AdminLiveCustomerBlockReasonModal";
 import { requestAdminCustomerBlock } from "@/lib/adminCustomerBlock";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
-import { issueKindTaskType, pickPrimaryLedger } from "@/lib/refundLedger";
+import { issueKindTaskType, pickPrimaryLedger, ledgerSummaryLine, returnStagePrefix } from "@/lib/refundLedger";
+import { bankDisplayName } from "@/lib/parseBankAccount";
 import { splitIssueBody, fieldFromIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
 import PickingPullModal from "./PickingPullModal";
@@ -29,6 +30,7 @@ import { pickPullAwayText, pulledForOf } from "@/lib/orderPickPull";
 import { fetchExchangeMarks } from "@/lib/exchangeMarks";
 import CardRepayModal from "./CardRepayModal";
 import { issueMarkKind, issueTargetItemIds, isStrikeKind, targetTextFromReturnReason, type IssueMarkKind } from "@/lib/orderIssueMarks";
+import { isIssueResolved, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, unresolveIssue, type IssueLedgerLike } from "@/lib/issueActions";
 
 type Props = {
   order: LiveOrder;
@@ -178,6 +180,11 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
   // [⑯ C] 기존 이슈를 «처리창»으로 열 때 담는 refund-ledger item(없으면 task 로 합성).
   const [issueProcessItem, setIssueProcessItem] = useState<LedgerDetail | null>(null);
   const [issueProcessTask, setIssueProcessTask] = useState<Record<string, unknown> | null>(null);
+  // [2026-12-08 사장님 「주문상세에서 바로 고객이슈 처리」] 이 주문의 이슈 전부(등록 경로 무관) + 이 주문 환불 기록(대표 1개 판정용).
+  const [issueList, setIssueList] = useState<Array<Record<string, unknown>>>([]);
+  const [issueLedgers, setIssueLedgers] = useState<IssueLedgerLike[]>([]);
+  const [issueBusy, setIssueBusy] = useState(false);
+  const [issuePullTask, setIssuePullTask] = useState<Record<string, unknown> | null>(null);
 
   useEffect(() => {
     setLocalOrder(order);
@@ -187,7 +194,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
   useEffect(() => {
     const oo = order as Record<string, unknown>;
     const orderCode = String((order as LiveOrder).orderNo || oo.order_lookup_code || "").trim();
-    if (!orderCode) { setIssueLatest(null); return; }
+    if (!orderCode) { setIssueLatest(null); setIssueList([]); setIssueLedgers([]); return; }
     let alive = true;
     (async () => {
       try {
@@ -195,7 +202,14 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
         const p = await r.json().catch(() => null);
         if (!alive) return;
         setIssueLatest(p?.ok && p.latest ? { isResolved: !!p.latest.isResolved, resolvedAt: String(p.latest.resolvedAt || ""), task: (p.latest.task as Record<string, unknown>) || null } : null);
+        if (p?.ok && Array.isArray(p.issues)) setIssueList(p.issues as Array<Record<string, unknown>>);
+        else setIssueList(p?.ok && p.latest?.task ? [p.latest.task as Record<string, unknown>] : []);
       } catch { /* 조회 실패는 무시 — 기존 표시 유지 */ }
+      try {
+        const lr = await fetch(`/api/admin-live/refund-ledger?orderCodes=${encodeURIComponent(orderCode)}`, { cache: "no-store" });
+        const lp = await lr.json().catch(() => null);
+        if (alive && lp?.ok && Array.isArray(lp.items)) setIssueLedgers(lp.items as IssueLedgerLike[]);
+      } catch { /* 요약·단계 버튼만 생략 */ }
     })();
     return () => { alive = false; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1985,6 +1999,25 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
             })()}
           </div>
 
+          {issuePullTask ? (() => {
+            // [2026-12-08] 고객이슈 카드 「출고 넘기기」 — 이슈 대상 상품 미리 체크, 교환이면 사유 「교환 재발송」(고객이슈 탭과 같음)
+            const t = issuePullTask;
+            const kind = issueMarkKind({ task_type: t.task_type, raw_payload: t.raw_payload });
+            const pre = issueTargetItemIds(items.map((it) => ({ id: String(it.id), productId: it.productId, productName: it.productName, color: it.color, size: it.size, qty: it.qty })), { raw_payload: t.raw_payload, targetText: fieldFromIssueBody(String(t.body ?? ""), "대상상품:") });
+            return (
+              <PickingPullModal
+                orderNo={order.orderNo || order.groupId}
+                nickname={orderForView.nickname}
+                name={orderForView.name}
+                orderedAt={order.createdAt}
+                lines={items.map((it) => ({ id: String(it.id), productName: getItemName(it), option: getItemOption(it), qty: Number(it.qty || 1), pulledFor: it.pickPulledFor ?? null, pulledAt: it.pickPulledAt ?? null, pulledTarget: it.pickPulledTarget ?? null }))}
+                preselectIds={pre}
+                defaultReason={kind === "교환" ? "교환 재발송" : `고객이슈${kind ? ` ${kind}` : ""}`}
+                onClose={() => setIssuePullTask(null)}
+                onDone={async () => { await onAfterStatusChange?.(); }}
+              />
+            );
+          })() : null}
           {pullOpen ? (
             <PickingPullModal
               orderNo={order.orderNo || order.groupId}
@@ -2126,41 +2159,101 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
             <h3 className="text-[13px] font-semibold text-ink-mute">고객이슈</h3>
             {/* 등록 버튼은 아래 고정 줄 「고객이슈 등록」 하나 */}
           </div>
-          {((order as any).returnStatus || issueLatest?.task) ? (() => {
-            // [2026-10-21] 고객이슈 칸 — 베이지 경고상자 → 흰 카드(유형·상태·열기 한 줄 / 상품·메모 / 아래 작은 글자 버튼). 핸들러 그대로.
-            // [2026-10-22] 이슈 카드가 살아 있으면(되살림 등) return_* 메모가 비어도 보여주고, 유형은 이슈 기준으로.
-            const typeText = (order as any).returnStatus
-              ? String((order as any).returnStatus).replace("반품(환불)", "환불").replace("반품(교환)", "교환")
-              : issueMarkKind({ task_type: (issueLatest?.task as Record<string, unknown> | null)?.task_type, raw_payload: (issueLatest?.task as Record<string, unknown> | null)?.raw_payload });
-            const tone = typeText.includes("환불") ? "bg-danger-bg text-danger-tx" : typeText.includes("교환") ? "bg-warn-bg text-warn-tx" : "bg-surface-2 text-ink-soft";
-            const task = issueLatest?.task as Record<string, unknown> | undefined;
-            const body = task ? String(task.body ?? "") : "";
-            const target = task ? fieldFromIssueBody(body, "대상상품:") : "";
-            const add = task ? fieldFromIssueBody(body, "추가상품:") : "";
-            const memo = task ? splitIssueBody(body).memo.split("\n").filter(Boolean).slice(0, 3).join("\n") : String((order as any).returnReason || "").replace(/^\[[^\]]*\]\s*/, "");
-            const hideTarget = !!add && (!target || target === "상품 지정 없음");
-            const resolvedMd = issueLatest?.isResolved ? (() => { const d = new Date(issueLatest.resolvedAt); return Number.isFinite(d.getTime()) ? `${d.getMonth() + 1}.${d.getDate()}` : ""; })() : "";
+          {((order as any).returnStatus || issueLatest?.task || issueList.length > 0) ? (() => {
+            // [2026-12-08 사장님 「주문상세에서 바로 고객이슈 처리」] 이 주문 이슈 전부를 카드로 — 카드마다 고객이슈 탭과 같은 버튼
+            //   (회수 신청함/도착 · 이체정보 복사 · 출고 넘기기 · 해결완료/미해결로). 규칙은 lib/issueActions(탭과 같은 코드).
+            const latestId = String((issueLatest?.task as Record<string, unknown> | null)?.id ?? "");
+            const list: Array<Record<string, unknown> | null> = issueList.length > 0 ? [...issueList] : [(issueLatest?.task as Record<string, unknown> | null) || null];
+            if (issueList.length > 0 && (order as any).returnStatus && !latestId) list.push(null); // 이슈 카드 없이 남은 옛 반품 기록
+            list.sort((x, y) => {
+              if (!x || !y) return 0;
+              const rx = isIssueResolved(x) ? 1 : 0, ry = isIssueResolved(y) ? 1 : 0;
+              if (rx !== ry) return rx - ry;
+              return String(y.created_at ?? "").localeCompare(String(x.created_at ?? ""));
+            });
+            const liveIds = new Set(issueList.map((t) => String(t.id ?? "")).filter(Boolean));
+            const primary = pickPrimaryLedger(issueLedgers.filter((r) => { const tid = String(r.admin_task_id ?? "").trim(); return !tid || liveIds.size === 0 || liveIds.has(tid); }) as never[]) as IssueLedgerLike | null;
+            const who = clean((orderForView as any).youtubeNickname) || clean(orderForView.nickname) || "손님";
+            const mdOf = (v: unknown) => { const d = new Date(String(v ?? "")); return Number.isFinite(d.getTime()) ? `${d.getMonth() + 1}.${d.getDate()}` : ""; };
+            const afterIssueChange = async () => { setFindTaskTick((v) => v + 1); await onAfterStatusChange?.(); };
             return (
-              <div className="rounded-xl border border-line bg-surface p-3">
-                <div className="flex items-center gap-1.5">
-                  <span className={`rounded px-1.5 py-0.5 text-[12px] font-semibold ${tone}`}>{typeText}</span>
-                  {issueLatest?.isResolved
-                    ? <span className="rounded bg-ok-bg px-1.5 py-0.5 text-[12px] font-semibold text-ok-tx">해결완료{resolvedMd ? ` ${resolvedMd}` : ""}</span>
-                    : <span className="rounded bg-warn-bg px-1.5 py-0.5 text-[12px] font-semibold text-warn-tx">미해결</span>}
-                  {Number((order as any).returnAmount || 0) > 0 ? <span className="text-[12px] text-ink-soft">환불 {money(Number((order as any).returnAmount || 0))}</span> : null}
-                  {task ? (
-                    <button type="button" onClick={() => void openExistingIssue(task)} className="ml-auto h-8 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2">열기</button>
-                  ) : null}
-                </div>
-                <div className="mt-2 space-y-1 text-[13px] leading-5">
-                  {task && !hideTarget ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">상품</span><span className="min-w-0 whitespace-pre-wrap text-ink">{target || "상품 지정 없음"}</span></div> : null}
-                  {add ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">추가</span><span className="min-w-0 whitespace-pre-wrap text-ink">{add}</span></div> : null}
-                  <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">메모</span><span className="min-w-0 whitespace-pre-wrap text-ink">{memo || "없음"}</span></div>
-                </div>
-                <div className="mt-2 flex items-center justify-end gap-3 border-t border-line pt-2">
-                  <button type="button" disabled={returnSaving} onClick={() => void handleClearReturn()} title="기록만 지웁니다 — 정산·입금·재고 숫자는 바뀌지 않아요." className="text-[12px] text-ink-mute hover:text-ink disabled:opacity-50">기록 지우기</button>
-                  {issueLatest?.isResolved ? null : <button type="button" disabled={returnSaving} onClick={() => handleUndoReturn()} title="반품을 되돌려요(회수한 포인트 돌려줌)" className="text-[12px] text-ink-mute hover:text-ink disabled:opacity-50">반품 취소</button>}
-                </div>
+              <div className="space-y-2">
+                {list.map((task, idx) => {
+                  const typeText = task
+                    ? issueMarkKind({ task_type: task.task_type, raw_payload: task.raw_payload })
+                    : String((order as any).returnStatus || "고객이슈").replace("반품(환불)", "환불").replace("반품(교환)", "교환");
+                  const tone = typeText.includes("환불") || typeText.includes("반품") ? "bg-danger-bg text-danger-tx" : typeText.includes("교환") ? "bg-warn-bg text-warn-tx" : "bg-surface-2 text-ink-soft";
+                  const body = task ? String(task.body ?? "") : "";
+                  const target = task ? fieldFromIssueBody(body, "대상상품:") : "";
+                  const add = task ? fieldFromIssueBody(body, "추가상품:") : "";
+                  const memo = task ? splitIssueBody(body).memo.split("\n").filter(Boolean).slice(0, 3).join("\n") : String((order as any).returnReason || "").replace(/^\[[^\]]*\]\s*/, "");
+                  const hideTarget = !!add && (!target || target === "상품 지정 없음");
+                  const resolved = task ? isIssueResolved(task) : !!issueLatest?.isResolved;
+                  const resolvedMd = resolved ? mdOf(task?.resolved_at ?? issueLatest?.resolvedAt) : "";
+                  const representative = !!task && !!primary && String(primary.admin_task_id ?? "").trim() === String(task.id ?? "");
+                  const ledger = representative ? primary : null;
+                  const nextStep = task ? issueNextStep(task, ledger, { representative }) : null;
+                  const transferText = task ? issueTransferText(task, ledger, { representative, nickname: who, name: clean(orderForView.name), products: target || clean(task.related_product) }) : "";
+                  const ledgerLine = ledger ? [returnStagePrefix(ledger.return_requested_on, ledger.return_received_on), ledgerSummaryLine(ledger as never, bankDisplayName(clean(ledger.bank)))].filter(Boolean).join(" · ").replace(/📦\s?/gu, "") : "";
+                  const isLatestReturn = !task || String(task.id ?? "") === latestId;
+                  return (
+                    <div key={String(task?.id ?? `r${idx}`)} className={`rounded-xl border border-line p-3 ${resolved ? "bg-surface-2" : "bg-surface"}`}>
+                      <div className="flex items-center gap-1.5">
+                        <span className={`rounded px-1.5 py-0.5 text-[12px] font-semibold ${tone}`}>{typeText}</span>
+                        {resolved
+                          ? <span className="rounded bg-ok-bg px-1.5 py-0.5 text-[12px] font-semibold text-ok-tx">해결완료{resolvedMd ? ` ${resolvedMd}` : ""}</span>
+                          : <span className="rounded bg-warn-bg px-1.5 py-0.5 text-[12px] font-semibold text-warn-tx">미해결</span>}
+                        {task?.created_at ? <span className="text-[12px] text-ink-mute">{mdOf(task.created_at)} 등록</span> : null}
+                        {task ? (
+                          <button type="button" onClick={() => void openExistingIssue(task)} className="ml-auto h-8 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2">열기</button>
+                        ) : null}
+                      </div>
+                      <div className="mt-2 space-y-1 text-[13px] leading-5">
+                        {task && !hideTarget ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">상품</span><span className="min-w-0 whitespace-pre-wrap text-ink">{target || "상품 지정 없음"}</span></div> : null}
+                        {add ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">추가</span><span className="min-w-0 whitespace-pre-wrap text-ink">{add}</span></div> : null}
+                        <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">메모</span><span className="min-w-0 whitespace-pre-wrap text-ink">{memo || "없음"}</span></div>
+                        {ledgerLine ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">처리</span><span className="min-w-0 whitespace-pre-wrap font-semibold text-ink">{ledgerLine}</span></div> : null}
+                      </div>
+                      {task ? (
+                        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
+                          {!resolved && nextStep && ledger?.id ? (
+                            <button type="button" disabled={issueBusy}
+                              onClick={async () => { setIssueBusy(true); try { if (await markIssueLedgerStep(String(ledger.id), nextStep, who)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
+                              title="누르면 오늘 날짜로 기록돼요(날짜는 「열기」 › 「정보 수정」에서 고칠 수 있어요)"
+                              className="h-9 rounded-lg border border-ink bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
+                              {nextStep === "requested" ? "회수 신청함" : "도착"}
+                            </button>
+                          ) : null}
+                          {!resolved && transferText ? (
+                            <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }}
+                              title={transferText} className="h-9 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
+                          ) : null}
+                          {!resolved && !isCanceled && items.length > 0 ? (
+                            <button type="button" disabled={issueBusy} onClick={() => setIssuePullTask(task)}
+                              title="이 이슈 상품을 다른 방송·날짜 출고 때 같이 챙기고 송장 뽑기(주문·금액 무변경)"
+                              className="h-9 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">출고 넘기기</button>
+                          ) : null}
+                          {resolved ? (
+                            <button type="button" disabled={issueBusy}
+                              onClick={async () => { setIssueBusy(true); try { if (await unresolveIssue(task)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
+                              title="실수로 해결완료를 누르셨으면 여기서 미해결로 돌립니다"
+                              className="ml-auto h-9 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink-soft hover:bg-surface-2 disabled:opacity-50">{issueBusy ? "처리중…" : "미해결로"}</button>
+                          ) : (
+                            <button type="button" disabled={issueBusy}
+                              onClick={async () => { setIssueBusy(true); try { if (await resolveIssueWithLedger(task, { resolvedNote: "주문상세에서 해결완료 처리" })) await afterIssueChange(); } finally { setIssueBusy(false); } }}
+                              className="ml-auto h-9 rounded-lg bg-ink px-4 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-50">{issueBusy ? "처리중…" : "해결완료"}</button>
+                          )}
+                        </div>
+                      ) : null}
+                      {isLatestReturn && ((order as any).returnStatus || latestId) ? (
+                        <div className="mt-2 flex items-center justify-end gap-3">
+                          <button type="button" disabled={returnSaving} onClick={() => void handleClearReturn()} title="기록만 지웁니다 — 정산·입금·재고 숫자는 바뀌지 않아요." className="text-[12px] text-ink-mute hover:text-ink disabled:opacity-50">기록 지우기</button>
+                          {issueLatest?.isResolved ? null : <button type="button" disabled={returnSaving} onClick={() => handleUndoReturn()} title="반품을 되돌려요(회수한 포인트 돌려줌)" className="text-[12px] text-ink-mute hover:text-ink disabled:opacity-50">반품 취소</button>}
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
               </div>
             );
           })() : (
@@ -2372,6 +2465,11 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
             if (!r.ok) showAdminToast("고객이슈 저장 실패\n\n" + (r.message || "알 수 없는 오류"), "error");
             return r.ok;
           }}
+          onResolve={!isIssueResolved(issueProcessTask) ? () => {
+            // [2026-12-08] 처리창 「해결완료」 — 고객이슈 탭과 같은 코드(lib/issueActions)
+            const t = issueProcessTask; setIssueProcessItem(null); setIssueProcessTask(null);
+            void resolveIssueWithLedger(t, { resolvedNote: "주문상세에서 해결완료 처리" }).then(async (ok) => { if (ok) { setFindTaskTick((v) => v + 1); await onAfterStatusChange?.(); } });
+          } : undefined}
           onClose={() => { setIssueProcessItem(null); setIssueProcessTask(null); }}
           onSaved={async () => { setIssueProcessItem(null); setIssueProcessTask(null); setFindTaskTick((v) => v + 1); window.dispatchEvent(new Event("ruru-admin-task-updated")); await onAfterStatusChange?.(); }}
         />
