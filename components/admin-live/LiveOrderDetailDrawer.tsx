@@ -2215,33 +2215,33 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                         {ledgerLine ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">처리</span><span className="min-w-0 whitespace-pre-wrap font-semibold text-ink">{ledgerLine}</span></div> : null}
                       </div>
                       {task ? (
-                        <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line pt-2">
+                        <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
                           {!resolved && nextStep && ledger?.id ? (
                             <button type="button" disabled={issueBusy}
                               onClick={async () => { setIssueBusy(true); try { if (await markIssueLedgerStep(String(ledger.id), nextStep, who)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
                               title="누르면 오늘 날짜로 기록돼요(날짜는 「열기」 › 「정보 수정」에서 고칠 수 있어요)"
-                              className="h-9 rounded-lg border border-ink bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
+                              className="h-9 rounded-lg border border-ink bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
                               {nextStep === "requested" ? "회수 신청함" : "도착"}
                             </button>
                           ) : null}
                           {!resolved && transferText ? (
                             <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }}
-                              title={transferText} className="h-9 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
+                              title={transferText} className="h-9 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
                           ) : null}
                           {!resolved && !isCanceled && items.length > 0 ? (
                             <button type="button" disabled={issueBusy} onClick={() => setIssuePullTask(task)}
                               title="이 이슈 상품을 다른 방송·날짜 출고 때 같이 챙기고 송장 뽑기(주문·금액 무변경)"
-                              className="h-9 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">출고 넘기기</button>
+                              className="h-9 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">출고 넘기기</button>
                           ) : null}
                           {resolved ? (
                             <button type="button" disabled={issueBusy}
                               onClick={async () => { setIssueBusy(true); try { if (await unresolveIssue(task)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
                               title="실수로 해결완료를 누르셨으면 여기서 미해결로 돌립니다"
-                              className="ml-auto h-9 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink-soft hover:bg-surface-2 disabled:opacity-50">{issueBusy ? "처리중…" : "미해결로"}</button>
+                              className="ml-auto h-9 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink-soft hover:bg-surface-2 disabled:opacity-50">{issueBusy ? "처리중…" : "미해결로"}</button>
                           ) : (
                             <button type="button" disabled={issueBusy}
                               onClick={async () => { setIssueBusy(true); try { if (await resolveIssueWithLedger(task, { resolvedNote: "주문상세에서 해결완료 처리" })) await afterIssueChange(); } finally { setIssueBusy(false); } }}
-                              className="ml-auto h-9 rounded-lg bg-ink px-4 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-50">{issueBusy ? "처리중…" : "해결완료"}</button>
+                              className="ml-auto h-9 rounded-lg bg-ink px-3.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-50">{issueBusy ? "처리중…" : "해결완료"}</button>
                           )}
                         </div>
                       ) : null}
