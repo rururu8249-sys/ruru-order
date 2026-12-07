@@ -197,3 +197,54 @@ export function LiveXmasHat() {
     </svg>
   );
 }
+
+// [2026-12-08 사장님 04:20 「전구 + 눈 쌓인 모습 + 루돌프 여러 마리가 끄는 산타 썰매(선물 가득), 작고 거슬리지 않게」]
+//   방송 보며 주문 화면 아래 줄 전용. 전부 손가락 통과·장식만, 「동작 줄이기」 폰에선 썰매 안 보임.
+
+/** 아래 줄 맨 아래에 쌓인 눈(높이 9px — 버튼 아래 여백 안, 버튼을 안 가림) */
+export function LiveXmasSnowDrift() {
+  return (
+    <svg aria-hidden="true" data-live-xmas-drift width="100%" height="9" style={{ position: "absolute", left: 0, right: 0, bottom: 0, display: "block", pointerEvents: "none" }}>
+      <defs>
+        <pattern id="ruruLiveDrift" width="90" height="9" patternUnits="userSpaceOnUse">
+          <path d="M0 9 L0 6 Q8 1 18 4 Q28 7 36 3 Q46 -1 56 4 Q64 7 72 3 Q82 0 90 6 L90 9 Z" fill="#F4F8FB" />
+          <circle cx="36" cy="3.5" r="0.8" fill="#ffffff" />
+          <circle cx="70" cy="4" r="0.7" fill="#ffffff" />
+        </pattern>
+      </defs>
+      <rect x="0" y="0" width="100%" height="9" fill="url(#ruruLiveDrift)" opacity="0.92" />
+    </svg>
+  );
+}
+
+function SmallGift({ x, y, color, ribbon }: { x: number; y: number; color: string; ribbon: string }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x="0" y="0" width="11" height="10" rx="1" fill={color} />
+      <rect x="4.5" y="0" width="2" height="10" fill={ribbon} />
+      <rect x="0" y="3.5" width="11" height="2" fill={ribbon} />
+    </g>
+  );
+}
+
+/** 전구 줄 위로 가끔(약 40초에 한 번, 14초 동안) 지나가는 작은 산타 썰매 — 루돌프 3마리·선물 가득 */
+export function LiveXmasSleigh() {
+  return (
+    <div aria-hidden="true" data-live-xmas-sleigh style={{ position: "absolute", left: 0, right: 0, top: -44, height: 32, pointerEvents: "none", overflow: "hidden" }}>
+      <div className="ruru-live-sleigh-run" style={{ position: "absolute", top: 0, height: 32 }}>
+        <svg className="ruru-live-sleigh-bob" width="66" height="32" viewBox="-2 -22 192 98" style={{ display: "block", overflow: "visible", filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.35))" }}>
+          <Reindeer x={0} />
+          <circle cx={2} cy={44} r={2.6} fill="#ff3b3b" />
+          <Reindeer x={40} />
+          <Reindeer x={80} />
+          <path d="M34 52 L44 52 M74 52 L84 52 M114 52 L128 56" stroke="#ffd34d" strokeWidth="1.4" />
+          <SmallGift x={162} y={40} color="#2f7d4f" ribbon="#ffd34d" />
+          <SmallGift x={172} y={44} color="#ffd34d" ribbon="#c0262d" />
+          <SmallGift x={164} y={30} color="#4aa3ff" ribbon="#ffffff" />
+          <Santa x={124} />
+        </svg>
+      </div>
+    </div>
+  );
+}
+
