@@ -97,17 +97,30 @@ export async function POST(request: NextRequest) {
     catch { return NextResponse.json({ok:false,error:"발송 제외 명단을 읽지 못했습니다. 발송하지 않았습니다."},{status:503}); }
     const blockedHit = new Set<string>();
     const customerIdByPhone = new Map<string, string>();
+    // [2026-12-08 사장님 「차단된 회원들은 자동으로 알림 쏘는 거에서 제외」] 사이트 차단 회원(회원 차단 표시 + 전화번호 차단 목록)도
+    //   «계속 제외»와 똑같이 모든 모드·직접 포함·이미 뽑은 명단에서 뺀다. 차단 목록을 못 읽으면 안 보낸다.
+    const isBlockedFlag = (v: unknown) => ["true", "t", "y", "1"].includes(String(v ?? "").trim().toLowerCase());
+    const siteBlocked = new Set<string>();
+    const siteBlockedHit = new Set<string>(); // 이번 후보였을 차단 회원(화면 「차단 회원 N」)
+    for (let from = 0; ; from += 1000) {
+      const { data, error } = await supabase.from("customer_phone_blocks").select("phone,is_blocked").eq("is_blocked", true).order("phone").range(from, from + 999);
+      if (error) return NextResponse.json({ ok: false, error: `차단 회원 명단을 읽지 못했습니다(${error.message}). 발송하지 않았습니다.` }, { status: 503 });
+      for (const r of data || []) { const p = normalizePhone((r as any).phone); if (p) siteBlocked.add(p); }
+      if (!data || data.length < 1000) break;
+    }
 
     // 후보 회원(모드별) — 전화번호 + 이름(미리보기용)
     const candidates = new Map<string, string>(); // phone -> name
     const customerRows: any[] = [];
     for (let from = 0; ; from += 1000) {
-      const q = supabase.from("customers").select("id,customer_phone,customer_name,live_alert_optin,live_alert_optin_at").order("id").range(from, from + 999);
+      const q = supabase.from("customers").select("id,customer_phone,customer_name,live_alert_optin,live_alert_optin_at,is_blocked").order("id").range(from, from + 999);
       const { data, error } = await q;
       if (error) return NextResponse.json({ ok: false, error: `고객 조회 실패: ${error.message}` }, { status: 500 });
       if (!data || data.length === 0) break;
       for (const row of data) {
         const p = normalizePhone((row as any).customer_phone);
+        if (p && isBlockedFlag((row as any).is_blocked)) siteBlocked.add(p);
+        if (siteBlocked.has(p)) { if (mode === "all" || row.live_alert_optin === true) siteBlockedHit.add(p); continue; }
         if (blocked.has(p)) { if (mode === "all" || row.live_alert_optin === true) blockedHit.add(p); continue; }
         customerRows.push(row);
         if (p && !customerIdByPhone.has(p)) customerIdByPhone.set(p, String((row as any).id ?? ""));
@@ -116,6 +129,9 @@ export async function POST(request: NextRequest) {
       if (data.length < 1000) break;
     }
 
+    // 차단 회원은 «계속 제외»와 같은 자리(blocked)에 합쳐 아래 모든 경로에서 빠지게 한다.
+    for (const p of siteBlocked) { if (candidates.has(p)) siteBlockedHit.add(p); blocked.add(p); candidates.delete(p); }
+    for (let i = customerRows.length - 1; i >= 0; i--) if (siteBlocked.has(normalizePhone(customerRows[i].customer_phone))) customerRows.splice(i, 1);
     // 대상 = 후보 − 이미 받은 사람
     // Explicit OFF wins if old duplicate customer records disagree.
     if(mode!=="all")for(const c of customerRows)if(c.live_alert_optin===false)candidates.delete(normalizePhone(c.customer_phone));
@@ -213,7 +229,7 @@ export async function POST(request: NextRequest) {
         noRecentOrders:selected.filter(p=>p.orderDays===0).length,
         noRecentOrdersMax:Math.floor(Number(body.limit)/20),
       }:undefined;
-      return NextResponse.json({ ok: true, dryRun: true, mode, candidateCount, receivedCount, blockedCount: blockedHit.size, targetCount, sample, selectionToken, selectionGroups, members:members.map(p=>({id:memberId(p.phone),cid:customerIdByPhone.get(p.phone)||"",name:p.name,phone:maskPhone(p.phone),orderDays:p.orderDays,recent:p.recent})) });
+      return NextResponse.json({ ok: true, dryRun: true, mode, candidateCount, receivedCount, blockedCount: blockedHit.size, siteBlockedCount: siteBlockedHit.size, targetCount, sample, selectionToken, selectionGroups, members:members.map(p=>({id:memberId(p.phone),cid:customerIdByPhone.get(p.phone)||"",name:p.name,phone:maskPhone(p.phone),orderDays:p.orderDays,recent:p.recent})) });
     }
 
     if (targetCount === 0) {

@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import {createUiLoader} from './admin-ui-test-loader.mjs';
 for(const key of ['SOLAPI_API_KEY','SOLAPI_API_SECRET','SOLAPI_PF_ID','SOLAPI_TEMPLATE_ID','SOLAPI_SENDER','NEXT_PUBLIC_SUPABASE_URL','SUPABASE_SERVICE_ROLE_KEY'])process.env[key]='test';
+let phoneBlocks=[],phoneBlockError=false;
 let sent=[],writes=[],received=[],off=false,readError=false,blockedPhones=[],blockReadError=false,sendError='',updates=[],deletes=[];
 const customers=[1,2].map(n=>({id:n,customer_phone:`0100000000${n}`,customer_name:`고객${n}`,live_alert_optin:true,live_alert_optin_at:new Date().toISOString()}));
 const orders=customers.map(c=>({customer_phone:c.customer_phone,created_at:new Date().toISOString()}));
-const db={from(table){let mutation=false,rows=[];const q={select(){return q},eq(){return q},gte(){return q},lt(){return q},in(){return q},delete(){deletes.push(table);return q},update(v){updates.push(v);return q},order(){return q},range(){return q},maybeSingle(){return Promise.resolve({data:{id:'broadcast',status:'ON'}})},upsert(value){mutation=true;rows=value;writes.push(value);return q},insert(value){writes.push(value);return Promise.resolve({error:null})},then(resolve,reject){return Promise.resolve(mutation?{data:rows.filter(r=>!received.includes(r.customer_phone)),error:null}:{data:table==='customers'?customers.map(c=>({...c,live_alert_optin:off?false:true})):table==='orders'?orders:table==='live_alert_recipients'?received.map(customer_phone=>({customer_phone})):[],error:readError?{message:'unavailable'}:null}).then(resolve,reject)}};return q}};
+const db={from(table){let mutation=false,rows=[];const q={select(){return q},eq(){return q},gte(){return q},lt(){return q},in(){return q},delete(){deletes.push(table);return q},update(v){updates.push(v);return q},order(){return q},range(){return q},maybeSingle(){return Promise.resolve({data:{id:'broadcast',status:'ON'}})},upsert(value){mutation=true;rows=value;writes.push(value);return q},insert(value){writes.push(value);return Promise.resolve({error:null})},then(resolve,reject){return Promise.resolve(mutation?{data:rows.filter(r=>!received.includes(r.customer_phone)),error:null}:{data:table==='customers'?customers.map(c=>({...c,live_alert_optin:off?false:true})):table==='orders'?orders:table==='live_alert_recipients'?received.map(customer_phone=>({customer_phone})):table==='customer_phone_blocks'?phoneBlocks.map(phone=>({phone,is_blocked:true})):[],error:readError||(table==='customer_phone_blocks'&&phoneBlockError)?{message:'unavailable'}:null}).then(resolve,reject)}};return q}};
 const {POST}=createUiLoader({'@/lib/admin-auth':{verifyAdminSessionFromRequest:async()=>({sub:'admin'})},'@supabase/supabase-js':{createClient:()=>db},'@/lib/liveAlertBlockServer':{readLiveAlertBlockPhones:async()=>{if(blockReadError)throw new Error('x');return new Set(blockedPhones)}},solapi:{SolapiMessageService:class{async send(messages){if(sendError)throw new Error(sendError);sent.push(...messages);return {failedMessageList:[]}}}}})('app/api/admin-live/live-alert-send/route.ts');
 async function call(body){const response=await POST({json:async()=>({broadcastId:'broadcast',mode:'priority',...body})});return {status:response.status,...await response.json()}}
 const preview=await call({dryRun:true,limit:1,orderDays:90,recentDays:30});
@@ -103,5 +104,29 @@ for(const mode of ['optin','all','priority']){
  assert.ok(updates.some(u=>u.status==='fail'),'예약 줄을 fail 로 갱신');
  assert.ok(deletes.filter(t=>t==='live_alert_recipients').length>=2,'발송 전 fail·오래된 pending 정리');
  sendError='';
+}
+// [2026-12-08] 사이트 차단 회원(회원 차단 표시 / 전화번호 차단 목록)은 모든 모드·직접 포함·이미 뽑은 명단에서 자동으로 빠진다
+{
+ received=[];blockedPhones=[];sendError='';
+ const all=await call({mode:'all',dryRun:true});
+ const id1=all.sample.find(m=>m.name==='고객1').id;
+ for(const how of ['customerFlag','phoneList']){
+  if(how==='customerFlag')customers[0].is_blocked='Y';else phoneBlocks=['010-0000-0001'.replace(/\D/g,'')];
+  for(const mode of ['optin','all','priority']){
+   const p=await call({mode,dryRun:true,limit:5,orderDays:90,recentDays:30});
+   assert.equal(p.ok,true,how+' '+mode);
+   assert.ok(!p.sample.some(m=>m.name==='고객1'),how+' '+mode+': 차단 회원은 발송 명단에 없음');
+   assert.ok(!p.members.some(m=>m.name==='고객1'),how+' '+mode+': 차단 회원은 추가 목록에도 없음');
+   assert.ok(p.siteBlockedCount>=1,how+' '+mode+': 차단 회원 수 표시');
+  }
+  const pinned=await call({mode:'all',dryRun:true,includeIds:[id1],excludeIds:[]});
+  assert.ok(pinned.ok&&!pinned.sample.some(m=>m.name==='고객1'),how+': 직접 포함해도 빠짐');
+  const before=sent.length;
+  const r=await call({mode:'all',selectionToken:all.selectionToken});
+  assert.equal(r.ok,true,how+': 미리보기 뒤 차단돼도 발송은 됨(그 사람만 뺌)');
+  assert.ok(!sent.slice(before).some(m=>m.to==='01000000001'),how+': 미리보기 뒤 차단된 회원에게 안 보냄');
+  delete customers[0].is_blocked;phoneBlocks=[];received=[];
+ }
+ phoneBlockError=true;const f=await call({mode:'optin',dryRun:true});assert.equal(f.status,503,'차단 목록 못 읽으면 안 보냄');phoneBlockError=false;
 }
 console.log('PASS API preview without sends/writes, exact recipient count, signed selection, consent recheck, fail-closed history, duplicate exclusion, SMS fallback disabled (mock provider only)');

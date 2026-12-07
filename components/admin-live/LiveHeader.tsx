@@ -1004,7 +1004,7 @@ export default function LiveHeader({
                 </div>
                 {alertPreview && !alertPreviewLoading && (
                   <div className="mt-1 text-xs tabular-nums text-ink-mute">
-                    후보 {Number(alertPreview.candidateCount || 0).toLocaleString()} · 이미 받음 {Number(alertPreview.receivedCount || 0).toLocaleString()} · 계속 제외 {Number(alertPreview.blockedCount || 0).toLocaleString()}
+                    후보 {Number(alertPreview.candidateCount || 0).toLocaleString()} · 이미 받음 {Number(alertPreview.receivedCount || 0).toLocaleString()} · 계속 제외 {Number(alertPreview.blockedCount || 0).toLocaleString()}{Number(alertPreview.siteBlockedCount || 0) > 0 ? ` · 차단 회원 ${Number(alertPreview.siteBlockedCount).toLocaleString()}` : ""}
                   </div>
                 )}
               </div>
