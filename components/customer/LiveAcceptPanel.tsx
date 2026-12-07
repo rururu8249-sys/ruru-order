@@ -77,7 +77,7 @@ export default function LiveAcceptPanel({ items, error, busyIds, onRemove, onClo
         ) : shown.map(({ it, st }) => {
           const m = it.match;
           const tone = st === "in" ? { bg: "#16301F", bd: "#2E6B43", tx: "#8BE0A8", label: "주문서 들어옴" }
-            : st === "check" ? { bg: "#33290F", bd: "#7A5D16", tx: "#FFD66B", label: "비슷한 닉네임 — 확인 필요" }
+            : st === "check" ? { bg: "#33290F", bd: "#7A5D16", tx: "#FFD66B", label: m.how === "name" ? "주문서 받는 분 이름이 같아요 — 확인 필요" : "비슷한 닉네임 — 확인 필요" }
             : { bg: "#1F1F1F", bd: "#333", tx: "#BBBBBB", label: m.orders.length && m.orders.every((o) => o.canceled) ? "주문서 취소됨" : `주문서 아직 · ${minsSince(it.at || it.addedAt, now)}분 지남` };
           const live = m.orders.filter((o) => !o.canceled);
           const list = (live.length ? live : m.orders).slice(0, 3);

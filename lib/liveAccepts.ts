@@ -3,7 +3,7 @@
 //   방송 접수 목록 = 방송마다 settings 한 줄(live_accepts_v1:<방송id>)에 «채팅 글 번호» 목록만 둔다.
 //   닉네임·글·카카오 계정은 서버가 채팅 표(live_chat_messages)에서 다시 읽는다(손님 개인정보를 settings 에 안 씀).
 //   맞춰보기 = 그 방송 주문서와 «카카오 계정 같음 → 닉네임 같음 → 비슷한 닉네임» 순서. 읽기·표시만, 주문·돈 무접촉.
-import { similarAuthors } from "./youtubeChatLog";
+import { chatNickKey, similarAuthors } from "./youtubeChatLog";
 
 export const LIVE_ACCEPTS_PREFIX = "live_accepts_v1:";
 export const LIVE_ACCEPTS_MAX = 500;
@@ -34,7 +34,7 @@ export function serializeAccepts(items: AcceptEntry[]): string {
 }
 
 export type AcceptOrderGroup = { code: string; nickname: string; name: string; createdAt: string; status: string; payment: string; canceled: boolean; items: string[]; kakaoId: string };
-export type AcceptMatch = { level: "same" | "similar" | "maybe" | "none"; how: "account" | "nickname" | ""; nickname: string; orders: AcceptOrderGroup[] };
+export type AcceptMatch = { level: "same" | "similar" | "maybe" | "none"; how: "account" | "nickname" | "name" | ""; nickname: string; orders: AcceptOrderGroup[] };
 
 /** 접수 글 하나 ↔ 그 방송 주문서. 취소된 주문서만 맞으면 그대로 보여 주되 canceled 표시. */
 export function matchAccept(chat: { nickname: string; kakaoId: string }, groups: AcceptOrderGroup[]): AcceptMatch {
@@ -46,7 +46,13 @@ export function matchAccept(chat: { nickname: string; kakaoId: string }, groups:
   const byNick = new Map<string, AcceptOrderGroup[]>();
   for (const g of groups) { const n = g.nickname.trim(); if (!n) continue; (byNick.get(n) || byNick.set(n, []).get(n)!).push(g); }
   const sims = similarAuthors(chat.nickname, [...byNick.keys()].map((author) => ({ author, count: byNick.get(author)!.length })), 3);
-  if (!sims.length) return { level: "none", how: "", nickname: "", orders: [] };
+  if (!sims.length) {
+    // [2026-12-08 07:30] 유튜브 닉네임에 실명을 쓰는 손님(@박수현-f8t) — 주문서 받는 사람 이름과 같으면 «확인 필요»
+    const key = chatNickKey(chat.nickname);
+    const byName = key.length >= 2 ? groups.filter((g) => !g.name.includes("*") && chatNickKey(g.name) === key) : [];
+    if (byName.length) return { level: "maybe", how: "name", nickname: byName[0].nickname, orders: byName };
+    return { level: "none", how: "", nickname: "", orders: [] };
+  }
   const top = sims[0];
   return { level: top.same ? "same" : top.maybe ? "maybe" : "similar", how: "nickname", nickname: top.author, orders: byNick.get(top.author) || [] };
 }

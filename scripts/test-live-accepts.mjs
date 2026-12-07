@@ -16,3 +16,8 @@ assert.equal(m.level, "none"); assert.equal(m.orders.length, 0);
 m = matchAccept({ nickname: "@딸기맘-x9z", kakaoId: "yt:UC1" }, [g({ kakaoId: "" })]);
 assert.notEqual(m.level, "none");
 console.log("test-live-accepts OK");
+const nm = matchAccept({ nickname: "@박수현-f8t", kakaoId: "yt:UC9" }, [g({ nickname: "딸기공주", name: "박수현", kakaoId: "" })]);
+assert.equal(nm.level, "maybe"); assert.equal(nm.how, "name");
+const masked = matchAccept({ nickname: "@변은숙-a1", kakaoId: "" }, [g({ nickname: "태태태", name: "변*숙", kakaoId: "" })]);
+assert.equal(masked.level, "none");
+console.log("name match OK");
