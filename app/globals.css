@@ -532,9 +532,19 @@ html[data-ruru-theme="winter"] [data-live-watch] button:is([style*="background: 
 @keyframes ruruXmasSleigh { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 /* [2026-12-08] 방송 보며 주문 아래 줄 — 산타 썰매가 오른쪽→왼쪽으로 14초 지나가고 26초 쉼(40초 한 바퀴), 살짝 위아래 */
 .ruru-live-sleigh-run { left: 100%; animation: ruruLiveSleighRun 40s linear 4s infinite; }
-@keyframes ruruLiveSleighRun { 0% { left: 100%; } 35% { left: -80px; } 100% { left: -80px; } }
-.ruru-live-sleigh-bob { animation: ruruLiveSleighBob 1.6s ease-in-out infinite; }
-@keyframes ruruLiveSleighBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes ruruLiveSleighRun { 0% { left: 100%; } 35% { left: -130px; } 100% { left: -130px; } }
+.ruru-deer-bounce { animation: ruruDeerBounce .34s ease-in-out infinite alternate; }
+@keyframes ruruDeerBounce { from { transform: translateY(0) rotate(0deg); } to { transform: translateY(-5px) rotate(-3deg); } }
+.ruru-deer-leg-a, .ruru-deer-leg-b { transform-box: fill-box; transform-origin: 70% 0%; animation: ruruDeerLegA .34s ease-in-out infinite alternate; }
+.ruru-deer-leg-b { transform-origin: 20% 0%; animation-name: ruruDeerLegB; }
+@keyframes ruruDeerLegA { from { transform: rotate(-22deg); } to { transform: rotate(26deg); } }
+@keyframes ruruDeerLegB { from { transform: rotate(24deg); } to { transform: rotate(-20deg); } }
+.ruru-rudolph-nose { animation: ruruRudolphNose .9s ease-in-out infinite; filter: drop-shadow(0 0 3px #ff4d4d); }
+@keyframes ruruRudolphNose { 0%,100% { opacity: 1; } 50% { opacity: 0.55; } }
+.ruru-santa-wave { transform-box: fill-box; transform-origin: 100% 100%; animation: ruruSantaWave .7s ease-in-out infinite alternate; }
+@keyframes ruruSantaWave { from { transform: rotate(-12deg); } to { transform: rotate(16deg); } }
+.ruru-sleigh-sparkle { animation: ruruSleighSparkle .5s ease-in-out infinite alternate; }
+@keyframes ruruSleighSparkle { from { opacity: 0.35; transform: translateX(0); } to { opacity: 1; transform: translateX(4px); } }
 @media (prefers-reduced-motion: reduce) { [data-live-xmas-sleigh] { display: none; } }
 html[data-ruru-theme="winter"] [data-theme-hd] { position: sticky; }
 html[data-ruru-theme="winter"] [data-theme-hd]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -9px; height: 9px; pointer-events: none; background-image: radial-gradient(circle at 6px 4px, #ff4d4d 3px, transparent 3.5px), radial-gradient(circle at 18px 4px, #ffd34d 3px, transparent 3.5px), radial-gradient(circle at 30px 4px, #4aa3ff 3px, transparent 3.5px), radial-gradient(circle at 42px 4px, #5ee08a 3px, transparent 3.5px); background-size: 48px 9px; background-repeat: repeat-x; animation: ruruXmasTwinkle 1.4s ease-in-out infinite; }

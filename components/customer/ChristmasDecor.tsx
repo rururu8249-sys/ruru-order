@@ -225,31 +225,112 @@ export function LiveXmasSnowDrift() {
   );
 }
 
-function SmallGift({ x, y, color, ribbon }: { x: number; y: number; color: string; ribbon: string }) {
+
+/** 전구 줄 위로 가끔(약 40초에 한 번, 14초 동안) 지나가는 작은 산타 썰매 — 루돌프 3마리·선물 가득 */
+// [2026-12-08 08:01 사장님 「루돌프 달리는 느낌도 안 나고 선물도 안 풍성」] 다리가 번갈아 뛰는 순록 3마리(맨 앞 빨간 코 반짝),
+//   몸이 들썩이고, 썰매 뒤로 선물 더미가 수북 + 반짝이 꼬리. 크기 약 1.5배. 동작 줄이기 설정이면 숨김(기존 그대로).
+function RunningDeer({ x, lead = false, delay = 0 }: { x: number; lead?: boolean; delay?: number }) {
+  const d = `${delay}s`;
   return (
-    <g transform={`translate(${x} ${y})`}>
-      <rect x="0" y="0" width="11" height="10" rx="1" fill={color} />
-      <rect x="4.5" y="0" width="2" height="10" fill={ribbon} />
-      <rect x="0" y="3.5" width="11" height="2" fill={ribbon} />
+    <g transform={`translate(${x} 30)`}>
+      <g className="ruru-deer-bounce" style={{ animationDelay: d }}>
+        {/* 뒷다리(뒤로 박차기) */}
+        <g className="ruru-deer-leg-b" style={{ animationDelay: d }}>
+          <path d="M31 20 L39 31 L42 31" stroke="#6e4422" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <path d="M35 19 L44 28 L47 28" stroke="#7d4e29" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </g>
+        {/* 앞다리(앞으로 뻗기) */}
+        <g className="ruru-deer-leg-a" style={{ animationDelay: d }}>
+          <path d="M13 21 L5 30 L2 29" stroke="#6e4422" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+          <path d="M17 22 L11 32 L8 32" stroke="#7d4e29" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" fill="none" />
+        </g>
+        {/* 꼬리·몸 */}
+        <path d="M37 13 Q43 9 42 15" fill="#f4e6d2" />
+        <ellipse cx="24" cy="16" rx="15" ry="7.5" fill="#a8703f" transform="rotate(-8 24 16)" />
+        <ellipse cx="25" cy="19" rx="10" ry="3.4" fill="#d9b48a" transform="rotate(-8 25 19)" />
+        {/* 목·머리 */}
+        <path d="M11 13 Q7 6 8 1 L14 2 Q15 8 17 11 Z" fill="#a8703f" />
+        <ellipse cx="7" cy="1" rx="6.5" ry="4.6" fill="#a8703f" transform="rotate(-12 7 1)" />
+        <ellipse cx="1.5" cy="3" rx="3" ry="2.4" fill="#c08a55" />
+        <circle cx="7.6" cy="-0.6" r="1.1" fill="#2b1b10" />
+        <path d="M10 -3 L13 -6" stroke="#8a5a32" strokeWidth="1.6" strokeLinecap="round" />
+        {/* 뿔 */}
+        <path d="M8 -4 L5 -14 M5.6 -11 L1 -15 M6.6 -8 L2.5 -9 M10 -4 L12 -14 M11.6 -11 L16 -15 M11 -8 L15 -8" stroke="#7a4f2b" strokeWidth="1.7" strokeLinecap="round" fill="none" />
+        {/* 코 — 맨 앞은 루돌프 빨간 코 */}
+        {lead ? <circle className="ruru-rudolph-nose" cx="-1.2" cy="2.6" r="3" fill="#ff2b2b" /> : <circle cx="-1" cy="2.6" r="2" fill="#3a2414" />}
+        {/* 마구·방울 */}
+        <path d="M12 9 Q22 16 35 9" stroke="#c0262d" strokeWidth="2.4" fill="none" />
+        <circle cx="23" cy="13.4" r="2" fill="#ffd34d" stroke="#b8860b" strokeWidth="0.6" />
+      </g>
     </g>
   );
 }
 
-/** 전구 줄 위로 가끔(약 40초에 한 번, 14초 동안) 지나가는 작은 산타 썰매 — 루돌프 3마리·선물 가득 */
+function PileGift({ x, y, w, h, color, ribbon }: { x: number; y: number; w: number; h: number; color: string; ribbon: string }) {
+  return (
+    <g transform={`translate(${x} ${y})`}>
+      <rect x="0" y="0" width={w} height={h} rx="1.4" fill={color} stroke="rgba(0,0,0,0.18)" strokeWidth="0.6" />
+      <rect x={w / 2 - 1.2} y="0" width="2.4" height={h} fill={ribbon} />
+      <rect x="0" y={h / 2 - 1.2} width={w} height="2.4" fill={ribbon} />
+      <path d={`M${w / 2} 0 q-4 -5 -6 -1 q2 2 6 1 q4 -5 6 -1 q-2 2 -6 1`} fill={ribbon} />
+    </g>
+  );
+}
+
 export function LiveXmasSleigh() {
   return (
-    <div aria-hidden="true" data-live-xmas-sleigh style={{ position: "absolute", left: 0, right: 0, top: -38, height: 32, pointerEvents: "none", overflow: "hidden" }}>
-      <div className="ruru-live-sleigh-run" style={{ position: "absolute", top: 0, height: 32 }}>
-        <svg className="ruru-live-sleigh-bob" width="66" height="32" viewBox="-2 -22 192 98" style={{ display: "block", overflow: "visible", filter: "drop-shadow(0 1px 1px rgba(0,0,0,0.35))" }}>
-          <Reindeer x={0} />
-          <circle cx={2} cy={44} r={2.6} fill="#ff3b3b" />
-          <Reindeer x={40} />
-          <Reindeer x={80} />
-          <path d="M34 52 L44 52 M74 52 L84 52 M114 52 L128 56" stroke="#ffd34d" strokeWidth="1.4" />
-          <SmallGift x={162} y={40} color="#2f7d4f" ribbon="#ffd34d" />
-          <SmallGift x={172} y={44} color="#ffd34d" ribbon="#c0262d" />
-          <SmallGift x={164} y={30} color="#4aa3ff" ribbon="#ffffff" />
-          <Santa x={124} />
+    <div aria-hidden="true" data-live-xmas-sleigh style={{ position: "absolute", left: 0, right: 0, top: -50, height: 46, pointerEvents: "none", overflow: "hidden" }}>
+      <div className="ruru-live-sleigh-run" style={{ position: "absolute", top: 0, height: 46 }}>
+        <svg width="118" height="46" viewBox="-8 -32 286 112" style={{ display: "block", overflow: "visible", filter: "drop-shadow(0 1px 1.5px rgba(0,0,0,0.45))" }}>
+          {/* 고삐 */}
+          <path d="M14 34 Q60 44 104 34 Q130 30 150 44" stroke="#ffd34d" strokeWidth="1.3" fill="none" />
+          <path d="M58 34 Q90 40 150 46" stroke="#ffd34d" strokeWidth="1.1" fill="none" opacity="0.8" />
+          <RunningDeer x={0} lead delay={0} />
+          <RunningDeer x={46} delay={-0.11} />
+          <RunningDeer x={92} delay={-0.22} />
+          {/* 선물 더미(썰매 뒤로 수북) */}
+          <g>
+            <PileGift x={186} y={14} w={20} h={16} color="#2f7d4f" ribbon="#ffd34d" />
+            <PileGift x={204} y={18} w={18} h={14} color="#4aa3ff" ribbon="#ffffff" />
+            <PileGift x={190} y={-2} w={16} h={16} color="#ffd34d" ribbon="#c0262d" />
+            <PileGift x={205} y={2} w={17} h={16} color="#e0457b" ribbon="#ffd34d" />
+            <PileGift x={196} y={-16} w={15} h={14} color="#9b59d0" ribbon="#ffffff" />
+            <PileGift x={210} y={-12} w={13} h={14} color="#2f7d4f" ribbon="#ff5a5a" />
+            <PileGift x={203} y={-27} w={12} h={11} color="#ff5a5a" ribbon="#ffd34d" />
+            <path d="M176 30 Q170 4 186 2 Q196 14 190 32 Z" fill="#8a5428" />
+            <path d="M178 6 Q184 0 188 6" stroke="#5a3418" strokeWidth="1.5" fill="none" />
+          </g>
+          {/* 썰매 */}
+          <path d="M144 58 Q148 68 162 68 L226 68 Q236 68 238 58" stroke="#ffd34d" strokeWidth="2.8" fill="none" strokeLinecap="round" />
+          <path d="M150 58 L150 66 M220 58 L220 66" stroke="#ffd34d" strokeWidth="2" />
+          <path d="M146 34 Q144 30 150 30 L222 30 Q232 30 232 40 L232 52 Q232 58 226 58 L156 58 Q146 58 146 48 Z" fill="#c0262d" />
+          <path d="M146 40 L232 40" stroke="#ffd34d" strokeWidth="2" />
+          <path d="M146 34 Q138 30 140 24 Q144 22 146 28" fill="#c0262d" stroke="#ffd34d" strokeWidth="1.4" />
+          {/* 산타 */}
+          <g transform="translate(152 0)">
+            <rect x="4" y="12" width="22" height="20" rx="8" fill="#d8312f" />
+            <rect x="4" y="22" width="22" height="3.4" fill="#2b2b2b" />
+            <rect x="13" y="22" width="4" height="3.4" fill="#ffd34d" />
+            <circle cx="15" cy="6" r="8" fill="#f3c8a8" />
+            <path d="M7 7 Q15 22 23 7 Q20 14 15 14 Q10 14 7 7" fill="#ffffff" />
+            <path d="M6 2 Q15 -16 26 0 Z" fill="#d8312f" />
+            <rect x="5" y="0.5" width="21" height="4" rx="2" fill="#ffffff" />
+            <circle cx="27" cy="-6" r="3" fill="#ffffff" />
+            <circle cx="12" cy="5" r="1" fill="#2b1b10" />
+            <circle cx="18" cy="5" r="1" fill="#2b1b10" />
+            <circle cx="10" cy="8.5" r="1.6" fill="#f29a9a" opacity="0.7" />
+            {/* 손 흔드는 팔 */}
+            <g className="ruru-santa-wave">
+              <path d="M5 16 Q-3 10 -4 2" stroke="#d8312f" strokeWidth="5" strokeLinecap="round" fill="none" />
+              <circle cx="-4" cy="1" r="3" fill="#ffffff" />
+            </g>
+          </g>
+          {/* 반짝이 꼬리 */}
+          <g className="ruru-sleigh-sparkle">
+            <path d="M246 44 L262 44 M244 52 L268 52 M248 60 L258 60" stroke="#ffffff" strokeWidth="1.8" strokeLinecap="round" opacity="0.85" />
+            <path d="M266 34 l2 4 l4 2 l-4 2 l-2 4 l-2 -4 l-4 -2 l4 -2 z" fill="#ffe680" />
+            <path d="M274 52 l1.4 2.8 l2.8 1.4 l-2.8 1.4 l-1.4 2.8 l-1.4 -2.8 l-2.8 -1.4 l2.8 -1.4 z" fill="#ffffff" />
+          </g>
         </svg>
       </div>
     </div>
