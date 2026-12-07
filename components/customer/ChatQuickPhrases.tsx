@@ -175,7 +175,7 @@ export default function ChatQuickPhrases({ onSendSite, onNotice, right, onOpenCh
               {editing.map((p, i) => (
                 <div key={i} style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                   <span style={{ width: "20px", flexShrink: 0, textAlign: "center", fontSize: "13px", fontWeight: 700, color: "#707072" }}>{i + 1}</span>
-                  <textarea data-live-chat-input value={p} maxLength={QUICK_PHRASE_MAX_LEN} rows={p.length > 40 ? 3 : 1} autoFocus={i === editing.length - 1 && !p} placeholder="예: 루루스펙 159cm/48kg" aria-label={`${i + 1}번 말`}
+                  <textarea data-live-chat-input value={p} maxLength={QUICK_PHRASE_MAX_LEN} rows={Math.min(6, Math.max(1, Math.ceil(Array.from(p).length / 22) + (p.match(/\n/g) || []).length))} autoFocus={i === editing.length - 1 && !p} placeholder="예: 루루스펙 159cm/48kg" aria-label={`${i + 1}번 말`}
                     onChange={(e) => setEditing((list) => list ? list.map((v, k) => k === i ? e.target.value : v) : list)}
                     onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void save(); } }}
                     style={{ flex: 1, minWidth: 0, minHeight: "44px", padding: "11px 12px", resize: "vertical", lineHeight: 1.4, border: "1px solid #E5E5E5", borderRadius: "8px", fontSize: "16px", fontFamily: "inherit", color: "#111111", background: "#FFFFFF", outline: "none", boxSizing: "border-box" }} />
