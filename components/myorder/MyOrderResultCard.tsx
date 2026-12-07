@@ -7,6 +7,7 @@
 import { formatMyOrderDateTime } from "@/components/myorder/myOrderDateFormat";
 import { useCustomerUiStage } from "@/lib/useCustomerUiStage";
 import { myOrderChipView } from "@/lib/customerOrderStatusView";
+import { onBandLinkClick } from "@/lib/bandAppLink";
 
 type MyOrderResultCardProps = {
   order: any;
@@ -194,6 +195,7 @@ export default function MyOrderResultCard({
             href="https://band.us/@ruru8249"
             target="_blank"
             rel="noreferrer"
+            onClick={(e) => onBandLinkClick(e)}
             className={v2 ? "mt-2 flex min-h-[44px] items-center justify-center rounded-full border border-[#CACACB] bg-white px-3 text-[15px] font-semibold text-[#111111] transition active:scale-[0.97]" : "mt-2 flex min-h-[38px] items-center justify-center rounded-[14px] bg-white px-3 py-2 text-[12px] font-black tracking-[-0.04em] text-blue-700 ring-1 ring-blue-100 transition active:scale-[0.98]"}
           >
             밴드에서 송장조회

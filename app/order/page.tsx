@@ -158,6 +158,7 @@ import { CUSTOMER_ORDER_FILTERS, cleanCustomerOptionValue, customerFilterMatches
 import PromoPopup from "@/components/customer/PromoPopup";
 import { PROMO_POPUP_KEY, PROMO_POPUP_LEGACY_KEY, parsePromoPopup, type PromoPopupConfig } from "@/lib/promoPopup";
 import SubscribeAskBlock from "@/components/customer/SubscribeAskBlock";
+import { onBandLinkClick } from "@/lib/bandAppLink";
 import SubscribeFreeShipCard from "@/components/customer/SubscribeFreeShipCard";
 import { pickShipCreditRow } from "@/lib/subscribeShipCredit";
 import { DEFAULT_SUBSCRIBE_FREE_SHIP, SUBSCRIBE_FREE_SHIP_KEY, SUBSCRIBE_GROUP_LABEL, applySubscribeWaiver, isSubscribeFreeShipActive, parseSubscribeFreeShip, subscribeChannelList, type SubscribeFreeShipConfig } from "@/lib/subscribeFreeShip";
@@ -1937,17 +1938,10 @@ export default function OrderPage() {
   const [popupBandUrl, setPopupBandUrl] = useState("https://band.us/@ruru8249");
   // [2026-08-31 사장님 지시] 밴드 링크는 앱으로 열리게 — 안드로이드는 intent://(밴드 앱 있으면 앱, 없으면 웹 폴백),
   //   아이폰은 band.us 유니버설 링크가 설치된 앱을 연다(없으면 웹). 실패 시엔 기본 링크 동작 유지.
+  // [2026-12-08] 카톡 안·아이폰까지 밴드 앱으로 — lib/bandAppLink 한 곳
   const openBandInApp = (e: React.MouseEvent<HTMLAnchorElement>) => {
-    try {
-      const url = String(popupBandUrl || "");
-      if (!url) return;
-      const ua = String(navigator.userAgent || "");
-      if (/android/i.test(ua)) {
-        e.preventDefault();
-        const rest = url.replace(/^https?:\/\//, "");
-        window.location.href = `intent://${rest}#Intent;scheme=https;package=com.nhn.android.band;S.browser_fallback_url=${encodeURIComponent(url)};end`;
-      }
-    } catch { /* 기본 링크 동작 유지 */ }
+    const url = String(popupBandUrl || "");
+    if (url) onBandLinkClick(e, url);
   };
   const [popupOpen, setPopupOpen] = useState(false);
   // [2026-11-01] 안내 팝업(유튜브 채널 변경 등) — settings promo_popup_v1(lib/promoPopup). 설정을 못 읽으면 null = 안 뜸.
@@ -10838,7 +10832,7 @@ export default function OrderPage() {
                   { href: "https://band.us/@ruru8249", icon: "🎵", label: "밴드 (택배 송장 확인)" },
                   { href: "https://www.instagram.com/ruru8249_?igsh=MXR3Z2xnYmI1cG0ybQ==", icon: "📷", label: "인스타그램" },
                 ] as const).map((link) => (
-                  <a key={link.href} href={link.href} target="_blank" rel="noreferrer" style={{ display: "flex", width: "100%", alignItems: "center", justifyContent: "center", gap: "10px", padding: "13px 12px", borderRadius: "12px", background: "#F5F5F5", textDecoration: "none" }}>
+                  <a key={link.href} href={link.href} target="_blank" rel="noreferrer" onClick={link.href.includes("band.us") ? (e) => onBandLinkClick(e, link.href) : undefined} style={{ display: "flex", width: "100%", alignItems: "center", justifyContent: "center", gap: "10px", padding: "13px 12px", borderRadius: "12px", background: "#F5F5F5", textDecoration: "none" }}>
                     {/* [2026-11-10 사장님] 각 서비스 색 로고(유튜브 빨강·밴드 초록 b·인스타 무지개) */}
                     <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style={{ display: "block", flexShrink: 0 }}>
                       {link.href.includes("youtube") ? (

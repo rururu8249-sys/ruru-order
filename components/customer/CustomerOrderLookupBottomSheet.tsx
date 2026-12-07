@@ -9,6 +9,7 @@ import CustomerBottomSheet from "@/components/customer/CustomerBottomSheet";
 import { useCustomerStageRestyle } from "@/lib/useCustomerUiStage";
 
 import type { CustomerOrderFilter } from "@/lib/customerOrderStatusView";
+import { onBandLinkClick } from "@/lib/bandAppLink";
 
 // [㊲] /myorder 와 같은 이름: 전체·입금대기·입금확인·출고완료·주문취소
 export type CustomerOrderLookupFilter = "전체" | CustomerOrderFilter;
@@ -151,6 +152,7 @@ export default function CustomerOrderLookupBottomSheet({
               href={BAND_TRACKING_URL}
               target="_blank"
               rel="noreferrer"
+              onClick={(e) => onBandLinkClick(e, BAND_TRACKING_URL)}
               style={{ display: "flex", minHeight: "52px", alignItems: "center", gap: "10px", borderRadius: "14px", border: "1px solid #C8E6C9", background: "#EAF6EA", padding: "8px 12px", textDecoration: "none" }}
             >
               <div style={{ display: "flex", height: "36px", width: "36px", flexShrink: 0, alignItems: "center", justifyContent: "center", borderRadius: "50%", background: "#06C755", fontSize: "18px", fontWeight: 900, color: "#fff", fontFamily: "Arial, sans-serif" }}>b</div>

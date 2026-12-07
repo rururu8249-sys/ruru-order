@@ -3,6 +3,7 @@
 // 사이트 안 주소(/로 시작)는 이 창에서, 나머지는 새 창으로. 표시·이동 전용.
 
 import { detectYoutubeDevice } from "./youtubeChannelLink";
+import { isBandUrl, openBandApp } from "./bandAppLink";
 
 function appPackageFor(host: string): string | null {
   if (/(^|\.)youtube\.com$/.test(host) || host === "youtu.be") return "com.google.android.youtube";
@@ -25,6 +26,11 @@ export function openLinkInApp(url: string): void {
     return;
   }
   const device = detectYoutubeDevice(navigator.userAgent || "", navigator.maxTouchPoints || 0);
+  // [2026-12-08] 밴드는 카톡 안·아이폰까지 밴드 앱으로(lib/bandAppLink)
+  if (isBandUrl(u)) {
+    openBandApp(u);
+    return;
+  }
   const pkg = appPackageFor(parsed.hostname.toLowerCase());
   const rest = u.replace(/^https?:\/\//, "");
   if (pkg && device === "android") {
