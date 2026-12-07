@@ -17,7 +17,7 @@ import { openPaysterRightHalf } from "./AdminLiveCardPayPopup";
 import { paymentStatusDetail, shippingStatusLabel } from "@/lib/orderLabels";
 import BroadcastCalendarPicker, { type BroadcastCalendarItem } from "./BroadcastCalendarPicker";
 import { useLiveOrderShipped } from "./useLiveOrderShipped";
-import { buildCustomerOrderCopyText, buildManyOrderItemsCopyText, buildOrderItemsCopyText, buildPaymentRequestNote, buildPaymentRequestKakao, paymentRequestToast } from "./liveOrderCustomerCopy";
+import { buildCustomerOrderCopyText, buildManyCustomerOrderCopyText, buildManyOrderItemsCopyText, buildOrderItemsCopyText, buildPaymentRequestNote, buildPaymentRequestKakao, paymentRequestToast } from "./liveOrderCustomerCopy";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { useAdminMemoPins } from "./useAdminMemoPins";
 import AdminMemoPin from "./AdminMemoPin";
@@ -656,6 +656,16 @@ export default function LiveOrderTable({
     try {
       await navigator.clipboard.writeText(text);
       showAdminToast(`${order.nickname || order.name} 주문서(상세)가 복사됐어요\n\n카톡 등에 붙여넣기 하세요.`, "success");
+    } catch {
+      showAdminToast("복사에 실패했어요. 한 번 더 눌러주세요.", "error");
+    }
+  };
+  // [2026-12-08] 선택한 여러 주문서 상세를 한 번에(같은 손님 여러 주문서 → 한 덩어리)
+  const copyManyOrdersForCustomer = async (list: LiveOrder[]) => {
+    if (list.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(buildManyCustomerOrderCopyText(list));
+      showAdminToast(list.length === 1 ? `${list[0].nickname || list[0].name} 주문서(상세)가 복사됐어요.` : `주문서 ${list.length}건 상세가 한 번에 복사됐어요.`, "success");
     } catch {
       showAdminToast("복사에 실패했어요. 한 번 더 눌러주세요.", "error");
     }
@@ -1428,6 +1438,14 @@ export default function LiveOrderTable({
               </button>
               <button
                 type="button"
+                onClick={() => void copyManyOrdersForCustomer(workFilteredOrders.filter((o) => selectedOrderIds.has(String(o.id)) && !(o.pickPull && !o.pickPull.whole)))}
+                className="rounded-xl border border-line bg-surface px-3 py-2 text-xs font-black text-ink hover:bg-surface-2"
+                title="선택한 주문서 상세(주문내역·배송지)를 한 번에 복사"
+              >
+                상세 복사
+              </button>
+              <button
+                type="button"
                 onClick={handleMarkShipped}
                 disabled={shippedSaving !== ""}
                 className="rounded-xl border border-info-tx bg-info-bg px-3 py-2 text-xs font-black text-[var(--color-info-tx)] hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
@@ -1781,14 +1799,14 @@ export default function LiveOrderTable({
                       {/* 시각 — 오늘이면 시:분만 */}
                       <div className="whitespace-nowrap px-2 py-2 text-[13px] text-ink-mute tabular-nums">{orderTimeText(order.createdAt || order.submittedAt)}</div>
                       {/* 닉네임 · 이름 */}
-                      <div className="min-w-0 px-2 py-2 text-left">
+                      <div className="relative min-w-0 px-2 py-2 text-left">
                         <button type="button" onClick={() => onSelectOrder(order)} className="max-w-full truncate text-left text-[14px] font-bold text-ink underline-offset-2 hover:underline">
                           {order.isTestOrder ? "[테스트]" : ""}{order.nickname}
                         </button>
                         <AdminMemoPin memos={memosOf(order)} />
                         {order.name ? <div className="truncate text-[12px] text-ink-mute">{order.name}</div> : null}
                         {order.pickPull && !order.pickPull.whole ? null : (
-                        <div className="mt-0.5 hidden flex-wrap gap-1 group-hover:flex group-focus-within:flex">
+                        <div className="absolute right-1 top-1 z-[1] hidden gap-1 rounded-lg bg-surface-2 p-0.5 shadow-sm group-hover:flex group-focus-within:flex">
                           <button
                             type="button"
                             onClick={(e) => { e.stopPropagation(); void copyOrderItemsOnly([order]); }}
