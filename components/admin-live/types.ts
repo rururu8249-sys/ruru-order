@@ -81,6 +81,9 @@ export type LiveOrderItem = {
   pickPulledTarget?: string | null;
   /** [2026-11-01] 구독 인증 무료배송으로 들어온 주문 줄(표시 전용) */
   subscribeFreeShipAt?: string | null;
+  /** [2026-12-08] 구독 본인 응답 — 이 주문서에서 뺀 앞 주문서 배송비 / (앞 주문서 쪽) 돌려준 다음 주문서. 표시 전용 */
+  subscribeShipCreditAmount?: number | null;
+  subscribeShipCreditedTo?: string | null;
 };
 
 /** [2026-10-22] 오늘 주문서에 «가져온 줄만» 묶어 보여주는 가상 묶음 표식. 원래 주문엔 없음(undefined). */

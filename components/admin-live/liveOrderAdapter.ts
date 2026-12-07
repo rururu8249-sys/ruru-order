@@ -277,6 +277,8 @@ function buildItem(row: OrderRow): LiveOrderItem {
     pickPulledBroadcastId: row.pick_pulled_broadcast_id ?? null,
     pickPulledTarget: row.pick_pulled_target ?? null,
     subscribeFreeShipAt: row.subscribe_free_ship_at ?? null,
+    subscribeShipCreditAmount: (row as any).subscribe_ship_credit_amount ?? null,
+    subscribeShipCreditedTo: (row as any).subscribe_ship_credited_to ?? null,
   };
 }
 

@@ -26,6 +26,8 @@ type OrderPriceSummaryBoxProps = {
   /** [2026-11-01] 구독 인증 무료배송 — 빠지기 전 배송비(있으면 지운 선으로 보여 줌). 표시만. */
   shippingWaivedFrom?: number;
   shippingWaivedLabel?: string;
+  /** [2026-12-08] 구독 «본인 응답» — 앞 주문서에서 낸 배송비를 이번 주문서에서 뺀 금액. 표시만(합계는 부모가 계산). */
+  shipCreditAmount?: number;
 };
 
 const won = (value: number) => `${Number(value || 0).toLocaleString()}원`;
@@ -49,6 +51,7 @@ export default function OrderPriceSummaryBox({
   tone,
   shippingWaivedFrom,
   shippingWaivedLabel,
+  shipCreditAmount = 0,
 }: OrderPriceSummaryBoxProps) {
   const v2 = tone === "v2";
   const t = (style: CSSProperties): CSSProperties => (v2 ? (restyleV2(style) as CSSProperties) : style);
@@ -79,6 +82,13 @@ export default function OrderPriceSummaryBox({
         </div>
         {shippingWaivedFrom && shippingWaivedFrom > shippingFee && shippingWaivedLabel ? (
           <div style={{ marginTop: "2px", textAlign: "right", fontSize: "13px", fontWeight: 600, color: "#007D48" }}>{shippingWaivedLabel}</div>
+        ) : null}
+
+        {shipCreditAmount > 0 ? (
+          <div style={t({ ...rowStyle, marginTop: "10px" })}>
+            <span>앞 주문 배송비 돌려받기</span>
+            <span style={{ color: "#007D48", fontWeight: 600 }}>−{won(shipCreditAmount)}</span>
+          </div>
         ) : null}
 
         {paymentMethod === "카드결제" ? (

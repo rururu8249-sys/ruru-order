@@ -320,6 +320,22 @@ function pickPullBadge(order: LiveOrder) {
 
 // [2026-11-01] 구독 인증 무료배송 주문(표시 전용 — 배송비 계산은 손님 화면·서버가 이미 끝냄)
 function subscribeBadge(order: LiveOrder) {
+  // [2026-12-08] 구독 본인 응답 — 앞 주문서 배송비를 이 주문서에서 뺐으면 금액까지 한 배지로 / 앞 주문서 쪽은 회색 «돌려줌»
+  const credit = Math.max(0, ...(order.items || []).map((it) => Number(it.subscribeShipCreditAmount) || 0));
+  if (credit > 0) {
+    return (
+      <span className="inline-flex shrink-0 items-center rounded-full border border-ok-tx bg-ok-bg px-2 py-0.5 text-[11px] font-bold text-ok-tx" title="구독했어요(본인 응답) — 같은 방송 앞 주문서에서 낸 배송비를 이 주문서 금액에서 뺐어요">
+        구독 무배 · 앞 배송비 −{credit.toLocaleString()}
+      </span>
+    );
+  }
+  if ((order.items || []).some((it) => it.subscribeShipCreditedTo)) {
+    return (
+      <span className="inline-flex shrink-0 items-center rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-mute" title="이 주문서 배송비는 같은 방송 다음 주문서에서 돌려줬어요 — 이 주문서를 취소·환불할 때 배송비는 빼고 돌려주세요">
+        배송비 다음 주문서에서 돌려줌
+      </span>
+    );
+  }
   if (!(order.items || []).some((it) => it.subscribeFreeShipAt)) return null;
   return (
     <span className="inline-flex shrink-0 items-center rounded-full border border-ok-tx bg-ok-bg px-2 py-0.5 text-[11px] font-bold text-ok-tx" title="유튜브 구독 인증으로 배송비 무료 적용된 주문 — 캡처는 설정 › 결제·배송 › 구독 인증 무료배송 기록에서">

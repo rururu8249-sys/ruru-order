@@ -157,8 +157,9 @@ import { restyleClassV2, stripDecorativeEmojiV2 } from "@/lib/customerUiV2Restyl
 import { CUSTOMER_ORDER_FILTERS, cleanCustomerOptionValue, customerFilterMatches, orderLookupStatusView } from "@/lib/customerOrderStatusView";
 import PromoPopup from "@/components/customer/PromoPopup";
 import { PROMO_POPUP_KEY, PROMO_POPUP_LEGACY_KEY, parsePromoPopup, type PromoPopupConfig } from "@/lib/promoPopup";
-import SubscribeFreeShipCard from "@/components/customer/SubscribeFreeShipCard";
-import { DEFAULT_SUBSCRIBE_FREE_SHIP, SUBSCRIBE_FREE_SHIP_KEY, SUBSCRIBE_GROUP_LABEL, applySubscribeWaiver, isSubscribeFreeShipActive, parseSubscribeFreeShip, type SubscribeFreeShipConfig } from "@/lib/subscribeFreeShip";
+import SubscribeAskBlock from "@/components/customer/SubscribeAskBlock";
+import { pickShipCreditRow } from "@/lib/subscribeShipCredit";
+import { DEFAULT_SUBSCRIBE_FREE_SHIP, SUBSCRIBE_FREE_SHIP_KEY, SUBSCRIBE_GROUP_LABEL, applySubscribeWaiver, isSubscribeFreeShipActive, parseSubscribeFreeShip, subscribeChannelLabel, type SubscribeFreeShipConfig } from "@/lib/subscribeFreeShip";
 import CartAddFeedbackV2 from "@/components/customer/CartAddFeedbackV2";
 import LiveBadgeCompactV2 from "@/components/customer/LiveBadgeCompactV2";
 // [2026-09-08] 문의 방식·표시용 입금계좌는 설정 › 상점 정보에서 온다(하드코딩 제거). 못 읽으면 예전 값 그대로.
@@ -3420,6 +3421,79 @@ export default function OrderPage() {
   //   서버(app/api/customer-orders/submit/route.ts)와 반드시 같은 함수를 써야 한다.
   //   한쪽만 다르면 손님은 0원을 보내는데 서버가 막아 주문 자체가 실패한다.
   const currentShippingAddressSignature = shippingAddressKey(address, detailAddress);
+  // [2026-12-08 사장님 「캡처 대신 제출 창에서 구독했어요/안 했어요」] 구독 «본인 응답»
+  //   · 주문서 창을 열 때마다 대답을 비운다 → 「안 했어요」 손님은 다음 주문서에서 또 묻는다.
+  //   · 「구독했어요」를 누르면 본인 응답으로 저장(서버) → 그 뒤로는 안 묻고 초록 줄만(지금 캡처 인증 손님과 같음).
+  //   · 같은 방송(합배송 범위)에서 앞 주문서 배송비를 냈으면 그 금액을 이번 주문서에서 뺀다(금액은 서버 미리보기 → 제출 때 서버가 다시 계산).
+  const [subscribeAnswer, setSubscribeAnswer] = useState<"yes" | "no" | null>(null);
+  const [subscribeAnswerSaving, setSubscribeAnswerSaving] = useState(false);
+  const [subscribeAnswerError, setSubscribeAnswerError] = useState("");
+  const [subscribeAskHighlight, setSubscribeAskHighlight] = useState(false);
+  const [shipCreditAmount, setShipCreditAmount] = useState(0);
+  const [shipCreditPotential, setShipCreditPotential] = useState(0);
+  useEffect(() => {
+    if (!orderSheetOpen) return;
+    setSubscribeAnswer(null);
+    setSubscribeAnswerError("");
+    setSubscribeAskHighlight(false);
+  }, [orderSheetOpen]);
+  const subscribeHasPaidWaivableGroup = subscribeConfig.groups.some((g) => paidShippingGroups[g]);
+  const shipCreditPreviewOn = subscribeFreeShipActive && !subscribeStatusLoading && Boolean(subscribeKakaoId)
+    && subscribeHasPaidWaivableGroup && Boolean(currentShippingAddressSignature) && (subscribeWaiverOn || subscribeShouldShow);
+  const shipCreditAssume = !subscribeWaiverOn;
+  useEffect(() => {
+    if (!shipCreditPreviewOn || !orderSheetOpen) {
+      if (!shipCreditPreviewOn) { setShipCreditAmount(0); setShipCreditPotential(0); }
+      return;
+    }
+    let alive = true;
+    void fetch("/api/subscribe-verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ action: "credit", kakao_id: subscribeKakaoId, customer_phone: customerPhone, address, detail_address: detailAddress, assume: shipCreditAssume }),
+    })
+      .then((r) => r.json())
+      .then((j) => {
+        if (!alive) return;
+        const amount = j?.ok === true ? Math.max(0, Math.round(Number(j.amount) || 0)) : 0;
+        if (shipCreditAssume) { setShipCreditPotential(amount); setShipCreditAmount(0); }
+        else { setShipCreditAmount(amount); setShipCreditPotential(0); }
+      })
+      .catch(() => { if (alive) { setShipCreditAmount(0); setShipCreditPotential(0); } });
+    return () => { alive = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shipCreditPreviewOn, shipCreditAssume, orderSheetOpen, subscribeKakaoId, currentShippingAddressSignature, subscribeStatusReload]);
+  const answerSubscribeYes = async () => {
+    if (subscribeAnswerSaving) return;
+    setSubscribeAskHighlight(false);
+    if (!subscribeKakaoId) { setSubscribeAnswerError("카카오 로그인 후 다시 눌러 주세요."); return; }
+    setSubscribeAnswerSaving(true);
+    setSubscribeAnswerError("");
+    try {
+      const res = await fetch("/api/subscribe-verify", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "self", kakao_id: subscribeKakaoId, customer_phone: customerPhone, youtube_nickname: youtubeNickname }),
+      });
+      const j = await res.json().catch(() => null);
+      if (!res.ok || j?.ok !== true) {
+        setSubscribeAnswerError(String(j?.message || "잠시 문제가 생겼어요. 한 번 더 눌러 주세요."));
+        return;
+      }
+      setSubscribeAnswer("yes");
+      onSubscribeVerified();
+    } catch {
+      setSubscribeAnswerError("인터넷 연결을 확인하고 한 번 더 눌러 주세요.");
+    } finally {
+      setSubscribeAnswerSaving(false);
+    }
+  };
+  const answerSubscribeNo = () => {
+    if (subscribeAnswerSaving) return;
+    setSubscribeAnswer("no");
+    setSubscribeAnswerError("");
+    setSubscribeAskHighlight(false);
+  };
   const combineShippingContextRef = useRef("");
   const combineShippingContext = JSON.stringify([
     normalizePhone(customerPhone), currentShippingAddressSignature,
@@ -4215,11 +4289,27 @@ export default function OrderPage() {
     return items.reduce((sum, item) => sum + toNumber(item.qty), 0);
   }, [items]);
 
-  const cardExtraBaseAmount = productAmount + shippingFee;
+  // [2026-12-08] 앞 주문서 배송비 돌려받기 — 배송비 0원인 상품 줄 중 금액이 가장 큰 줄에서 뺀다(서버와 같은 함수·같은 규칙)
+  const shipCreditPlanFor = (targetItems: OrderItem[], paidGroups: boolean | PaidShippingGroups, amount: number) => {
+    const valid = targetItems.filter((item) => item.product_name.trim() || item.color.trim() || item.size.trim() || item.product_price.trim());
+    const chargeable = new Set(getChargeableShippingItems(valid));
+    const rowFees = assignRowShippingFees(
+      valid.map((item) => ({ group: shippingGroupOf(item), chargeable: chargeable.has(item) })),
+      normalizePaidShippingGroups(paidGroups),
+      shippingFeeOfGroup,
+    );
+    return pickShipCreditRow(valid.map((item, i) => (rowFees[i] ? 0 : toNumber(item.product_price) * toNumber(item.qty))), amount);
+  };
+  const shipCreditApplied = subscribeWaiverOn && shipCreditAmount > 0 ? shipCreditPlanFor(items, paidShippingGroups, shipCreditAmount).applied : 0;
+  const shipCreditPotentialApplied = subscribeShouldShow && shipCreditPotential > 0 ? shipCreditPlanFor(items, paidShippingGroups, shipCreditPotential).applied : 0;
+  const subscribeAskVisible = subscribeShouldShow && (subscribePotentialAmount > 0 || shipCreditPotentialApplied > 0);
+  const subscribeAskPending = subscribeAskVisible && subscribeAnswer === null;
+
+  const cardExtraBaseAmount = productAmount + shippingFee - shipCreditApplied;
   const cardExtra = paymentMethod === "카드결제"
     ? Math.round(cardExtraBaseAmount * (cardRateForCustomer / 100))
     : 0;
-  const totalAmount = productAmount + shippingFee + cardExtra;
+  const totalAmount = productAmount + shippingFee - shipCreditApplied + cardExtra;
 
   const selectedPointUseAmount = useMemo(() => {
     const currentPoints = Math.max(0, Number(customerPointBalance || 0));
@@ -5853,11 +5943,15 @@ export default function OrderPage() {
       );
       const appliedShippingFeeBreakdown = calculateShippingFeeBreakdown(validItems, paidShippingGroupsBeforeSubmit);
       const appliedShippingFee = appliedShippingFeeBreakdown.totalShippingFee;
+      // [2026-12-08] 앞 주문서 배송비 돌려받기 — 제출 직전 배송비 기준으로 다시 고른다(서버가 같은 규칙으로 다시 확인)
+      const submitShipCredit = subscribeWaiverOn && shipCreditAmount > 0
+        ? shipCreditPlanFor(validItems, paidShippingGroupsBeforeSubmit, shipCreditAmount)
+        : { index: -1, applied: 0 };
       const appliedCardExtra =
         paymentMethod === "카드결제"
-          ? Math.round((productAmount + appliedShippingFee) * (cardRateForCustomer / 100))
+          ? Math.round((productAmount + appliedShippingFee - submitShipCredit.applied) * (cardRateForCustomer / 100))
           : 0;
-      const appliedTotalAmount = productAmount + appliedShippingFee + appliedCardExtra;
+      const appliedTotalAmount = productAmount + appliedShippingFee - submitShipCredit.applied + appliedCardExtra;
       const markCombineSettings = resolveCurrentCombineShippingSettings(verifiedCombineShippingSettingsRef.current);
 
       assertSubmitShippingContext();
@@ -5889,7 +5983,9 @@ export default function OrderPage() {
         const qty = toNumber(item.qty);
         const price = toNumber(item.product_price);
         const itemTotal = price * qty;
-        const rowShippingFee = rowShippingFees[rowIndex] || 0;
+        const rowShippingFee = rowIndex === submitShipCredit.index && submitShipCredit.applied > 0
+          ? -submitShipCredit.applied
+          : rowShippingFees[rowIndex] || 0;
         const rowCardExtra =
           paymentMethod === "카드결제"
             ? Math.round((itemTotal + rowShippingFee) * (cardRateForCustomer / 100))
@@ -5898,7 +5994,9 @@ export default function OrderPage() {
         return {
           order_group_id: groupId,
           // Only claims the single promotion when shipping was ACTUALLY discounted.
-          ruru_subscribe_waiver_requested: subscribeWaivedAmount > 0,
+          ruru_subscribe_waiver_requested: subscribeWaivedAmount > 0 || submitShipCredit.applied > 0,
+          // [2026-12-08] 앞 주문서 배송비 돌려받기 금액(서버가 다시 계산해 같을 때만 받음)
+          ruru_subscribe_ship_credit: submitShipCredit.applied,
           order_lookup_code: lookupCode,
 
           broadcast_id: broadcast?.id || null,
@@ -6446,7 +6544,8 @@ export default function OrderPage() {
         trackingNumber: (() => { const r = rows.find((o: any) => String(o?.tracking_number || "").trim()); return r ? String((r as any).tracking_number).trim() : ""; })(),
         trackingCompany: (() => { const r = rows.find((o: any) => String(o?.tracking_number || "").trim()); return r ? String((r as any).tracking_company || "").trim() : ""; })(),
         productAmountText: ruruOrderLookupWon(productSubtotal),
-        shippingFeeText: shippingTotal > 0 ? ruruOrderLookupWon(shippingTotal) : "무료",
+        // [2026-12-08] 앞 주문서 배송비를 돌려받은 주문서는 배송비 칸이 −금액 → 「무료 (앞 배송비 −N원)」
+        shippingFeeText: shippingTotal > 0 ? ruruOrderLookupWon(shippingTotal) : shippingTotal < 0 ? `무료 (앞 주문 배송비 −${ruruOrderLookupWon(-shippingTotal)})` : "무료",
         cardExtraText: cardExtraTotal > 0 ? ruruOrderLookupWon(cardExtraTotal) : "",
         pointUsedText: pointUsedTotal > 0 ? `-${ruruOrderLookupWon(pointUsedTotal)}` : "",
         totalAmountText: ruruOrderLookupWon(total),
@@ -7941,19 +8040,7 @@ export default function OrderPage() {
               <span style={{ fontSize: "15px", fontWeight: 700, lineHeight: 1.4 }}>구독 인증 완료 · 이번 주문 배송비 무료</span>
             </div>
           ) : null}
-          {subscribeShouldShow ? (
-            <SubscribeFreeShipCard
-              variant="strip"
-              channelName={subscribeConfig.channelName}
-              exampleUrl={subscribeConfig.exampleUrl}
-              groupsText={subscribeGroupsText}
-              once={subscribeConfig.mode === "once"}
-              verified={subscribeVerified}
-              kakaoId={subscribeKakaoId}
-              onVerified={onSubscribeVerified}
-              onOpenDetail={() => setSubscribeDetailOpen(true)}
-            />
-          ) : null}
+          {/* [2026-12-08 사장님] 첫 화면 「구독 캡처 인증」 띠 삭제 — 구독은 주문서 제출 창에서 「구독했어요/안 했어요」로만 묻는다 */}
           {/* [2026-11-26] 주문 단계 표시(마켓오리진 참고) — 색 시안 미리보기에서만. 지금 어디쯤인지만 보여 줌(누르는 기능 없음) */}
           {/* [VER3 2026-11-26] 손님 기본 테마가 켜진 뒤 단계 표시가 모든 손님에게 보이던 것 → 시안에 없고 사장님 결정 전이라 ?preview 로 직접 고른 브라우저만 */}
           {themePreview && themePickRef.current?.explicit ? (() => {
@@ -7969,32 +8056,6 @@ export default function OrderPage() {
             );
           })() : null}
         </section>
-      ) : null}
-
-      {/* [2026-11-01] 첫 화면 「구독 인증하면 배송비 무료」 한 줄을 누르면 — 주문서 확인과 같은 카드를 창으로 */}
-      {subscribeDetailOpen && subscribeShouldShow ? (
-        <div role="dialog" aria-label="구독 인증 무료배송" onClick={() => setSubscribeDetailOpen(false)} style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(0,0,0,0.5)", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
-          <div onClick={(e) => e.stopPropagation()} style={{ width: "100%", maxWidth: "560px", maxHeight: "90vh", overflowY: "auto", background: "#FFFFFF", borderRadius: "16px 16px 0 0", padding: "16px 16px calc(16px + env(safe-area-inset-bottom))" }}>
-            {/* [08:22 사장님] 맨 아래 「닫기」 대신 오른쪽 위 X — 내려도 늘 보이게(높이 0 칸에 붙여 둠) */}
-            <div style={{ position: "sticky", top: 0, height: 0, zIndex: 1, display: "flex", justifyContent: "flex-end" }}>
-              <button type="button" aria-label="닫기" onClick={() => setSubscribeDetailOpen(false)} style={{ marginTop: "8px", marginRight: "8px", width: "40px", height: "40px", border: "none", borderRadius: "9999px", background: "#F5F5F5", color: "#111111", display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0 }}>
-                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#111111" strokeWidth="2.2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
-              </button>
-            </div>
-            <SubscribeFreeShipCard
-              variant="card"
-              channelName={subscribeConfig.channelName}
-              exampleUrl={subscribeConfig.exampleUrl}
-              groupsText={subscribeGroupsText}
-              once={subscribeConfig.mode === "once"}
-              verified={subscribeVerified}
-              kakaoId={subscribeKakaoId}
-              customerPhone={customerPhone}
-              youtubeNickname={youtubeNickname}
-              onVerified={onSubscribeVerified}
-            />
-          </div>
-        </div>
       ) : null}
 
       {!isAutoLoggedIn && (isEditingCustomerInfo || customerMode === "new") && (
@@ -8947,6 +9008,14 @@ export default function OrderPage() {
                   onClick={() => {
                     // [2026-08-28 P0-1] 확인 체크가 안 되어 있으면 막기만 하지 말고 그 자리로 데려간다.
                     if (submitting || checkingPurchaseConsent || customerBlockStatus.blocked) return;
+                    // [2026-12-08] 구독 여부를 안 골랐으면 그 자리로 데려가 빨간 테두리로 알려 준다
+                    if (subscribeAnswerSaving || (subscribeAnswer === "yes" && subscribeStatusLoading)) return;
+                    if (subscribeAskPending && selectedItemEntries.length > 0) {
+                      setSubscribeAskHighlight(true);
+                      document.querySelector<HTMLElement>('[data-subscribe-ask="true"]')?.scrollIntoView({ behavior: "smooth", block: "center" });
+                      showCustomerNotice("유튜브 구독 여부를 먼저 눌러 주세요.", "warning");
+                      return;
+                    }
                     if (!finalSubmitReady) {
                       const target = document.querySelector<HTMLElement>('[data-final-confirm="true"]');
                       target?.scrollIntoView({ behavior: "smooth", block: "center" });
@@ -8956,30 +9025,27 @@ export default function OrderPage() {
                     void handleSubmitOrderClick();
                   }}
                   disabled={submitting || checkingPurchaseConsent || customerBlockStatus.blocked || (uiS3 && selectedItemEntries.length === 0)}
-                  style={uiS3 ? { width: "100%", height: "52px", padding: "0 16px", background: submitting || checkingPurchaseConsent || customerBlockStatus.blocked || !finalSubmitReady || selectedItemEntries.length === 0 ? "#E5E5E5" : "#111111", color: submitting || checkingPurchaseConsent || customerBlockStatus.blocked || !finalSubmitReady || selectedItemEntries.length === 0 ? "#707072" : "#FFFFFF", border: "none", borderRadius: "9999px", fontSize: "16px", fontWeight: 600, cursor: submitting || checkingPurchaseConsent || customerBlockStatus.blocked ? "not-allowed" : "pointer" } : { width: "100%", padding: "14px", background: submitting || checkingPurchaseConsent || customerBlockStatus.blocked || !finalSubmitReady ? "#cbd5e1" : "#7A1E47", color: "#fff", border: "none", borderRadius: "12px", fontSize: "15px", fontWeight: 700, cursor: submitting || checkingPurchaseConsent || customerBlockStatus.blocked ? "default" : "pointer" }}
+                  style={uiS3 ? { width: "100%", height: "52px", padding: "0 16px", background: submitting || checkingPurchaseConsent || customerBlockStatus.blocked || !finalSubmitReady || subscribeAskPending || selectedItemEntries.length === 0 ? "#E5E5E5" : "#111111", color: submitting || checkingPurchaseConsent || customerBlockStatus.blocked || !finalSubmitReady || subscribeAskPending || selectedItemEntries.length === 0 ? "#707072" : "#FFFFFF", border: "none", borderRadius: "9999px", fontSize: "16px", fontWeight: 600, cursor: submitting || checkingPurchaseConsent || customerBlockStatus.blocked ? "not-allowed" : "pointer" } : { width: "100%", padding: "14px", background: submitting || checkingPurchaseConsent || customerBlockStatus.blocked || !finalSubmitReady || subscribeAskPending ? "#cbd5e1" : "#7A1E47", color: "#fff", border: "none", borderRadius: "12px", fontSize: "15px", fontWeight: 700, cursor: submitting || checkingPurchaseConsent || customerBlockStatus.blocked ? "default" : "pointer" }}
                 >
-                  {customerBlockStatus.blocked ? "주문 제한됨" : submitting ? "제출 중..." : checkingPurchaseConsent ? "구매 조건 확인 중..." : uiS3 && selectedItemEntries.length === 0 ? "상품을 담아 주세요" : `${won(finalPaymentAmount)} · 주문서 제출`}
+                  {customerBlockStatus.blocked ? "주문 제한됨" : submitting ? "제출 중..." : checkingPurchaseConsent ? "구매 조건 확인 중..." : uiS3 && selectedItemEntries.length === 0 ? "상품을 담아 주세요" : subscribeAnswerSaving ? "구독 확인 중..." : subscribeAskPending ? "위에서 구독 여부를 눌러 주세요" : `${won(finalPaymentAmount)} · 주문서 제출`}
                 </button>
               </>
             )}
           >
                 {/* [2026-11-02 사장님 「구독인증이 안 보여 — 놓치고 어제 주문도 깎아 달라」] 구독 인증 카드를 주문서 맨 위(받는 곳 위)로 — 스크롤 안 해도 보이게 */}
-                {subscribeShouldShow && selectedItemEntries.length > 0 ? (
+                {subscribeAskVisible && selectedItemEntries.length > 0 ? (
                   <div style={{ padding: "16px 16px 0" }}>
-                    <SubscribeFreeShipCard
-                      variant="card"
-                      channelName={subscribeConfig.channelName}
-                      exampleUrl={subscribeConfig.exampleUrl}
-                      groupsText={subscribeGroupsText}
-                      once={subscribeConfig.mode === "once"}
-                      verified={subscribeVerified}
-                      waivedAmount={subscribeWaivedAmount}
-                      potentialAmount={subscribePotentialAmount}
-                      collapsible
-                      kakaoId={subscribeKakaoId}
-                      customerPhone={customerPhone}
-                      youtubeNickname={youtubeNickname}
-                      onVerified={onSubscribeVerified}
+                    <SubscribeAskBlock
+                      channelLabel={subscribeChannelLabel(subscribeConfig.channelName)}
+                      saveAmount={subscribePotentialAmount + shipCreditPotentialApplied}
+                      shippingFee={shippingFee}
+                      creditAmount={shipCreditPotentialApplied}
+                      answer={subscribeAnswer}
+                      saving={subscribeAnswerSaving}
+                      error={subscribeAnswerError}
+                      highlight={subscribeAskHighlight}
+                      onYes={() => { void answerSubscribeYes(); }}
+                      onNo={answerSubscribeNo}
                     />
                   </div>
                 ) : null}
@@ -8989,8 +9055,12 @@ export default function OrderPage() {
                     <div role="status" style={{ display: "flex", gap: "10px", alignItems: "flex-start", background: "#E6F4EC", border: "1.5px solid #007D48", borderRadius: "12px", padding: "12px 14px", color: "#007D48", lineHeight: 1.45, wordBreak: "keep-all" }}>
                       <span aria-hidden="true" style={{ flexShrink: 0, width: "26px", height: "26px", borderRadius: "50%", background: "#007D48", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "15px", fontWeight: 800 }}>✓</span>
                       <span style={{ minWidth: 0 }}>
-                        <span style={{ display: "block", fontSize: "16px", fontWeight: 700 }}>구독 인증 완료 · 배송비 {subscribeWaivedAmount > 0 ? `${subscribeWaivedAmount.toLocaleString()}원 ` : ""}무료</span>
-                        <span style={{ display: "block", marginTop: "2px", fontSize: "13px", fontWeight: 500, color: "#1F5C3F" }}>이 주문서를 제출하면 무료배송이 적용돼요{subscribeOnce ? " (1회)" : ""}</span>
+                        <span style={{ display: "block", fontSize: "16px", fontWeight: 700 }}>구독 확인 · 배송비 {subscribeWaivedAmount > 0 ? `${subscribeWaivedAmount.toLocaleString()}원 ` : ""}무료</span>
+                        <span style={{ display: "block", marginTop: "2px", fontSize: "13px", fontWeight: 500, color: "#1F5C3F" }}>
+                          {shipCreditApplied > 0
+                            ? `앞 주문서 배송비 ${shipCreditApplied.toLocaleString()}원도 이번 주문에서 빼 드려요`
+                            : `이 주문서를 제출하면 무료배송이 적용돼요${subscribeOnce ? " (1회)" : ""}`}
+                        </span>
                       </span>
                     </div>
                   </div>
@@ -9309,7 +9379,8 @@ export default function OrderPage() {
                   productAmount={productAmount}
                   shippingFee={shippingFee}
                   shippingWaivedFrom={subscribeWaivedAmount > 0 ? shippingFeeBeforeSubscribe : undefined}
-                  shippingWaivedLabel="구독 인증 무료배송"
+                  shippingWaivedLabel="구독 무료배송"
+                  shipCreditAmount={shipCreditApplied}
                   cardExtra={cardExtra}
                   totalAmount={totalAmount}
                   paymentMethod={paymentMethod === "카드결제" ? "카드결제" : "무통장입금"}

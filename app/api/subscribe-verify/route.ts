@@ -15,6 +15,7 @@ import {
   readSubscribeBenefitStatus,
   resolveSubscribeBenefitWindow,
 } from "@/lib/subscribeFreeShipServer";
+import { loadSubscribeShipCredit } from "@/lib/subscribeShipCreditServer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -49,6 +50,19 @@ export async function POST(request: NextRequest) {
     if (!kakaoId) return fail("카카오 로그인 후 올려 주세요.");
     const supabase = db();
 
+    // [2026-12-08] 앞 주문서 배송비 돌려받기 미리보기(표시용 — 실제 금액은 주문 제출 서버가 같은 함수로 다시 계산).
+    //   주소는 개인정보라 주소창(URL)이 아니라 POST 본문으로만 받는다. 금액·앞 주문서 개수만 돌려준다.
+    if (body?.action === "credit") {
+      const credit = await loadSubscribeShipCredit(supabase, {
+        kakaoId,
+        phone: String(body?.customer_phone || ""),
+        address: String(body?.address || ""),
+        detailAddress: String(body?.detail_address || ""),
+        assumeSubscribed: body?.assume === true,
+      });
+      return NextResponse.json({ ok: true, amount: credit.amount, count: credit.sources.length });
+    }
+
     const config = await readSubscribeFreeShipConfig(supabase);
     if (!isSubscribeFreeShipActive(config)) return fail("지금은 구독 인증 무료배송 시간이 아니에요.");
     // [2026-11-23 사장님] 수동으로 무배 처리된 손님(redemptions)이 나중에 캡처를 올려도 «새 인증»이 되지 않게
@@ -64,6 +78,31 @@ export async function POST(request: NextRequest) {
     const { data: canceledHistory } = await supabase.from("subscribe_verifications")
       .select("id").eq("kakao_id", kakaoId).eq("status", "canceled").limit(1);
     if (canceledHistory?.length) return fail("이전에 인증한 계정입니다. 인증 상태 변경은 고객센터로 문의해 주세요.");
+
+    // [2026-12-08 사장님 「캡처 올리기 어려워하는 손님이 많다」] 주문서 제출 창의 「구독했어요」 버튼 = 본인 응답.
+    //   캡처 없이 «통과» 기록을 남긴다(관리자 목록에 「본인 응답」으로 보임). 배송비는 주문 제출 서버가 이 기록으로 다시 판단.
+    if (body?.mode === "self") {
+      const selfPhone = String(body?.customer_phone || "").replace(/[^0-9]/g, "").slice(0, 11) || null;
+      const selfNickname = String(body?.youtube_nickname || "").trim().slice(0, 60) || null;
+      const selfWindow = await resolveSubscribeBenefitWindow(supabase);
+      const { error: selfError } = await supabase.from("subscribe_verifications").insert({
+        kakao_id: kakaoId,
+        customer_phone: selfPhone,
+        youtube_nickname: selfNickname,
+        channel_name: config.channelName,
+        status: "verified",
+        reason: null,
+        ai_note: "본인 응답(주문서에서 「구독했어요」)",
+        image_path: null,
+        image_hash: null,
+        benefit_window_start_at: selfWindow.startAt,
+        benefit_window_end_at: selfWindow.endAt,
+        benefit_broadcast_id: selfWindow.broadcastId,
+      });
+      if (selfError) return fail("잠시 문제가 생겼어요. 다시 눌러 주세요.", 500);
+      const selfStatus = await readSubscribeBenefitStatus(supabase, kakaoId);
+      return NextResponse.json({ ok: true, ...selfStatus, reason: "" });
+    }
 
     const since = new Date(Date.now() - 24 * 3600_000).toISOString();
     const { count } = await supabase

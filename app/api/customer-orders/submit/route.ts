@@ -9,6 +9,8 @@ import { buildYoutubeOrderAnnouncementMessages } from "@/lib/orderYoutubeAnnounc
 import { buildCartHoldSnapshotItem, missingCartHoldRows } from "@/lib/cartHoldDetail";
 import { koreanPhoneVariants } from "@/lib/order/phone";
 import { activeSubscribeWaiverFor } from "@/lib/subscribeFreeShipServer";
+import { SHIP_CREDIT_TABLE, loadSubscribeShipCredit } from "@/lib/subscribeShipCreditServer";
+import { readShipCreditRequest, shipCreditMatches } from "@/lib/subscribeShipCredit";
 import { COMBINE_SHIPPING_SETTING_KEYS, getKoreaTodayCombineWindow, isCombineShippingActiveNow, parseCombineShippingSettings } from "@/lib/admin-v2/combineShipping";
 import { shippingAddressKey } from "@/lib/shippingAddressKey";
 import {
@@ -445,6 +447,77 @@ function resolveSubmitShippingGroup(value: unknown, overseasFeeOn = false): Ship
   return resolveShippingGroup(value, overseasFeeOn && hasOverseasBadge(value));
 }
 
+// ───────── [2026-12-08] 구독 «본인 응답» 앞 주문서 배송비 돌려받기 ─────────
+//   손님 화면: 금액이 가장 큰 상품 줄 하나의 배송비 칸에 −금액(줄 금액 = 상품 + (−금액) + 카드추가).
+//   서버: loadSubscribeShipCredit 로 다시 계산 → 줄 위치·금액이 «정확히 같을 때만» 통과. 다르면 막고 새로고침 안내.
+//   돌려준 기록(subscribe_ship_credits, 앞 주문서 기본키)은 주문 저장 «전에» 잡아 두 주문서가 같은 배송비를 동시에 못 가져가게 하고,
+//   주문 저장이 실패하면 지운다. 표가 없으면(SQL 실행 전) 계산이 0원이라 −금액 주문서는 막힌다(배송비는 그대로 받는 쪽).
+type SubscribeShipCreditPlan = { groupId: string; kakaoId: string; applied: number; bySource: Record<string, number>; sources: string[]; reserved: boolean } | null;
+const SHIP_CREDIT_STALE = "배송비가 바뀌었어요. 새로고침 후 다시 제출해 주세요.";
+
+async function verifySubscribeShipCredit(
+  supabase: any,
+  orderRows: AnyRow[],
+  ctx: { kakaoId: string; phone: string; automation: boolean; promoClaimed: boolean },
+): Promise<SubscribeShipCreditPlan> {
+  const request = readShipCreditRequest(orderRows);
+  if (request === null) return null;
+  if (request === "invalid" || ctx.automation || !ctx.kakaoId || !ctx.promoClaimed) throw new Error(SHIP_CREDIT_STALE);
+  const groupId = text(firstOrderValue(orderRows, "order_group_id"));
+  if (!groupId) throw new Error(SHIP_CREDIT_STALE);
+  const credit = await loadSubscribeShipCredit(supabase, {
+    kakaoId: ctx.kakaoId,
+    phone: ctx.phone,
+    address: text(firstOrderValue(orderRows, "address")),
+    detailAddress: text(firstOrderValue(orderRows, "detail_address")),
+    excludeGroupId: groupId,
+  });
+  if (!shipCreditMatches(orderRows, request, credit.amount)) throw new Error(SHIP_CREDIT_STALE);
+  return { groupId, kakaoId: ctx.kakaoId, applied: request.requested, bySource: credit.bySource, sources: credit.sources, reserved: false };
+}
+
+async function reserveSubscribeShipCredit(supabase: any, plan: SubscribeShipCreditPlan): Promise<void> {
+  if (!plan) return;
+  const { error } = await supabase.from(SHIP_CREDIT_TABLE).insert(plan.sources.map((source) => ({
+    source_order_group_id: source,
+    credited_order_group_id: plan.groupId,
+    kakao_id: plan.kakaoId,
+    amount: Math.max(1, Math.round(plan.bySource[source] || 0)),
+  })));
+  if (error) {
+    // 같은 주문서를 다시 보낸 경우(이미 이 주문서 앞으로 잡혀 있음)는 통과 — 지우지 않는다(reserved=false).
+    const { data: held, error: heldError } = await supabase.from(SHIP_CREDIT_TABLE)
+      .select("source_order_group_id, credited_order_group_id").in("source_order_group_id", plan.sources);
+    const mine = !heldError && Array.isArray(held) && held.length === plan.sources.length
+      && held.every((r: any) => String(r?.credited_order_group_id || "") === plan.groupId);
+    if (!mine) throw new Error(SHIP_CREDIT_STALE); // 다른 주문서가 먼저 돌려받음(기본키 충돌) 등
+    return;
+  }
+  plan.reserved = true;
+}
+
+async function releaseSubscribeShipCredit(supabase: any, plan: SubscribeShipCreditPlan): Promise<void> {
+  if (!plan?.reserved) return;
+  const { error } = await supabase.from(SHIP_CREDIT_TABLE).delete().eq("credited_order_group_id", plan.groupId);
+  if (error) console.warn("구독 배송비 돌려받기 기록 되돌리기 실패:", error.message);
+  else plan.reserved = false;
+}
+
+async function markSubscribeShipCredit(supabase: any, plan: SubscribeShipCreditPlan): Promise<void> {
+  if (!plan) return;
+  // 관리자 화면 표시용 칸만(금액·상태 무변경). 실패해도 주문은 정상.
+  const { error } = await supabase.from("orders")
+    .update({ subscribe_ship_credit_amount: plan.applied, subscribe_ship_credit_from: plan.sources.join(",") })
+    .eq("order_group_id", plan.groupId);
+  if (error) console.warn("구독 배송비 돌려받기 표시 실패(주문은 정상):", error.message);
+  if (plan.sources.length) {
+    const { error: sourceError } = await supabase.from("orders")
+      .update({ subscribe_ship_credited_to: plan.groupId })
+      .in("order_group_id", plan.sources);
+    if (sourceError) console.warn("앞 주문서 돌려줌 표시 실패(주문은 정상):", sourceError.message);
+  }
+}
+
 async function assertShippingFeeNotSkipped(
   supabase: any,
   orderRows: AnyRow[],
@@ -859,6 +932,9 @@ export async function POST(request: NextRequest) {
       throw new Error("구독 인증 무료배송은 1회만 사용할 수 있습니다. 새로고침 후 배송비를 확인해 주세요.");
     }
 
+    // [2026-12-08] 구독 «본인 응답» 앞 주문서 배송비 돌려받기 — 손님이 보낸 −금액을 서버가 같은 함수로 다시 계산해 «똑같을 때만» 받는다.
+    const shipCredit = await verifySubscribeShipCredit(supabase, orderRows, { kakaoId, phone, automation: Boolean(automation), promoClaimed });
+
     // 개인당 구매제한 차단(돈/재고/포인트 RPC 무변경 — RPC 호출 전 검증만)
     //   카톡 계정(kakao_id) 기준 누적 → 전화번호 바꿔도 제한 우회 불가
     await assertDirectInputAllowed(supabase, orderRows);
@@ -890,6 +966,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ...(data as Record<string, unknown>), customerOrderSegment: assigned.customerOrderSegment, bankAccount: assigned.bankAccount });
     }
 
+    await reserveSubscribeShipCredit(supabase, shipCredit);
     const { data, error } = await supabase.rpc("submit_customer_order_with_bank_routing", {
       p_order_rows: normalizedSubmit.orderRows,
       p_point_use_amount: pointUseAmount,
@@ -901,6 +978,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (error) {
+      await releaseSubscribeShipCredit(supabase, shipCredit);
       throw new Error(error.message || "주문 저장 실패");
     }
 
@@ -913,6 +991,7 @@ export async function POST(request: NextRequest) {
     }
 
     const assignedBank = parseOrderBankRoutingResult(data);
+    await markSubscribeShipCredit(supabase, shipCredit);
 
     // 받는사람(배송) 저장 — 주문 RPC 무변경. 제출 직후 order_group_id로만 보강.
     // 입금/정산/포인트와 무관(주문자 customer_name/phone은 그대로). 실패해도 주문은 성공 유지.
