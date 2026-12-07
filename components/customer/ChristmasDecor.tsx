@@ -278,8 +278,8 @@ function PileGift({ x, y, w, h, color, ribbon }: { x: number; y: number; w: numb
 }
 
 const SLEIGH_CSS = `
-[data-live-xmas-sleigh] .ruru-sleigh-run2 { left: 100%; animation: ruruSleighRun2 40s linear 4s infinite; }
-@keyframes ruruSleighRun2 { 0% { left: 100%; } 35% { left: -140px; } 100% { left: -140px; } }
+[data-live-xmas-sleigh] .ruru-sleigh-run2 { left: 100%; animation: ruruSleighRun2 60s linear 8s infinite; }
+@keyframes ruruSleighRun2 { 0% { left: 100%; } 23% { left: -140px; } 100% { left: -140px; } }
 [data-live-xmas-sleigh] .ruru-deer-bounce { animation: ruruDeerBounce2 .3s ease-in-out infinite alternate; }
 @keyframes ruruDeerBounce2 { from { transform: translateY(1px) rotate(2deg); } to { transform: translateY(-6px) rotate(-4deg); } }
 [data-live-xmas-sleigh] .ruru-deer-leg-a, [data-live-xmas-sleigh] .ruru-deer-leg-b { transform-box: fill-box; animation: ruruDeerLegA2 .3s ease-in-out infinite alternate; }
@@ -297,6 +297,8 @@ const SLEIGH_CSS = `
 @media (prefers-reduced-motion: reduce) { [data-live-xmas-sleigh] { display: none; } }
 `;
 
+// [2026-12-08 08:38 사장님 「부담 없는 시간 텀」] 1분에 한 번, 약 14초 지나가고 46초 쉼(첫 등장은 들어온 지 8초 뒤).
+//   방송 영상·상품이 주인공이라 장식은 «가끔 눈에 띄는» 정도 — 화면의 77%는 비어 있음.
 export function LiveXmasSleigh() {
   return (
     <div aria-hidden="true" data-live-xmas-sleigh style={{ position: "absolute", left: 0, right: 0, top: -50, height: 46, pointerEvents: "none", overflow: "hidden" }}>
