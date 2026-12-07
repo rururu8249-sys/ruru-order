@@ -1,0 +1,18 @@
+import assert from "node:assert/strict";
+import { createUiLoader } from "./admin-ui-test-loader.mjs";
+const { parseAccepts, serializeAccepts, matchAccept, liveAcceptsKey } = createUiLoader()("lib/liveAccepts.ts");
+assert.equal(liveAcceptsKey("abc"), "live_accepts_v1:abc");
+assert.deepEqual(parseAccepts(null), []);
+assert.deepEqual(parseAccepts("깨짐"), []);
+const list = parseAccepts(serializeAccepts([{ mid: 3, addedAt: "a" }, { mid: 3, addedAt: "b" }, { mid: 5, addedAt: "c" }]));
+assert.deepEqual(list.map((x) => x.mid), [3, 5]);
+const g = (o) => ({ code: "C1", nickname: "딸기맘", name: "", createdAt: "", status: "", payment: "", canceled: false, items: ["상품 ×1"], kakaoId: "111", ...o });
+let m = matchAccept({ nickname: "아무개", kakaoId: "111" }, [g({})]);
+assert.equal(m.level, "same"); assert.equal(m.how, "account");
+m = matchAccept({ nickname: "딸기맘", kakaoId: "yt:UCx" }, [g({ kakaoId: "222" })]);
+assert.equal(m.level, "same"); assert.equal(m.how, "nickname");
+m = matchAccept({ nickname: "전혀다른", kakaoId: "" }, [g({})]);
+assert.equal(m.level, "none"); assert.equal(m.orders.length, 0);
+m = matchAccept({ nickname: "@딸기맘-x9z", kakaoId: "yt:UC1" }, [g({ kakaoId: "" })]);
+assert.notEqual(m.level, "none");
+console.log("test-live-accepts OK");

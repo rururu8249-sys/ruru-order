@@ -5,6 +5,11 @@
         "sin1"
       ]
     },
+    "app/api/live-chat/accepts/route.ts": {
+      "regions": [
+        "sin1"
+      ]
+    },
     "app/api/live-chat/route.ts": {
       "regions": [
         "sin1"
