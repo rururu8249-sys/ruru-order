@@ -880,6 +880,7 @@ export default function AdminLiveDashboard() {
   const rawOrderRowsRef = useRef<OrderRow[]>([]);
 
   // 원본 행 → 그룹/목록/선택 상태 반영 (loadOrders 꼬리와 동일 로직을 공용화 — 표시 결과 무변경)
+  const [ordersLoadingMore, setOrdersLoadingMore] = useState(false);
   const applyRawOrderRows = (rows: OrderRow[]) => {
     rawOrderRowsRef.current = rows;
     const groups = sortLiveOrdersByCreatedDesc(buildAdminLiveOrderGroups(rows));
@@ -929,6 +930,9 @@ export default function AdminLiveDashboard() {
         all.push(...firstRows);
         const total = typeof first.count === "number" ? first.count : null;
         if (firstRows.length >= pageSize) {
+          // [2026-12-08 사장님 「주문서 목록 로딩이 너무 길어」] 최근 1,000줄을 먼저 보여 주고 나머지는 뒤에서 이어 받음
+          //   (전체를 다 받으면 아래에서 예전처럼 한 번 더 그림 — 결과는 같음). 숫자 띠는 그동안 「불러오는 중」 표시.
+          if (!silent) { applyRawOrderRows(firstRows as OrderRow[]); setLoading(false); setOrdersLoadingMore(true); }
           if (total !== null) {
             const starts: number[] = [];
             for (let from = pageSize; from < total; from += pageSize) starts.push(from);
@@ -1083,11 +1087,13 @@ export default function AdminLiveDashboard() {
       }
       setLoadError(error.message);
       setLoading(false);
+      setOrdersLoadingMore(false);
       return;
     }
 
     applyRawOrderRows((data || []) as OrderRow[]);
     setLoading(false);
+    setOrdersLoadingMore(false);
   };
 
   // [2026-08-11 부하개선] 변경된 주문 id만 조회해 원본 행에 병합 — 방송 피크 풀로드 폭풍 제거.
@@ -2076,7 +2082,7 @@ export default function AdminLiveDashboard() {
               {activeMenu === "orders" ? (
                 <div className="flex flex-col gap-3 p-4 max-md:px-0 max-md:pt-1">{/* [2026-10-25 폰] 판 1겹 — 바깥 main 여백 16 만 */}
                   <div className="shrink-0">
-                    <LiveStatsCards orders={statsOrders} criteriaLabel={criteriaLabel} movedInIds={movedInIds} />
+                    <div className={ordersLoadingMore ? "opacity-50 transition-opacity" : "transition-opacity"} title={ordersLoadingMore ? "이전 주문까지 다 받으면 숫자가 맞춰져요" : undefined}><LiveStatsCards orders={statsOrders} criteriaLabel={criteriaLabel} movedInIds={movedInIds} /></div>
                   </div>
                   <div className="shrink-0">
                     <LiveMissionGauge
@@ -2117,6 +2123,7 @@ export default function AdminLiveDashboard() {
                       }}
                       onFiltersChange={setFilters}
                       keywordEverywhereCount={keywordEverywhereCount}
+                      loadingMore={ordersLoadingMore}
                       onRefresh={loadOrders}
                       onOpenManualMatch={(order) => openManualMatchForOrder(toRealOrder(order))}
                       onOpenCardPay={(order) => setCardPayOrder(toRealOrder(order))}

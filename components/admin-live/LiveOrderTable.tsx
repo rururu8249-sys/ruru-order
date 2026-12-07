@@ -572,6 +572,8 @@ type Props = {
   onFiltersChange: (filters: LiveOrderFilters) => void;
   /** [2026-12-08] 검색어가 지금 범위 밖 주문에도 맞는 개수(전체 주문 기준) */
   keywordEverywhereCount?: number;
+  /** [2026-12-08] 최근 1,000줄 먼저 보여 준 뒤 나머지 받는 중 */
+  loadingMore?: boolean;
   broadcastOptions: BroadcastOption[];
   broadcastCalendar?: BroadcastCalendarItem[];
   shopOrderCalendar?: BroadcastCalendarItem[];
@@ -599,6 +601,7 @@ export default function LiveOrderTable({
   filters,
   onFiltersChange,
   keywordEverywhereCount,
+  loadingMore,
   broadcastOptions,
   broadcastCalendar = [],
   shopOrderCalendar = [],
@@ -1903,6 +1906,7 @@ export default function LiveOrderTable({
             </div>
       </div>
 
+      {loadingMore ? <div role="status" className="mt-1 text-center text-[12px] text-ink-mute">이전 주문 더 불러오는 중…</div> : null}
       {/* [2026-10-21 a5-6] 페이지 넘김 = 상품 목록과 같은 부품(ProductPagination). 페이지 계산(totalPages·safePage·visibleOrders)은 그대로. */}
       {workFilteredOrders.length > 0 ? (
       <div className="mt-1 flex-shrink-0">
