@@ -28,6 +28,7 @@ import { pickPullBadgeText, pickPullAwayText, pickPullMovedFromText, pickPullMov
 import { pulledAwayTargets } from "./liveOrderPickPull";
 import { ChatLogMatchBadge, useChatLogMatch } from "./ChatLogMatchBadge";
 import { AcceptMatchBadge, useAcceptMatch } from "./AcceptMatchBadge";
+import { fetchOrderMemoTexts } from "./OrderItemMemos";
 import { issueMarkKind, issueTargetItemIds, isStrikeKind, targetTextFromReturnReason } from "@/lib/orderIssueMarks";
 
 // 총금액 표시 전용: 포인트 사용 주문은 실결제금액(상품금액 + 택배비 - 사용포인트)으로 표시한다.
@@ -1171,7 +1172,8 @@ export default function LiveOrderTable({
     try {
       if(kind==='rozen'){
         const exchangeByItemId=await fetchExchangeMarks(eligible.map(o=>String(o.orderNo||o.groupId||'')));
-        await exportLiveOrdersForRosen(eligible,{filterLabel:label,exchangeByItemId});
+        const memoByOrderKey=await fetchOrderMemoTexts(eligible.map(o=>({groupId:o.groupId,orderNo:o.orderNo,id:o.id})));
+        await exportLiveOrdersForRosen(eligible,{filterLabel:label,exchangeByItemId,memoByOrderKey});
         // This event is recorded only AFTER the Excel file was generated successfully.
         const snapshot=eligible.map(o=>({groupId:String(o.groupId||o.id),orderNo:String(o.orderNo||o.groupId||o.id),
           items:o.items.map(it=>({product:String(it.productName||'상품'),option:String(it.optionText||[it.color,it.size].filter(Boolean).join(' ')),qty:Number(it.qty)||1}))}));

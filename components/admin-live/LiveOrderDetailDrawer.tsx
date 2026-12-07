@@ -1,6 +1,6 @@
 "use client";
 
-import AdminMemoBox from "./AdminMemoBox";
+import OrderItemMemos from "./OrderItemMemos";
 import ExtraDepositLinker from "./ExtraDepositLinker";
 import { openChatLog } from "./YoutubeChatLogDrawer";
 import { showAdminConfirm } from "@/lib/adminConfirm";
@@ -286,6 +286,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
 
   // 직접입력 상품 추가 (#3 1단계) — 재고 무관, 같은 그룹에 새 행 INSERT
   const [showAddForm, setShowAddForm] = useState(false);
+  const [memoAdding, setMemoAdding] = useState(false);
   const [showPicker, setShowPicker] = useState(false);
   const [addForm, setAddForm] = useState<LiveOrderItemAddForm>(createInitialLiveOrderItemAddForm());
   const { adding, addDirectItem, addRegisteredItem } = useLiveOrderItemAdd();
@@ -1599,14 +1600,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
             <span className="ml-auto text-[22px] font-bold tabular-nums text-ink">{money(pointUsedAmount > 0 ? finalPaymentAmount : cardPaymentExpectedTotal)}</span>
           </div>
         </section>
-        {/* [2026-12-03] 관리자 메모(손님 메모·이 주문 메모) — 관리자만 보는 잠긴 표. 돈·주문 무접촉 */}
-        <AdminMemoBox
-          kakaoId={clean(orderForView.kakao_id)}
-          phone={clean(orderForView.phone)}
-          nickname={clean((orderForView as any).youtubeNickname) || clean(orderForView.nickname)}
-          groupId={clean((orderForView as { groupId?: string }).groupId)}
-          code={clean(order.orderNo)}
-        />
+        {/* [2026-12-08 08:44 사장님] 위 메모 상자 없앰 → 「주문 상품」 목록의 「+ 메모」(이 주문서에만·송장 상품목록에 같이 출력) */}
 
 
         {paymentCancelError ? (
@@ -1908,6 +1902,14 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                   </button>
                   <button
                     type="button"
+                    onClick={() => setMemoAdding((v) => !v)}
+                    title="이 주문서에만 붙는 메모 — 상품 줄처럼 보이고 송장 출력 상품목록 끝에 같이 나와요"
+                    className="h-8 rounded-lg border border-warn-tx/50 bg-warn-bg px-2.5 text-[12px] font-semibold text-warn-tx hover:opacity-80"
+                  >
+                    {memoAdding ? "닫기" : "+ 메모"}
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
                       setShowAddForm(false);
                       setShowPicker((v) => !v);
@@ -1954,6 +1956,15 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                 );
               })
             )}
+            <OrderItemMemos
+              groupId={clean((orderForView as { groupId?: string }).groupId)}
+              code={clean(order.orderNo)}
+              kakaoId={clean(orderForView.kakao_id)}
+              phone={clean(orderForView.phone)}
+              nickname={clean((orderForView as any).youtubeNickname) || clean(orderForView.nickname)}
+              adding={memoAdding && !isCanceled}
+              onCloseAdd={() => setMemoAdding(false)}
+            />
             {(() => {
               // [2026-11-07] 지운 상품 줄 — 줄 긋고 「결제취소/삭제」 표시(금액 합계에는 안 들어감). 아직 남아 있는 줄의 기록은 숨김.
               const live = new Set(items.map((it) => String(it.id)));
