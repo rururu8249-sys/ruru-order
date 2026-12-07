@@ -8925,7 +8925,7 @@ export default function OrderPage() {
             bodyPadding="0"
             headerBelow={(
               <div style={uiS3 ? { padding: "10px 16px", borderBottom: "1px solid #E5E5E5", background: "#FFFFFF", overflowX: "auto" } : { padding: "9px 14px", borderBottom: "1px solid #F0EAE0", background: "#FBF5F7", overflowX: "auto" }}>
-                <div style={uiS3 ? { display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", minWidth: "340px", color: "#707072", fontSize: "13px", fontWeight: 400, whiteSpace: "nowrap" } : { display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", minWidth: "360px", color: "#7A1E47", fontSize: "10.5px", fontWeight: 900, whiteSpace: "nowrap" }}>
+                <div style={uiS3 ? { display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", minWidth: "max-content", color: "#707072", fontSize: "13px", fontWeight: 400, whiteSpace: "nowrap" } : { display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", minWidth: "360px", color: "#7A1E47", fontSize: "10.5px", fontWeight: 900, whiteSpace: "nowrap" }}>
                   <span>상품 담기 완료 ✓</span><span style={s3s({ color: "#C9A8B5" })}>→</span><span style={uiS3 ? { color: "#111111", fontWeight: 700 } : undefined}>주문서 확인·제출</span><span style={s3s({ color: "#C9A8B5" })}>→</span><span>입금·결제</span>
                 </div>
               </div>
