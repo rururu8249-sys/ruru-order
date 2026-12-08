@@ -155,6 +155,10 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   const restoreRef = useRef<{ keys: { product?: string; customer?: string }; scroll?: number } | null>(pickViewStore.scope === filterLabel && pickViewStore.view ? { keys: { ...pickViewStore.keys }, scroll: pickViewStore.scroll } : null);
   const [pageIdx, setPageIdx] = useState<{ product: number; customer: number }>({ product: 0, customer: 0 });
   const [listOpen, setListOpen] = useState(false);
+  // [12-08 사장님 영상] 검색칸으로 연 목록은 «검색칸 아래»에만 펼침 — 입력칸이 위로 튀어 옮겨 가며 손가락 밑에 목록 줄이 와서 잘못 누르던 것
+  const [listFromSearch, setListFromSearch] = useState(false);
+  const headRef = useRef<HTMLDivElement | null>(null);
+  const [headBottom, setHeadBottom] = useState(0);
   // [2026-11-25] 엑셀에서 2개 이상 산 손님 닉네임 색칠 — 켜고 끈 상태만 이 브라우저에 기억(화면 설정값, 운영 데이터 아님)
   const [colorMulti, setColorMulti] = useState<boolean>(() => { try { return window.localStorage.getItem("ruru_pick_color_multi") === "1"; } catch { return false; } });
   const toggleColorMulti = (on: boolean) => { setColorMulti(on); try { window.localStorage.setItem("ruru_pick_color_multi", on ? "1" : "0"); } catch { /* 저장 못 해도 이번엔 적용 */ } };
@@ -384,6 +388,13 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
     }
   };
 
+  const openSearchList = () => {
+    const el = headRef.current;
+    if (el) setHeadBottom(el.offsetTop + el.offsetHeight);
+    if (!listOpen) setListFromSearch(true);
+    setListOpen(true);
+  };
+
   // PC: ← → 키로도 넘김(검색칸에 쓰는 중·목록 창이 열려 있을 땐 안 움직임)
   useEffect(() => {
     if (typeof window === "undefined" || listOpen) return;
@@ -574,7 +585,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
     <div className="fixed inset-0 z-[110] flex justify-end bg-black/30" onClick={onClose}>
       <aside className="relative flex h-full w-full max-w-[600px] flex-col bg-surface" style={{ boxShadow: "-8px 0 24px rgba(0,0,0,.08)" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="물건챙기기">
         {/* 머리 — 남은 개수 · 보기 두 개 */}
-        <div className="border-b border-line px-4 pt-3 pb-3 max-sm:px-3 max-sm:pt-2 max-sm:pb-2">
+        <div ref={headRef} className="border-b border-line px-4 pt-3 pb-3 max-sm:px-3 max-sm:pt-2 max-sm:pb-2">
           <div className="flex items-center justify-between gap-2" aria-label="물건챙기기 제목줄">
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <h2 className="shrink-0 text-[20px] font-bold text-ink max-sm:text-[18px]">물건챙기기</h2>
@@ -626,8 +637,9 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
               <input
                 type="search"
                 value={search}
-                onChange={(e) => { setSearch(e.target.value); if (e.target.value.trim()) setListOpen(true); }}
-                onFocus={() => { if (search.trim()) setListOpen(true); }}
+                onChange={(e) => { setSearch(e.target.value); if (e.target.value.trim()) openSearchList(); else if (listFromSearch) setListOpen(false); }}
+                onFocus={(e) => { if (search.trim()) { e.currentTarget.select(); openSearchList(); } }}
+                onKeyDown={(e) => { if (e.key === "Escape" && listOpen) setListOpen(false); }}
                 placeholder={view === "product" ? "상품·닉네임 찾기" : "닉네임·상품 찾기"}
                 aria-label="물건챙기기 검색"
                 className="h-9 w-full rounded-lg border border-line bg-surface pl-10 pr-3 text-[14px] text-ink max-sm:h-9 max-sm:pl-9"
@@ -710,7 +722,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
             <button type="button" onClick={() => goPage(-1)} aria-label="이전" className="flex h-12 w-14 items-center justify-center rounded-lg border border-line text-ink hover:bg-surface-2">
               <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round"><path d="m15 6-6 6 6 6" /></svg>
             </button>
-            <button type="button" onClick={() => setListOpen(true)} className="flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center rounded-lg py-1 hover:bg-surface-2" aria-label="전체 목록">
+            <button type="button" onClick={() => { setListFromSearch(false); setListOpen(true); }} className="flex min-h-12 min-w-0 flex-1 flex-col items-center justify-center rounded-lg py-1 hover:bg-surface-2" aria-label="전체 목록">
               {/* [2026-11-03 사장님 「내리다 보면 무슨 상품인지 헷갈려」] 늘 보이는 넘기기 줄에 지금 장의 상품명 / 손님 이름 */}
               <span className="line-clamp-2 w-full break-keep text-center text-[14px] font-bold leading-tight text-ink">{page ? (page.sub ? `${page.title} · ${page.sub}` : page.title) : ""}</span>
               <span className="text-[12px] font-semibold tabular-nums text-ink-soft">{view === "product" ? "상품" : "손님"} {curIdx + 1} / {pageCount} · <span className="underline underline-offset-2">전체 목록</span></span>
@@ -736,7 +748,13 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
 
         {/* 전체 목록 — 어디까지 했는지 + 검색, 누르면 그 장으로 */}
         {listOpen ? (
-          <div className="absolute inset-0 z-20 flex flex-col bg-surface" role="dialog" aria-label="전체 목록">
+          <div className={`absolute inset-x-0 bottom-0 z-20 flex flex-col bg-surface ${listFromSearch ? "border-t border-line shadow-[0_8px_16px_rgba(0,0,0,.08)]" : "top-0"}`} style={listFromSearch ? { top: headBottom } : undefined} role="dialog" aria-label={listFromSearch ? "검색 결과" : "전체 목록"}>
+            {listFromSearch ? (
+              <div className="flex items-center gap-2 px-4 pt-2 max-sm:px-3">
+                <span className="flex-1 text-[13px] font-semibold text-ink-soft">「{q}」 검색 결과 · 누르면 그 {view === "product" ? "상품" : "손님"}으로</span>
+                <button type="button" onClick={() => { setSearch(""); setListOpen(false); }} className="h-9 shrink-0 rounded-lg border border-line px-3 text-[13px] font-semibold text-ink-soft">닫기</button>
+              </div>
+            ) : (<>
             <div className="flex items-center gap-2 border-b border-line px-4 py-3">
               <h3 className="flex-1 text-[18px] font-bold text-ink">전체 목록 · {view === "product" ? `상품 ${pageCount}개` : `손님 ${pageCount}명`}</h3>
               <button type="button" onClick={() => setListOpen(false)} aria-label="목록 닫기" className="h-10 w-10 rounded-lg text-[22px] text-ink-soft hover:bg-surface-2">×</button>
@@ -747,6 +765,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
                 {q ? <button type="button" onClick={() => setSearch("")} className="h-10 shrink-0 rounded-lg border border-line px-3 text-[13px] font-semibold text-ink-soft">지우기</button> : null}
               </div>
             </div>
+            </>)}
             <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
               {q && !pages.some((pg) => pg.rows.some((r) => productSearchMatches([r.nickname, r.name, r.productName, r.optionText].join(" "), q))) ? (
                 <div className="py-12 text-center text-[14px] font-semibold text-ink-soft">「{q}」 찾는 결과가 없어요{!showUnpaid && unpaidAll > 0 ? <span className="mt-1 block text-[13px] font-normal">미결제 주문은 위 「미결제 보기」를 눌러야 함께 찾아져요</span> : null}</div>
@@ -756,7 +775,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
                 const pc = countLine(pg.rows);
                 const left = pc.total - pc.got;
                 return (
-                  <button key={pg.key} type="button" onClick={() => { setIdx(i); setListOpen(false); }} className={`mb-2 flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left ${i === curIdx ? "border-ink" : "border-line"} ${pc.done ? "bg-surface-2" : "bg-surface"}`}>
+                  <button key={pg.key} type="button" onClick={() => { setIdx(i); setListOpen(false); if (listFromSearch) setSearch(""); }} className={`mb-2 flex w-full items-center gap-3 rounded-xl border px-3 py-2.5 text-left ${i === curIdx ? "border-ink" : "border-line"} ${pc.done ? "bg-surface-2" : "bg-surface"}`}>
                     <span className="w-7 shrink-0 text-[13px] font-semibold tabular-nums text-ink-mute">{i + 1}</span>
                     {view === "product" ? photoOf(pg.photo, 40) : null}
                     <span className="min-w-0 flex-1">

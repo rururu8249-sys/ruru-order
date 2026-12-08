@@ -169,12 +169,21 @@ assert.equal(counter(), '손님 4 / 5전체 목록', '목록에서 누르면 그
 // 늘 보이는 검색칸 — 글자 넣으면 목록이 열리고 맞는 손님만, 없으면 「결과가 없어요」
 const searchBox = () => tree.root.findAll(n => n.type === 'input' && n.props['aria-label'] === '물건챙기기 검색')[0];
 await act(async () => searchBox().props.onChange({ target: { value: '고객6' } }));
-assert.ok(text().includes('전체 목록 · 손님 5명') && text().includes('고객6'), '검색하면 목록이 열림');
+assert.ok(text().includes('검색 결과') && text().includes('고객6'), '검색하면 검색칸 아래로 목록이 열림');
+assert.ok(!text().includes('전체 목록 · 손님 5명'), '검색으로 열면 입력칸이 위로 옮겨 가지 않음(전체 목록 머리 없음)');
+assert.ok(searchBox(), '검색칸은 제자리');
 assert.ok(!btn(n => nodeText(n).startsWith('1고객1'))[0], '안 맞는 손님은 빠짐');
 await act(async () => searchBox().props.onChange({ target: { value: '없는이름zz' } }));
 assert.ok(text().includes('찾는 결과가 없어요'));
+await act(async () => searchBox().props.onChange({ target: { value: '고객1' } }));
+const hit1 = btn(n => nodeText(n).startsWith('1고객1'))[0];
+await act(async () => hit1.props.onClick());
+assert.equal(counter(), '손님 1 / 5전체 목록', '검색 결과 누르면 그 장');
+assert.equal(searchBox().props.value, '', '고른 뒤 검색칸 비움(다음 이름 바로 입력)');
+assert.ok(!text().includes('검색 결과'), '고른 뒤 목록 닫힘');
+await act(async () => searchBox().props.onChange({ target: { value: '고객6' } }));
 await act(async () => searchBox().props.onChange({ target: { value: '' } }));
-await act(async () => byLabel('목록 닫기').props.onClick());
+assert.ok(!text().includes('검색 결과'), '검색칸 비우면 목록 닫힘');
 // 모두 챙김 = 결제완료·안 챙긴 것만
 await act(async () => { await byText('모두 챙김').props.onClick(); });
 assert.deepEqual(writes.at(-1).ids.map(String).sort(), ['2','5','7'], '미결제(3)·이미 챙긴(1) 제외');
