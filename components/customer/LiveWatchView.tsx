@@ -54,7 +54,7 @@ import { ChatModeSelect } from "@/components/chat/ChatModeSelect";
 import { ytEmojiTabOf, type YtEmojiTab } from "@/lib/youtubeChatScrapeCore";
 import { ChatProductPicker } from "@/components/customer/ChatProductPicker";
 import { useLiveAccepts } from "@/lib/useLiveAccepts";
-import LiveAcceptPanel from "@/components/customer/LiveAcceptPanel";
+import LiveAcceptPanel, { acceptStatus } from "@/components/customer/LiveAcceptPanel";
 import { widgetTargetKey } from "@/lib/widgetProductLibrary";
 import type { ChatProductSelection } from "@/lib/liveChatProductCommand";
 import { ChatProductThumb } from "./ChatProductThumb";
@@ -474,6 +474,21 @@ export default function LiveWatchView(props: Props) {
   // [2026-12-09 사장님] 방송 접수 — 총관리자 + «방송 접수» 권한 회원(동쓰)
   const viewCanAccept = Boolean(viewCanManage || (operatorMode && chat?.canAccept));
   const [clearingChatScreen, setClearingChatScreen] = useState(false);
+  // [2026-12-09 사장님 00:19 「실무에서 쓰기 쉽게」] 되돌리기 어려운 버튼이라 채팅 머리에서 빼고 ⋯ 더보기 안으로
+  const clearChatScreen = async () => {
+            if (!props.broadcastId || !(await showAdminConfirm('채팅 기록은 지워지지 않고, 새 채팅은 그대로 보여요.', { title: '지금까지 채팅을 모든 화면에서 숨길까요?', confirmText: '숨기기', tone: 'warning' }))) return;
+            setClearingChatScreen(true);
+            try {
+              const r = await fetch('/api/live-chat/clear-screen', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json', ...chatIdentityHeaders()},
+                body: JSON.stringify({bc: props.broadcastId}),
+              });
+              const j = await r.json().catch(() => ({}));
+              setChatHint(j.message || (r.ok ? '채팅 화면을 비웠어요.' : '채팅 화면을 비우지 못했어요.'));
+            } catch { setChatHint('네트워크 오류로 채팅 화면을 비우지 못했어요.'); }
+            finally { setClearingChatScreen(false); }
+  };
   const viewerMode = Boolean(chat?.canManage && !operatorMode);
   // [2026-11-29 사장님] 관리자 단축키 ⌥N(윈도우 Alt+N) = 상품 등록 창. 맥 Option+N 은 글자(˜)가 되므로 e.code 로 본다.
   const openProductFormRef = useRef(props.onOpenProductForm);
@@ -586,6 +601,7 @@ export default function LiveWatchView(props: Props) {
   // [2026-12-08 사장님 06:43] 방송 접수 목록 — 관리자 모드(사장님)만. 채팅 글에 마우스 올리면 「접수」, 위 「접수 N」 = 목록·주문서 맞춰 보기
   const [acceptOpen, setAcceptOpen] = useState(false);
   const accepts = useLiveAccepts(props.broadcastId, viewCanAccept, acceptOpen);
+  const acceptTodo = useMemo(() => accepts.items.filter((x) => (x.nickname || x.body) && (acceptStatus(x) === "wait" || acceptStatus(x) === "check")).length, [accepts.items]);
   const adminDual = Boolean(isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases)) && videoId);
   const [siteShowYt, setSiteShowYtState] = useState(false);
   useEffect(() => { try { setSiteShowYtState(localStorage.getItem("ruru_site_chat_show_yt") === "1"); } catch { /* 무시 */ } }, []);
@@ -1800,25 +1816,9 @@ export default function LiveWatchView(props: Props) {
             <svg aria-hidden="true" width="18" height="13" viewBox="0 0 15 11"><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg>유튜브
           </button> : null}
           {chat?.canManage ? <button type="button" onClick={() => { setOperatorMode(v => !v); setQuickOpen(false); setWatchersOpen(false); setModTarget(null); setChatMenu(null); }} aria-label={operatorMode ? "시청자 모드로 보기" : "관리자 모드로 돌아가기"} style={{ fontSize: 12, padding: "6px 9px", border: "1px solid #555", borderRadius: 8, background: operatorMode ? "#303030" : "#fff", color: operatorMode ? "#fff" : "#111", cursor: "pointer", whiteSpace: "nowrap" }}>{operatorMode ? "시청자 모드" : "관리자 복귀"}</button> : null}
-          {viewCanManage ? <button type="button" disabled={clearingChatScreen} onClick={async () => {
-            if (!props.broadcastId || !(await showAdminConfirm('채팅 기록은 지워지지 않고, 새 채팅은 그대로 보여요.', { title: '지금까지 채팅을 모든 화면에서 숨길까요?', confirmText: '숨기기', tone: 'warning' }))) return;
-            setClearingChatScreen(true);
-            try {
-              const r = await fetch('/api/live-chat/clear-screen', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json', ...chatIdentityHeaders()},
-                body: JSON.stringify({bc: props.broadcastId}),
-              });
-              const j = await r.json().catch(() => ({}));
-              setChatHint(j.message || (r.ok ? '채팅 화면을 비웠어요.' : '채팅 화면을 비우지 못했어요.'));
-            } catch { setChatHint('네트워크 오류로 채팅 화면을 비우지 못했어요.'); }
-            finally { setClearingChatScreen(false); }
-          }} aria-label="현재 방송 채팅 화면 전체 비우기" style={{flexShrink:0, minHeight:36, padding:'6px 10px',border:'1px solid #88515B',borderRadius:8,background:'#302025',color:'#FFD6DA',fontWeight:700,fontSize:12,cursor:'pointer'}}>
-            {clearingChatScreen ? '비우는 중…' : '채팅 화면 비우기'}
-          </button> : null}
           {viewCanAccept ? <button type="button" onClick={() => setAcceptOpen((v) => !v)} aria-pressed={acceptOpen} aria-label="방송 접수 목록 보기" title="채팅 글에 마우스를 올리고 「접수」를 누르면 여기에 모여요"
             style={{ flexShrink: 0, minHeight: 36, padding: "6px 10px", border: acceptOpen ? "1px solid #FFFFFF" : "1px solid #2E6B43", borderRadius: 8, background: acceptOpen ? "#FFFFFF" : "#16301F", color: acceptOpen ? "#111111" : "#8BE0A8", fontWeight: 700, fontSize: 12, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
-            접수 {accepts.items.length}
+            접수 {accepts.items.length}{acceptTodo ? <span style={{ marginLeft: 6, padding: "1px 6px", borderRadius: 9999, background: "#D30005", color: "#FFFFFF" }}>할 일 {acceptTodo}</span> : null}
           </button> : null}
           {/* [2026-11-12] 관리자 — 방송 보는 중 / 사이트 전체, 누르면 누가 보는지 */}
           {viewCanManage ? <button type="button" onClick={() => setWatchersOpen(true)} aria-label="지금 방송 보는 사람 목록 보기"
@@ -2054,6 +2054,7 @@ export default function LiveWatchView(props: Props) {
                   ...(chat ? [{ key: "chatview", label: hasYtRows ? "채팅 설정" : "채팅 글자 크기", sub: hasYtRows ? (ytChatMode.mode === "top" ? "주요 채팅" : "실시간 채팅") : undefined, onClick: () => setChatViewOpen(true), badge: 0 }] : []),
                   ...(viewCanManage && props.broadcastId && videoId ? [{ key: "hotspot", label: "위젯 위치 맞추기", onClick: () => { setFocus(false); setSeekMode(false); setHotspotEdit(widgetHotspot ?? WIDGET_HOTSPOT_DRAFT); }, badge: 0 }] : []),
                   ...(viewCanManage && props.onOpenProductForm ? [{ key: "product-form", label: "상품 등록", onClick: () => props.onOpenProductForm?.(), badge: 0 }] : []),
+                  ...(viewCanManage && props.broadcastId ? [{ key: "clear-chat", label: clearingChatScreen ? "비우는 중…" : "채팅 화면 비우기", onClick: () => { void clearChatScreen(); }, badge: 0 }] : []),
                   ...(chat?.canManage ? [{ key: "operator-mode", label: operatorMode ? "시청자 모드" : "관리자 복귀", onClick: () => { setOperatorMode(v => !v); setQuickOpen(false); setModTarget(null); setChatMenu(null); }, badge: 0 }] : []),
                   { key: "share", label: "방송 공유", onClick: shareLive, badge: 0 },
                   ...(standalone ? [] : [{ key: "install", label: "앱 설치", onClick: installApp, badge: 0 }]),

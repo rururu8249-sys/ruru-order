@@ -4,8 +4,12 @@
 //   맞춤 순서 = 같은 카카오 계정 → 같은 닉네임 → 비슷한 닉네임(확인 필요). 주문·돈 무접촉.
 import { useEffect, useMemo, useState } from "react";
 import type { LiveAcceptItem } from "@/lib/useLiveAccepts";
+import { acceptSizeMismatch } from "@/lib/liveAccepts";
 
 type Filter = "all" | "wait" | "in" | "check";
+type Tab = Filter | "todo";
+/** [2026-12-09] 주문서 아직 이만큼 지나면 빨강 */
+const LATE_MIN = 10;
 
 const kstTime = (iso: string) => {
   const d = new Date(iso);
@@ -32,7 +36,8 @@ export default function LiveAcceptPanel({ items, error, busyIds, onRemove, onClo
   onClose: () => void;
   onReload: () => void;
 }) {
-  const [filter, setFilter] = useState<Filter>("all");
+  // [2026-12-09 사장님 00:19 「실무에서 쓰기 쉽게」] 처음엔 «할 일»(주문서 아직 + 확인 필요)만, 오래 기다린 것부터
+  const [filter, setFilter] = useState<Tab>("todo");
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30000); return () => window.clearInterval(t); }, []);
   useEffect(() => {
@@ -43,14 +48,17 @@ export default function LiveAcceptPanel({ items, error, busyIds, onRemove, onClo
 
   const withStatus = useMemo(() => items.filter((x) => x.nickname || x.body).map((x) => ({ it: x, st: acceptStatus(x) })), [items]);
   const counts = useMemo(() => ({
+    todo: withStatus.filter((x) => x.st === "wait" || x.st === "check").length,
     all: withStatus.length,
     wait: withStatus.filter((x) => x.st === "wait").length,
     in: withStatus.filter((x) => x.st === "in").length,
     check: withStatus.filter((x) => x.st === "check").length,
   }), [withStatus]);
-  const shown = withStatus.filter((x) => filter === "all" || x.st === filter).slice().reverse(); // 최근 접수가 위
+  const shown = filter === "todo"
+    ? withStatus.filter((x) => x.st === "wait" || x.st === "check") // 할 일 = 오래 기다린 것이 위
+    : withStatus.filter((x) => filter === "all" || x.st === filter).slice().reverse(); // 나머지 = 최근 접수가 위
 
-  const chip = (key: Filter, label: string) => (
+  const chip = (key: Tab, label: string) => (
     <button key={key} type="button" aria-pressed={filter === key} onClick={() => setFilter(key)}
       style={{ height: 36, padding: "0 12px", borderRadius: 9999, border: filter === key ? "1px solid #FFFFFF" : "1px solid #3A3A3A", background: filter === key ? "#FFFFFF" : "#1F1F1F", color: filter === key ? "#111111" : "#DDDDDD", fontSize: 13, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
       {label} {counts[key]}
@@ -66,19 +74,23 @@ export default function LiveAcceptPanel({ items, error, busyIds, onRemove, onClo
         <button type="button" onClick={onClose} aria-label="닫기" style={{ height: 36, padding: "0 12px", borderRadius: 8, border: "1px solid #3A3A3A", background: "#1F1F1F", color: "#DDD", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>닫기</button>
       </div>
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap", padding: "0 16px 12px" }}>
-        {chip("all", "전체")}{chip("wait", "주문서 아직")}{chip("check", "확인 필요")}{chip("in", "주문서 들어옴")}
+        {chip("todo", "할 일")}{chip("wait", "주문서 아직")}{chip("check", "확인 필요")}{chip("in", "주문서 들어옴")}{chip("all", "전체")}
       </div>
       {error ? <div style={{ margin: "0 16px 8px", padding: "8px 10px", borderRadius: 8, background: "#3A1F22", color: "#FFB4B4", fontSize: 13 }}>{error}</div> : null}
       <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
         {shown.length === 0 ? (
           <div style={{ padding: "32px 8px", textAlign: "center", color: "#999", fontSize: 14, lineHeight: 1.6 }}>
-            {counts.all === 0 ? <>채팅 글에 마우스를 올리고 「접수」를 누르면<br />여기에 모여요.</> : "이 칸에 해당하는 접수가 없어요."}
+            {counts.all === 0 ? <>채팅 글에 마우스를 올리고 「접수」를 누르면<br />여기에 모여요.</> : filter === "todo" ? "할 일이 없어요. 접수한 손님 주문서가 다 들어왔어요." : "이 칸에 해당하는 접수가 없어요."}
           </div>
         ) : shown.map(({ it, st }) => {
           const m = it.match;
+          const waitMin = minsSince(it.at || it.addedAt, now);
+          const late = st === "wait" && waitMin >= LATE_MIN && !(m.orders.length && m.orders.every((o) => o.canceled));
+          const sizeMiss = st !== "wait" ? acceptSizeMismatch(it.body, m.orders) : null;
           const tone = st === "in" ? { bg: "#16301F", bd: "#2E6B43", tx: "#8BE0A8", label: "주문서 들어옴" }
             : st === "check" ? { bg: "#33290F", bd: "#7A5D16", tx: "#FFD66B", label: m.how === "name" ? "주문서 받는 분 이름이 같아요 — 확인 필요" : "비슷한 닉네임 — 확인 필요" }
-            : { bg: "#1F1F1F", bd: "#333", tx: "#BBBBBB", label: m.orders.length && m.orders.every((o) => o.canceled) ? "주문서 취소됨" : `주문서 아직 · ${minsSince(it.at || it.addedAt, now)}분 지남` };
+            : late ? { bg: "#3A1F22", bd: "#8A3A40", tx: "#FFB4B4", label: `주문서 아직 · ${waitMin}분 지남` }
+            : { bg: "#1F1F1F", bd: "#333", tx: "#BBBBBB", label: m.orders.length && m.orders.every((o) => o.canceled) ? "주문서 취소됨" : `주문서 아직 · ${waitMin}분 지남` };
           const live = m.orders.filter((o) => !o.canceled);
           const list = (live.length ? live : m.orders).slice(0, 3);
           return (
@@ -92,6 +104,11 @@ export default function LiveAcceptPanel({ items, error, busyIds, onRemove, onClo
               </div>
               <div style={{ marginTop: 4, fontSize: 15, fontWeight: 600, color: "#FFFFFF", wordBreak: "break-word" }}>{it.body}</div>
               <div style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: tone.tx }}>{tone.label}{st !== "wait" && m.how === "account" ? " · 같은 카카오 계정" : ""}</div>
+              {sizeMiss ? (
+                <div style={{ marginTop: 6, padding: "6px 10px", borderRadius: 8, background: "#3A1F22", border: "1px solid #8A3A40", color: "#FFB4B4", fontSize: 13, fontWeight: 700 }}>
+                  사이즈 다름 · 채팅 {sizeMiss.chat.join(", ")} / 주문서 {sizeMiss.order.join(", ")}
+                </div>
+              ) : null}
               {list.length ? (
                 <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 6 }}>
                   {list.map((o) => (

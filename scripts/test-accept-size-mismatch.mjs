@@ -1,0 +1,26 @@
+// [2026-12-09] 접수 목록 — 채팅 사이즈 ↔ 주문서 사이즈 다름 알림(표시만)
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
+const fs = require("node:fs");
+const src = fs.readFileSync(new URL("../lib/liveAccepts.ts", import.meta.url), "utf8").replace(/^import .*$/m, "const chatNickKey=()=>'';const similarAuthors=()=>[];");
+const js = ts.transpileModule(src, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2020 } }).outputText;
+const mod = { exports: {} }; new Function("module", "exports", "require", js)(mod, mod.exports, require);
+const { acceptSizeMismatch: f } = mod.exports;
+const o = (sizes, canceled = false) => ({ code: "A", nickname: "", name: "", createdAt: "", status: "", payment: "", canceled, items: [], kakaoId: "", sizes });
+assert.deepEqual(f("240. 아초", [o(["275"])]), { chat: ["240"], order: ["275"] });
+assert.equal(f("240 아초", [o(["240"])]), null);
+assert.equal(f("240mm 주세요", [o(["240mm"])]), null);
+assert.equal(f("PD-240 주세요", [o(["275"])]), null, "상품번호는 사이즈 아님");
+assert.equal(f("프240 저요", [o(["275"])]), null, "한글 붙은 번호 = 상품번호");
+assert.deepEqual(f("사이즈240 저요", [o(["275"])]), { chat: ["240"], order: ["275"] });
+assert.equal(f("프202 저요 블랙", [o(["275"])]), null);
+assert.deepEqual(f("블랙 M 저요", [o(["L"])]), { chat: ["M"], order: ["L"] });
+assert.equal(f("블랙 m 저요", [o(["M"])]), null);
+assert.equal(f("블랙 XL", [o(["XL"])]), null, "XL 안의 L 은 따로 안 봄");
+assert.equal(f("240 저요", [o(["M"])]), null, "주문서가 옷 사이즈면 신발 숫자 비교 안 함");
+assert.equal(f("240 저요", [o(["275"], true)]), null, "취소된 주문서는 안 봄");
+assert.equal(f("저요", [o(["275"])]), null);
+assert.equal(f("1240 저요", [o(["275"])]), null);
+console.log("test-accept-size-mismatch OK");

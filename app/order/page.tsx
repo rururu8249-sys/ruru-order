@@ -7154,6 +7154,8 @@ export default function OrderPage() {
       onCatalog: (e) => {
         if (e.table === "broadcasts") refetchBroadcast();
         if (e.table === "live_chat_setting") void refetchChatMeta();
+        // [2026-12-09] 접수 목록 — 다른 화면(사장님·보조)이 접수하면 바로 다시 읽음
+        if (e.table === `live_accepts:${bid}`) { try { window.dispatchEvent(new Event("ruru-live-accepts")); } catch { /* 무시 */ } }
       },
       onChat: (payload) => {
         const m = parseChatMessage(payload);
@@ -7168,6 +7170,8 @@ export default function OrderPage() {
       onOrder: (e) => {
         const n = e.new as Record<string, unknown>;
         // [2026-11-10 21:54] 결제 완료 글은 서버가 채팅 표에 저장(lib/liveOrderChatServer) — 화면에서 따로 안 끼움
+        // [2026-12-09] 주문서가 들어오거나 바뀌면 접수 목록 맞춤도 바로 다시(화면이 켜져 있을 때만 읽음)
+        try { window.dispatchEvent(new Event("ruru-live-accepts")); } catch { /* 무시 */ }
         if (e.type === "UPDATE") return;
         if (e.type !== "INSERT") return;
         // 같은 주문서의 다른 상품 줄 — 모으는 중이면 더함

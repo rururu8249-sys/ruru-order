@@ -1,5 +1,5 @@
 "use client";
-// [2026-12-08 사장님 06:43] 방송 접수 목록 — 관리자 방송 화면에서만 켬. 30초마다(창 열려 있으면 10초) 다시 읽음.
+// [2026-12-08 사장님 06:43] 방송 접수 목록 — 관리자·보조 방송 화면에서만 켬. 접수·주문 소식 오면 바로, 그 밖엔 30초마다(창 열려 있으면 10초) 다시 읽음.
 import { useCallback, useEffect, useRef, useState } from "react";
 import { chatIdentityHeaders } from "./useLiveChatPrivate";
 import type { AcceptMatch } from "./liveAccepts";
@@ -30,7 +30,14 @@ export function useLiveAccepts(broadcastId: string | undefined, enabled: boolean
     if (!bc) { setItems([]); return; }
     void reload();
     const t = window.setInterval(() => { if (document.visibilityState === "visible") void reload(); }, panelOpen ? 10000 : 30000);
-    return () => window.clearInterval(t);
+    // [2026-12-09 사장님 00:20 「동쓰가 누르든 내가 누르든 실시간 연동」] 접수·주문 소식이 오면 0.8초 모아 한 번 다시 읽음
+    let soon: number | null = null;
+    const onPoke = () => {
+      if (soon !== null) return;
+      soon = window.setTimeout(() => { soon = null; if (document.visibilityState === "visible") void reload(); }, 800);
+    };
+    window.addEventListener("ruru-live-accepts", onPoke);
+    return () => { window.clearInterval(t); window.removeEventListener("ruru-live-accepts", onPoke); if (soon !== null) window.clearTimeout(soon); };
   }, [bc, panelOpen, reload]);
 
   const toggle = useCallback(async (mid: number, accept: boolean): Promise<{ ok: boolean; message?: string }> => {

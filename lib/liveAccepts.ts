@@ -33,7 +33,7 @@ export function serializeAccepts(items: AcceptEntry[]): string {
   return JSON.stringify({ v: 1, items: items.slice(-LIVE_ACCEPTS_MAX) });
 }
 
-export type AcceptOrderGroup = { code: string; nickname: string; name: string; createdAt: string; status: string; payment: string; canceled: boolean; items: string[]; kakaoId: string };
+export type AcceptOrderGroup = { code: string; nickname: string; name: string; createdAt: string; status: string; payment: string; canceled: boolean; items: string[]; kakaoId: string; sizes?: string[] };
 export type AcceptMatch = { level: "same" | "similar" | "maybe" | "none"; how: "account" | "nickname" | "name" | ""; nickname: string; orders: AcceptOrderGroup[] };
 
 /** 접수 글 하나 ↔ 그 방송 주문서. 취소된 주문서만 맞으면 그대로 보여 주되 canceled 표시. */
@@ -55,4 +55,43 @@ export function matchAccept(chat: { nickname: string; kakaoId: string }, groups:
   }
   const top = sims[0];
   return { level: top.same ? "same" : top.maybe ? "maybe" : "similar", how: "nickname", nickname: top.author, orders: byNick.get(top.author) || [] };
+}
+
+/**
+ * [2026-12-09 사장님 00:19 「알아서 — 실무에서 쓰기 쉽게」] 채팅 글에 적은 사이즈가 맞춘 주문서에 없으면 알려 줌(표시만).
+ *   신발 사이즈(215~300, 5 단위)·옷 글자 사이즈(XS~3XL·FREE)만 본다. 상품번호(PD-240·프240)는 사이즈로 안 봄.
+ *   주문서에 같은 종류 사이즈가 하나도 없으면 비교 안 함(헛경고 방지).
+ */
+const LETTER_SIZES = ["XS", "S", "M", "L", "XL", "XXL", "2XL", "XXXL", "3XL", "FREE"];
+function shoeSizes(textRaw: string): string[] {
+  const out: string[] = [];
+  const re = /(\d{3})(?!\d)/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(textRaw))) {
+    const n = Number(m[1]);
+    if (n < 215 || n > 300 || n % 5 !== 0) continue;
+    const before = textRaw.slice(0, m.index);
+    if (/[A-Za-z가-힣\-]$/.test(before) && !/사이즈$/.test(before)) continue;
+    if (/^\d/.test(textRaw.slice(m.index - 1, m.index))) continue;
+    out.push(String(n));
+  }
+  return out;
+}
+function letterSizes(textRaw: string): string[] {
+  const up = textRaw.toUpperCase();
+  return LETTER_SIZES.filter((s) => new RegExp(`(^|[^A-Z0-9])${s}(?![A-Z0-9])`).test(up));
+}
+export function acceptSizeMismatch(body: string, orders: AcceptOrderGroup[]): { chat: string[]; order: string[] } | null {
+  const live = orders.filter((o) => !o.canceled);
+  if (!live.length) return null;
+  const orderSizes = [...new Set(live.flatMap((o) => o.sizes || []).map((s) => String(s).trim()).filter(Boolean))];
+  if (!orderSizes.length) return null;
+  const orderShoe = new Set(orderSizes.flatMap(shoeSizes));
+  const orderLetter = new Set(orderSizes.flatMap(letterSizes));
+  const chatShoe = [...new Set(shoeSizes(body))];
+  const chatLetter = [...new Set(letterSizes(body))];
+  const missShoe = orderShoe.size ? chatShoe.filter((s) => !orderShoe.has(s)) : [];
+  const missLetter = orderLetter.size ? chatLetter.filter((s) => !orderLetter.has(s)) : [];
+  if (!missShoe.length && !missLetter.length) return null;
+  return { chat: [...missShoe, ...missLetter], order: orderSizes };
 }

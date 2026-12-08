@@ -1,12 +1,13 @@
 // [2026-12-08 사장님 06:43] 방송 접수 목록 — 채팅 글을 «접수»로 표시하고, 그 방송 주문서와 맞춰 본다.
 //   GET  ?bc=방송id                → 접수 목록 + 줄마다 맞는 주문서(카카오 계정 같음 → 닉네임 같음 → 비슷한 닉네임)
 //   POST {bc, messageId, action}    → add / remove (settings 한 줄 live_accepts_v1:<방송id> 에 글 번호만, 값 비교로 겹침 방지)
-//   사장님만(관리자 로그인 또는 서버 확인 총관리자). 주문·입금·돈 무접촉(주문은 읽기만), 채팅에 글 안 올림.
+//   관리자 로그인 또는 «방송 접수» 권한(총관리자·보조). 바뀌면 소식 live_accepts:<방송id> → 다른 화면이 바로 다시 읽음. 주문·입금·돈 무접촉(주문은 읽기만), 채팅에 글 안 올림.
 import { NextRequest, NextResponse } from "next/server";
 import { getServiceClient } from "@/lib/youtube";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
 import { chatIdentityFromRequest, sameChatOrigin, verifiedChatRole } from "@/lib/liveChatSession";
 import { siteChatPlainText } from "@/lib/siteChatLog";
+import { pokeLiveSetting } from "@/lib/liveEvents";
 import { liveAcceptsKey, matchAccept, parseAccepts, serializeAccepts, type AcceptOrderGroup } from "@/lib/liveAccepts";
 
 export const dynamic = "force-dynamic";
@@ -53,9 +54,10 @@ async function orderGroupsOfBroadcast(sb: Db, bc: string): Promise<AcceptOrderGr
   for (const r of [...rows.values()].sort((x, y) => String(x.created_at).localeCompare(String(y.created_at)))) {
     const code = text(r.order_lookup_code) || `#${r.id}`;
     const canceled = `${text(r.admin_order_status_v2)} ${text(r.order_manage_status)}`.includes("취소");
-    const g = groups.get(code) || { code, nickname: text(r.youtube_nickname), name: text(r.customer_name), createdAt: text(r.created_at), status: text(r.admin_order_status_v2), payment: text(r.payment_method), canceled: true, items: [], kakaoId: text(r.kakao_id), live: 0 };
+    const g = groups.get(code) || { code, nickname: text(r.youtube_nickname), name: text(r.customer_name), createdAt: text(r.created_at), status: text(r.admin_order_status_v2), payment: text(r.payment_method), canceled: true, items: [], kakaoId: text(r.kakao_id), sizes: [] as string[], live: 0 };
     if (!canceled) { g.live += 1; g.status = text(r.admin_order_status_v2) || g.status; }
     const opt = [r.color, r.size].map(text).filter((v) => v && v !== "없음").join("/");
+    if (!canceled && text(r.size) && text(r.size) !== "없음") g.sizes!.push(text(r.size));
     g.items.push(`${text(r.product_name)}${opt ? ` ${opt}` : ""} ×${Number(r.qty) || 1}${canceled ? " (취소)" : ""}`);
     groups.set(code, g);
   }
@@ -114,10 +116,10 @@ export async function POST(request: NextRequest) {
     const newRaw = serializeAccepts(next);
     if (!cur) {
       const { error: insErr } = await sb.from("settings").insert({ key, value: newRaw });
-      if (!insErr) return reply({ ok: true, accepted: action === "add", count: next.length });
+      if (!insErr) { await pokeLiveSetting(`live_accepts:${bc}`); return reply({ ok: true, accepted: action === "add", count: next.length }); }
     } else {
       const { data: upd, error: upErr } = await sb.from("settings").update({ value: newRaw }).eq("key", key).eq("value", oldRaw).select("key");
-      if (!upErr && Array.isArray(upd) && upd.length > 0) return reply({ ok: true, accepted: action === "add", count: next.length });
+      if (!upErr && Array.isArray(upd) && upd.length > 0) { await pokeLiveSetting(`live_accepts:${bc}`); return reply({ ok: true, accepted: action === "add", count: next.length }); }
     }
   }
   return fail("동시에 바뀌어서 저장하지 못했어요. 다시 눌러 주세요.", 409);
