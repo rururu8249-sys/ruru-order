@@ -8865,6 +8865,8 @@ export default function OrderPage() {
                 canManage: !viewAsCustomer && (privateChat.perms.host || operatorTestAccount !== null || isChatOwnerPhone(liveWatchSetting, normalizePhone(customerPhone))),
                 // [2026-11-15] «자주 쓰는 말» 권한만 받은 회원 — 본인 목록(서버가 다시 확인)
                 canQuickPhrases: !viewAsCustomer && privateChat.perms.phrases === true,
+                // [2026-12-09] «방송 접수» 권한 회원(동쓰 등) — 접수 버튼·목록(서버가 다시 확인)
+                canAccept: !viewAsCustomer && privateChat.perms.accept === true,
                 emojis: liveChatEmojis,
                 canEmoji: liveChatCanEmoji,
                 onSend: async (body, target, manual) => {

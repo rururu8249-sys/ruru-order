@@ -19,7 +19,7 @@ const text = (v: unknown) => String(v ?? "").trim();
 async function authorized(request: NextRequest) {
   if (await verifyAdminSessionFromRequest(request)) return true;
   const identity = chatIdentityFromRequest(request);
-  return identity ? (await verifiedChatRole(getServiceClient(), identity)).isManager : false;
+  return identity ? Boolean((await verifiedChatRole(getServiceClient(), identity)).accept) : false;
 }
 
 type Db = ReturnType<typeof getServiceClient>;
