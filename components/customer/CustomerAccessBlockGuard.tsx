@@ -13,7 +13,6 @@ type BlockState={checking:boolean;blocked:boolean;phone:string;details:PublicBlo
 const INITIAL:BlockState={checking:false,blocked:false,phone:'',details:null};
 const ROUTES=new Set(['/','/home','/order','/myorder','/group-buy','/notice']);
 const digits=(s:unknown)=>String(s||'').replace(/\D/g,'');
-const won=(n:number)=>`${n.toLocaleString('ko-KR')}원`;
 
 function storedPhone(){
   if(typeof window==='undefined')return '';
@@ -77,72 +76,33 @@ export default function CustomerAccessBlockGuard(){
   },[state.blocked]);
 
   if(!shouldGuard||!state.blocked)return null;
-  const d=state.details;
-  const isDeal=d?.kind==='deal_break';
+  // [2026-12-08 사장님] 차단 회원에게는 «이용 제한» 안내 대신 크롬 «사이트에 연결할 수 없음» 오류처럼 보이게.
+  //   차단 판정(서버)·로그아웃 함수는 그대로. 화면 모양만 바꿈. 카카오톡 채널 문의는 남겨 둠.
+  const host=typeof window!=='undefined'?window.location.host:'ruru-order.vercel.app';
+  const blue='#1A73E8';
   return (
-    <div className="fixed inset-0 z-[9999] overflow-y-auto bg-[#F5F5F7] px-4 py-7 text-[#1D1D1F] sm:px-6" role="presentation">
-      <div className="mx-auto flex min-h-[calc(100dvh-56px)] max-w-[470px] items-center justify-center">
-        <section ref={panelRef} tabIndex={-1} role="alertdialog" aria-modal="true" aria-labelledby="customer-block-title" aria-describedby="customer-block-description" className="w-full rounded-[26px] border border-[#E5E5EA] bg-white px-5 py-7 shadow-[0_16px_64px_rgba(0,0,0,0.07)] outline-none sm:px-8 sm:py-9">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-[18px] bg-[#F5F5F7] text-[#3A3A3C]">
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <rect x="5" y="10" width="14" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><path d="M12 14v3"/>
-            </svg>
-          </div>
-          <p className="mt-5 text-center text-[13px] font-semibold tracking-[0.09em] text-[#86868B]">루루동이 · 이용 안내</p>
-          <h1 id="customer-block-title" className="mt-2 break-keep text-center text-[23px] font-bold leading-[1.35] tracking-[-0.045em] text-[#1D1D1F] sm:text-[25px]">
-            현재 사이트 이용이 제한되어 있습니다
-          </h1>
-          <p id="customer-block-description" className="mt-3 break-keep text-center text-[14px] leading-[1.7] text-[#6E6E73]">
-            {isDeal ? (<>주문 후 거래가 완료되지 않은 내역이 확인되어 거래파기로 등록되었습니다.<br/>아래 거래 내역을 확인해 주세요.</>) : (<>운영 정책에 따라 사이트 이용이 제한된 상태입니다.<br/>자세한 확인은 카카오톡 채널로 문의해 주세요.</>)}
-          </p>
-
-          <div className="mt-6 rounded-[18px] border border-[#E8E8ED] bg-[#FAFAFC] px-4 py-4 sm:px-5">
-            <p className="text-[13px] font-medium text-[#86868B]">{isDeal?'이용 제한 사유':'이용 안내'}</p>
-            <p className="mt-1 break-keep text-[16px] font-semibold leading-6 text-[#1D1D1F]">{isDeal?'거래파기(거파)':'서비스 이용이 제한되어 있습니다.'}</p>
-            {isDeal && d ? (
-              <div className="mt-4 border-t border-[#E5E5EA] pt-4">
-                <div className="flex items-center justify-between gap-3 text-[13px]">
-                  <span className="text-[#6E6E73]">거파 발생일</span>
-                  <span className="font-semibold tabular-nums text-[#1D1D1F]">{d.dealDate||'기록 없음 · 문의 필요'}</span>
-                </div>
-                {d.items.length>0 ? (
-                  <div className="mt-4">
-                    <p className="text-[13px] font-medium text-[#86868B]">확인된 거래 상품</p>
-                    <div className="mt-2 divide-y divide-[#ECECF0] rounded-[12px] bg-white px-3">
-                      {d.items.map((it,i)=>(
-                        <div key={`${i}-${it.product}`} className="flex items-start justify-between gap-3 py-3 text-[13px] leading-[1.5]">
-                          <span className="min-w-0 flex-1 break-words text-[#3A3A3C]">{it.product}</span>
-                          <span className="shrink-0 whitespace-nowrap font-semibold tabular-nums text-[#1D1D1F]">{it.amount===null?'금액 미기록':won(it.amount)}</span>
-                        </div>
-                      ))}
-                    </div>
-                    {d.moreItems>0?<p className="mt-2 text-[13px] text-[#6E6E73]">외 {d.moreItems}개 상품은 채널로 문의해 주세요.</p>:null}
-                    {d.totalAmount!==null?<div className="mt-3 flex items-center justify-between gap-2 border-t border-[#E5E5EA] pt-3 text-[14px]"><span className="font-medium text-[#6E6E73]">기록된 상품 금액 합계</span><strong className="tabular-nums text-[#1D1D1F]">{won(d.totalAmount)}</strong></div>:null}
-                  </div>
-                ) : <p className="mt-3 text-[13px] leading-5 text-[#6E6E73]">상품과 금액의 상세 내역은 카카오톡 채널에서 확인해 드리겠습니다.</p>}
-              </div>
-            ):null}
-            {isDeal && d?.registeredDate ? (
-              <div className="mt-4 flex items-center justify-between gap-3 border-t border-[#E5E5EA] pt-3 text-[13px]">
-                <span className="text-[#86868B]">차단 등록일</span>
-                <span className="font-medium tabular-nums text-[#6E6E73]">{d.registeredDate}</span>
-              </div>
-            ):null}
-            {/* Non-deal block reasons and admin-only memos never appear here. */}
-          </div>
-
-          <p className="mt-5 break-keep text-center text-[13px] leading-[1.7] text-[#6E6E73]">
-            확인이 필요하거나 이의가 있으신 경우<br/>카카오톡 채널로 연락 주시면 안내드리겠습니다.
-          </p>
-          <ShopContactLink labelForm="long" className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-[13px] bg-[#1D1D1F] px-4 py-3 text-[15px] font-semibold text-white transition-colors hover:bg-[#343437] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D1D1F]">
-            {({label})=><><span>{label}</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M7 17 17 7M8 7h9v9"/></svg></>}
-          </ShopContactLink>
-          <button type="button" onClick={()=>{clearLogin();window.location.href='/';}} className="mt-2 flex min-h-12 w-full items-center justify-center rounded-[13px] border border-[#D2D2D7] bg-white px-4 text-[14px] font-semibold text-[#3A3A3C] transition-colors hover:bg-[#F5F5F7] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1D1D1F]">
-            다른 계정으로 로그인
-          </button>
-          <p className="mt-5 text-center text-[13px] leading-5 text-[#86868B]">차단 해제 여부는 고객센터 확인 후 안내됩니다.</p>
-        </section>
-      </div>
+    <div className="fixed inset-0 z-[9999] overflow-y-auto bg-white" role="presentation" style={{fontFamily:'system-ui,-apple-system,"Segoe UI",Roboto,"Malgun Gothic","Apple SD Gothic Neo",sans-serif',color:'#202124'}}>
+      <section ref={panelRef} tabIndex={-1} aria-labelledby="customer-block-title" className="outline-none" style={{maxWidth:600,margin:'0 auto',padding:'14vh 24px 48px'}}>
+        <svg width="56" height="56" viewBox="0 0 24 24" fill="none" stroke="#202124" strokeWidth="1.4" strokeLinejoin="round" aria-hidden="true">
+          <path d="M5 2.75h9.5L19 7.25v14H5z"/><path d="M14.5 2.75v4.5H19"/>
+          <circle cx="9.6" cy="12.4" r="0.55" fill="#202124" stroke="none"/><circle cx="14.4" cy="12.4" r="0.55" fill="#202124" stroke="none"/>
+          <path d="M9.2 17.2c1.6-1.5 4-1.5 5.6 0" strokeLinecap="round"/>
+        </svg>
+        <h1 id="customer-block-title" style={{margin:'40px 0 16px',fontSize:24,fontWeight:400,lineHeight:1.3,color:'#202124'}}>사이트에 연결할 수 없음</h1>
+        <p style={{margin:0,fontSize:15,lineHeight:1.6,color:'#5F6368'}}><strong style={{color:'#202124',fontWeight:600}}>{host}</strong>에서 응답하는 데 시간이 너무 오래 걸립니다.</p>
+        <p style={{margin:'16px 0 8px',fontSize:15,color:'#5F6368'}}>다음 방법을 시도해 보세요.</p>
+        <ul style={{margin:0,paddingLeft:24,fontSize:15,lineHeight:1.9,color:'#5F6368',listStyle:'disc'}}>
+          <li>연결 확인</li>
+          <li style={{color:blue}}>프록시 및 방화벽 확인</li>
+          <li><ShopContactLink labelForm="long" style={{color:blue,textDecoration:'none'}}>{()=>'카카오톡 채널로 문의하기'}</ShopContactLink></li>
+        </ul>
+        <p style={{margin:'24px 0 0',fontSize:12,color:'#5F6368',letterSpacing:'0.02em'}}>ERR_CONNECTION_TIMED_OUT</p>
+        <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',marginTop:48}}>
+          <button type="button" onClick={()=>window.location.reload()} style={{background:blue,color:'#fff',border:0,borderRadius:4,padding:'10px 24px',fontSize:14,fontWeight:500,cursor:'pointer',minHeight:40}}>새로고침</button>
+          <ShopContactLink labelForm="long" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',background:'#fff',color:blue,border:'1px solid #DADCE0',borderRadius:4,padding:'10px 16px',fontSize:14,fontWeight:500,textDecoration:'none',minHeight:40}}>{()=>'카카오톡 채널 문의'}</ShopContactLink>
+        </div>
+        <button type="button" onClick={()=>{clearLogin();window.location.href='/';}} style={{marginTop:40,background:'none',border:0,padding:0,fontSize:12,color:'#9AA0A6',cursor:'pointer'}}>다른 계정으로 로그인</button>
+      </section>
     </div>
   );
 }

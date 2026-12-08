@@ -11,9 +11,9 @@ assert.match(route,/details=mayView\?publicBlockDetails\(reason,registeredAt\):n
 assert.match(route,/visibleDetails=details\?\.kind==='deal_break'\?details:null/,'non-deal details always redacted');
 assert.doesNotMatch(route,/reason:\s*reason\b/,'never return raw reason');
 assert.match(route,/Cache-Control.?:.?'private, no-store'/,'no caching private block metadata');
-assert.match(guard,/role="alertdialog" aria-modal="true"/,'accessible focused notice');
-assert.match(guard,/d\.dealDate\|\|'기록 없음 · 문의 필요'/,'unrecorded incident date is not invented');
-assert.match(guard,/won\(it\.amount\)/,'product amounts visibly displayed');
+// [2026-12-08 사장님] 차단 화면은 크롬 연결 오류처럼 — 거파 내역·금액은 화면에 안 띄움(카톡 문의로 안내)
+assert.match(guard,/사이트에 연결할 수 없음/,'fake connection error page');
+assert.match(guard,/카카오톡 채널 문의/,'Kakao inquiry button');
 assert.match(guard,/ShopContactLink/,'shop-configured Kakao contact');
 assert.match(guard,/다른 계정으로 로그인/,'user can use another Kakao account');
 assert.match(admin,/id="deal-break-date" type="date"/,'admin can register actual incident date');
