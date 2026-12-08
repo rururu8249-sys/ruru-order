@@ -43,3 +43,9 @@ export async function deleteAdminMemo(id: number): Promise<void> {
   await readJson(await fetch(`/api/admin-live/admin-memos?id=${id}`, { method: "DELETE", cache: "no-store" }));
   notifyAdminMemosChanged();
 }
+
+export async function updateAdminMemo(id: number, body: string): Promise<AdminMemo> {
+  const json = await readJson(await fetch(`/api/admin-live/admin-memos`, { method: "PATCH", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify({ id, body }) }));
+  notifyAdminMemosChanged();
+  return json.memo as AdminMemo;
+}

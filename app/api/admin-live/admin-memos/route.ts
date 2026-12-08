@@ -5,6 +5,7 @@
 //   GET  ?recent=1            → 최근 손님 메모
 //   POST {scope, kakaoId, phone, nickname, groupId, code, body} → 메모 추가
 //   DELETE ?id=               → 메모 삭제(지운 표시만)
+//   PATCH {id, body}          → 메모 글만 고치기(2026-12-09)
 //   주문·금액·입금·정산·배송·포인트 무접촉. orders·customers 에는 쓰지 않는다.
 
 import { NextRequest, NextResponse } from "next/server";
@@ -116,6 +117,23 @@ export async function DELETE(request: NextRequest) {
     const { error } = await admin().from("admin_memos").update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() }).eq("id", id).is("deleted_at", null);
     if (error) return fail("메모 삭제 실패: " + error.message);
     return NextResponse.json({ ok: true });
+  } catch (e) {
+    return fail(e instanceof Error ? e.message : String(e));
+  }
+}
+
+export async function PATCH(request: NextRequest) {
+  try {
+    if (!(await verifyAdminSessionFromRequest(request))) return unauthorized();
+    const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
+    const id = Math.floor(Number(b.id));
+    const body = cleanMemoBody(b.body);
+    if (!Number.isFinite(id) || id <= 0) return fail("고칠 메모가 없어요.", 400);
+    if (!body) return fail("메모 내용을 적어 주세요.", 400);
+    const { data, error } = await admin().from("admin_memos").update({ body, updated_at: new Date().toISOString() }).eq("id", id).is("deleted_at", null).select(COLS).maybeSingle();
+    if (error) return fail("메모 수정 실패: " + error.message);
+    if (!data) return fail("이미 지워진 메모예요.", 404);
+    return NextResponse.json({ ok: true, memo: data });
   } catch (e) {
     return fail(e instanceof Error ? e.message : String(e));
   }

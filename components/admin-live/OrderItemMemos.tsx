@@ -4,7 +4,7 @@
 //   주문·금액·재고 무접촉(주문 줄을 만들지 않음).
 import { useCallback, useEffect, useState } from "react";
 import { memoBelongsToOrder, memoDateLabel, type AdminMemo } from "@/lib/adminMemo";
-import { ADMIN_MEMOS_CHANGED, addAdminMemo, deleteAdminMemo, fetchAdminMemos } from "@/lib/adminMemoClient";
+import { ADMIN_MEMOS_CHANGED, addAdminMemo, deleteAdminMemo, fetchAdminMemos, updateAdminMemo } from "@/lib/adminMemoClient";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { showAdminToast } from "@/lib/adminToast";
 
@@ -22,6 +22,8 @@ export default function OrderItemMemos({ groupId, code, kakaoId, phone, nickname
   const [memos, setMemos] = useState<AdminMemo[]>([]);
   const [draft, setDraft] = useState("");
   const [saving, setSaving] = useState(false);
+  const [editId, setEditId] = useState<number | null>(null);
+  const [editText, setEditText] = useState("");
   const g = String(groupId || "").trim(), c = String(code || "").trim();
 
   const load = useCallback(async () => {
@@ -58,17 +60,58 @@ export default function OrderItemMemos({ groupId, code, kakaoId, phone, nickname
     try { await deleteAdminMemo(m.id); } catch (e) { showAdminToast(e instanceof Error ? e.message : "메모를 삭제하지 못했어요.", "error"); }
   };
 
+  const saveEdit = async (m: AdminMemo) => {
+    const body = editText.trim();
+    if (!body || saving) return;
+    if (body === m.body.trim()) { setEditId(null); return; }
+    setSaving(true);
+    try {
+      await updateAdminMemo(m.id, body);
+      setEditId(null);
+      showAdminToast("메모를 고쳤어요", "success");
+    } catch (e) {
+      showAdminToast(e instanceof Error ? e.message : "메모를 고치지 못했어요.", "error");
+    } finally { setSaving(false); }
+  };
+
   if (!memos.length && !adding) return null;
   return (
     <div className="space-y-2">
       {memos.map((m) => (
         <div key={m.id} className="flex items-start gap-3 rounded-2xl border border-warn-tx/40 bg-warn-bg px-4 py-3">
           <span className="mt-0.5 shrink-0 rounded-lg bg-warn-tx px-2 py-0.5 text-[12px] font-bold text-white">메모</span>
-          <div className="min-w-0 flex-1">
-            <div className="whitespace-pre-wrap break-words text-[14px] font-semibold leading-6 text-ink">{m.body}</div>
-            <div className="mt-0.5 text-[12px] text-ink-mute">{memoDateLabel(m.created_at)} · 송장 상품목록에 같이 나와요</div>
-          </div>
-          <button type="button" onClick={() => void remove(m)} className="h-9 shrink-0 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-danger-tx hover:bg-surface-2">삭제</button>
+          {editId === m.id ? (
+            <div className="min-w-0 flex-1">
+              <textarea
+                autoFocus
+                value={editText}
+                onChange={(e) => setEditText(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") { e.stopPropagation(); setEditId(null); }
+                  else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); void saveEdit(m); }
+                }}
+                maxLength={500}
+                rows={2}
+                aria-label="메모 고치기"
+                className="w-full resize-none rounded-lg border border-line bg-surface px-3 py-2 text-[14px] text-ink outline-none focus-visible:border-ink max-sm:text-[16px]"
+              />
+              <div className="mt-2 flex items-center justify-end gap-2">
+                <button type="button" onClick={() => setEditId(null)} className="h-9 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-ink-soft">취소</button>
+                <button type="button" onClick={() => void saveEdit(m)} disabled={!editText.trim() || saving} className="h-9 rounded-lg bg-ink px-4 text-[13px] font-semibold text-white disabled:opacity-40">{saving ? "저장 중…" : "저장"}</button>
+              </div>
+            </div>
+          ) : (
+            <>
+              <div className="min-w-0 flex-1">
+                <div className="whitespace-pre-wrap break-words text-[14px] font-semibold leading-6 text-ink">{m.body}</div>
+                <div className="mt-0.5 text-[12px] text-ink-mute">{memoDateLabel(m.created_at)} · 송장 상품목록에 같이 나와요</div>
+              </div>
+              <div className="flex shrink-0 gap-1.5">
+                <button type="button" onClick={() => { setEditId(m.id); setEditText(m.body); }} className="h-9 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-surface-2">수정</button>
+                <button type="button" onClick={() => void remove(m)} className="h-9 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-danger-tx hover:bg-surface-2">삭제</button>
+              </div>
+            </>
+          )}
         </div>
       ))}
       {adding ? (
