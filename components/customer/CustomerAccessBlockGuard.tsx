@@ -98,8 +98,8 @@ export default function CustomerAccessBlockGuard(){
         </ul>
         <p style={{margin:'24px 0 0',fontSize:12,color:'#5F6368',letterSpacing:'0.02em'}}>ERR_CONNECTION_TIMED_OUT</p>
         <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,flexWrap:'wrap',marginTop:48}}>
-          <button type="button" onClick={()=>window.location.reload()} style={{background:blue,color:'#fff',border:0,borderRadius:4,padding:'10px 24px',fontSize:14,fontWeight:500,cursor:'pointer',minHeight:40}}>새로고침</button>
-          <ShopContactLink labelForm="long" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',background:'#fff',color:blue,border:'1px solid #DADCE0',borderRadius:4,padding:'10px 16px',fontSize:14,fontWeight:500,textDecoration:'none',minHeight:40}}>{()=>'카카오톡 채널 문의'}</ShopContactLink>
+          <ShopContactLink labelForm="long" style={{display:'inline-flex',alignItems:'center',justifyContent:'center',background:'#FEE500',color:'#191919',border:0,borderRadius:4,padding:'10px 20px',fontSize:14,fontWeight:600,textDecoration:'none',minHeight:40}}>{()=>'카카오톡 채널 문의'}</ShopContactLink>
+          <button type="button" onClick={()=>window.location.reload()} style={{background:'#fff',color:blue,border:'1px solid #DADCE0',borderRadius:4,padding:'10px 24px',fontSize:14,fontWeight:500,cursor:'pointer',minHeight:40}}>새로고침</button>
         </div>
         <button type="button" onClick={()=>{clearLogin();window.location.href='/';}} style={{marginTop:40,background:'none',border:0,padding:0,fontSize:12,color:'#9AA0A6',cursor:'pointer'}}>다른 계정으로 로그인</button>
       </section>
