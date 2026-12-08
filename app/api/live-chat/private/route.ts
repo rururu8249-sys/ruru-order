@@ -4,7 +4,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
 import { getServiceClient } from "@/lib/youtube";
 import { CHAT_TEMP_ID_BASE, parseChatMessage } from "@/lib/liveChat";
-import { chatIdentityFromRequest, sameChatOrigin, verifiedChatRole } from "@/lib/liveChatSession";
+import { CHAT_SESSION_COOKIE, CHAT_STAFF_SESSION_AGE, chatCookieOptions, chatIdentityFromRequest, sameChatOrigin, signChatIdentity, verifiedChatRole } from "@/lib/liveChatSession";
+import { memberRoleOf } from "@/lib/liveMemberRoles";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -19,7 +20,13 @@ export async function GET(request: NextRequest) {
   try {
     const identity = chatIdentityFromRequest(request);
     const admin = await verifyAdminSessionFromRequest(request);
-    if (!identity && !admin) return fail("내 글 삭제와 삭제글 확인은 카카오 본인 확인 후 사용할 수 있어요.", 401);
+    // [2026-12-09 동쓰 「PC 에 유튜브 채팅창·자주 쓰는 말이 안 나와」] 본인 확인(7일)이 지나면 권한이 조용히 사라졌음 →
+    //   방송 화면 권한 표에 있는 계정이면 «다시 본인 확인» 안내를 띄우도록 staff 만 알려 줌(권한 내용·글은 안 줌)
+    if (!identity && !admin) {
+      const k = (request.nextUrl.searchParams.get("k") || "").trim();
+      const staff = /^\d+$/.test(k) ? Boolean((await memberRoleOf(getServiceClient(), k))?.perms?.length) : false;
+      return json({ ok: false, staff, message: "내 글 삭제와 삭제글 확인은 카카오 본인 확인 후 사용할 수 있어요." }, 401);
+    }
     const sb = getServiceClient();
     const role = admin ? { isOwner: true, isMod: true, isManager: true, seeTest: true, persona: true } : await verifiedChatRole(sb, identity);
     // [2026-11-15] [테스트] 표시 = 방송 화면 권한 「테스트 표시 보기」(총관리자·방송 진행·관리자 시험 계정 포함)
@@ -44,7 +51,12 @@ export async function GET(request: NextRequest) {
       return message ? { ...message, deletedByAuthor: true } : null;
     }).filter(Boolean);
     const commandMessages = (commands.data ?? []).map(row => parseChatMessage(role.isMod ? { ...row, hidden_at: null, pinned_at: null } : publicChatRow({ ...row, hidden_at: null, pinned_at: null }))).filter(Boolean);
-    return json({ ok: true, verified: Boolean(identity), canReviewDeleted: role.isMod, perms: admin ? null : { owner: role.isOwner, host: role.isManager, moderate: role.isMod, test: role.seeTest, persona: role.persona, memory: Boolean(role.memory), phrases: Boolean(role.phrases), accept: Boolean(role.accept) }, memoryPublic, avatars, testMessages, ownIds: (own.data ?? []).map(r => r.id), hiddenIds: (hidden.data ?? []).map(r => r.id), deletedMessages, commandMessages });
+    const body = { ok: true, verified: Boolean(identity), canReviewDeleted: role.isMod, perms: admin ? null : { owner: role.isOwner, host: role.isManager, moderate: role.isMod, test: role.seeTest, persona: role.persona, memory: Boolean(role.memory), phrases: Boolean(role.phrases), accept: Boolean(role.accept) }, memoryPublic, avatars, testMessages, ownIds: (own.data ?? []).map(r => r.id), hiddenIds: (hidden.data ?? []).map(r => r.id), deletedMessages, commandMessages };
+    const response = json(body);
+    // [2026-12-09] 방송 일을 돕는 계정(권한 하나라도)은 화면을 쓰는 동안 본인 확인을 30일로 계속 늘림 — 같은 값으로 다시 서명
+    const staffRole = !admin && identity && (role.isOwner || role.isManager || role.isMod || role.seeTest || role.persona || ("phrases" in role && role.phrases) || ("accept" in role && role.accept));
+    if (staffRole && identity) try { response.cookies.set(CHAT_SESSION_COOKIE, signChatIdentity({ sub: identity.sub, phone: identity.phone, nonce: identity.nonce }, CHAT_STAFF_SESSION_AGE), chatCookieOptions(CHAT_STAFF_SESSION_AGE)); } catch { /* 늘리기 실패해도 권한 응답은 그대로 */ }
+    return response;
   } catch { return fail("채팅 권한을 확인하지 못했어요. 잠시 후 다시 시도해 주세요.", 503); }
 }
 

@@ -8,6 +8,8 @@ import { NO_MEMBER_FLAGS, flagsFromPerms, memberRoleOf, mergeFlags, type MemberF
 export const CHAT_SESSION_COOKIE = "ruru_chat_identity";
 export const CHAT_STATE_COOKIE = "ruru_chat_oauth_state";
 export const CHAT_SESSION_AGE = 60 * 60 * 24 * 7;
+// [2026-12-09] 방송 일을 돕는 계정(동쓰 등)은 쓰는 동안 30일씩 늘어남(app/api/live-chat/private)
+export const CHAT_STAFF_SESSION_AGE = 60 * 60 * 24 * 30;
 type ChatIdentity = { sub: string; phone: string; nonce: string; exp: number; aud: "ruru-chat-v1" };
 export function chatCookieOptions(maxAge = CHAT_SESSION_AGE) {
   return { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax" as const, path: "/", maxAge };

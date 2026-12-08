@@ -8854,6 +8854,7 @@ export default function OrderPage() {
                 identityVerified: privateChat.verified,
                 canReviewDeleted: privateChat.canReviewDeleted,
                 onVerifyIdentity: privateChat.verify,
+                staffNeedsVerify: !viewAsCustomer && privateChat.staffNeedsVerify === true,
                 onDeleteOwn: async (id) => {
                   const r = await privateChat.deleteOwn(id);
                   if (r.ok) { setLiveChatMessages(prev => prev.filter(m => m.id !== id)); setLiveChatPinned(prev => prev?.id === id ? null : prev); }

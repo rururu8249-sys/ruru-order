@@ -20,7 +20,7 @@ export function verifyChatAccount() {
 }
 export type ChatPerms = { owner: boolean; host: boolean; moderate: boolean; test: boolean; persona: boolean; memory?: boolean; phrases?: boolean; accept?: boolean };
 const NO_PERMS: ChatPerms = { owner: false, host: false, moderate: false, test: false, persona: false };
-type PrivateState = { memoryPublic?: boolean; perms: ChatPerms; testMessages: Record<string,{nickname:string;body:string}>; avatars: Record<string,string>; verified: boolean; canReviewDeleted: boolean; ownIds: number[]; hiddenIds: number[]; deletedMessages: LiveChatMessage[]; commandMessages: LiveChatMessage[] };
+type PrivateState = { staffNeedsVerify?: boolean; memoryPublic?: boolean; perms: ChatPerms; testMessages: Record<string,{nickname:string;body:string}>; avatars: Record<string,string>; verified: boolean; canReviewDeleted: boolean; ownIds: number[]; hiddenIds: number[]; deletedMessages: LiveChatMessage[]; commandMessages: LiveChatMessage[] };
 const EMPTY: PrivateState = { perms: NO_PERMS, testMessages: {}, avatars: {}, verified: false, canReviewDeleted: false, ownIds: [], hiddenIds: [], deletedMessages: [], commandMessages: [] };
 function currentChatAccount() { try { return localStorage.getItem("ruru_kakao_id") || ""; } catch { return ""; } }
 
@@ -60,11 +60,12 @@ export function useLiveChatPrivate(bc: string, enabled: boolean, messages: LiveC
     const controller = new AbortController();
     const requestId = ++serial.current;
     const headers = chatIdentityHeaders();
-    void fetch(`/api/live-chat/private?bc=${encodeURIComponent(bc)}`, { headers, cache: "no-store", signal: controller.signal }).then(async r => {
+    const k = currentChatAccount();
+    void fetch(`/api/live-chat/private?bc=${encodeURIComponent(bc)}${k ? `&k=${encodeURIComponent(k)}` : ""}`, { headers, cache: "no-store", signal: controller.signal }).then(async r => {
       const j = await r.json();
       if (controller.signal.aborted || requestId !== serial.current || JSON.stringify(headers) !== JSON.stringify(chatIdentityHeaders())) return;
       // [2026-11-14 사장님 「관리자 프로필 깜박임」] 잠깐 실패(네트워크·서버 지연)엔 직전 화면 유지 — 권한이 실제로 없을 때(401·403)만 비움
-      if (!r.ok || !j.ok) { if (r.status === 401 || r.status === 403) { access.current = false; setState(EMPTY); } return; }
+      if (!r.ok || !j.ok) { if (r.status === 401 || r.status === 403) { access.current = false; setState({ ...EMPTY, staffNeedsVerify: r.status === 401 && j.staff === true }); } return; }
       access.current = true;
       const deletedMessages = j.canReviewDeleted ? (j.deletedMessages || []).map((raw: unknown) => {
         const m = parseChatMessage(raw); return m && m.broadcastId === bc ? { ...m, deletedByAuthor: true } : null;

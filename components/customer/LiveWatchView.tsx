@@ -150,6 +150,8 @@ type Props = {
     identityVerified?: boolean;
     canReviewDeleted?: boolean;
     onVerifyIdentity?: () => void;
+    /** [2026-12-09] 방송 일을 돕는 계정인데 본인 확인이 지나 관리 도구가 꺼진 상태 */
+    staffNeedsVerify?: boolean;
     onDeleteOwn?: (id: number) => Promise<{ ok: boolean; message?: string }>;
   } | null;
 };
@@ -1796,6 +1798,12 @@ export default function LiveWatchView(props: Props) {
         </div>
       ) : null}
       <div data-live-chat-panel="1" data-live-rps-layout={rpsActive ? "1" : "0"} data-live-seek={!isDesktop && seekMode ? "1" : "0"} style={{ display: focus ? "none" : "flex", position: "absolute", left: isDesktop ? "auto" : "16px", right: isDesktop ? 0 : "16px", bottom: isDesktop ? 0 : bottomBarHeight === null ? "calc(78px + env(safe-area-inset-bottom))" : `${bottomBarHeight + 4}px`, flexDirection: "column", gap: "8px", pointerEvents: isDesktop ? "auto" : "none", opacity: !isDesktop && seekMode ? 0.06 : 1, transition: "opacity 0.2s", ...(isDesktop ? { top: 0, width: desktopChatWidth, padding: "0 16px", boxSizing: "border-box", borderLeft: "1px solid #333333", ...(adminDual ? { borderTop: "3px solid #3EA6FF" } : {}), background: "#0F0F0F", minHeight: 0 } : { maxHeight: rpsActive ? rpsOverlayBottom ? `max(0px, calc(100% - ${rpsOverlayBottom + (bottomBarHeight ?? 78) + 16}px))` : "28dvh" : "min(52dvh, 460px)" }) }}>
+        {chat?.staffNeedsVerify && !focus ? (
+          <button type="button" onClick={() => chat.onVerifyIdentity?.()} data-live-staff-verify style={{ flexShrink: 0, margin: isDesktop ? "12px 0 0" : 0, minHeight: 44, width: "100%", border: "1px solid #E0B400", borderRadius: 8, background: "#FFF6CC", color: "#111", fontSize: 14, fontWeight: 600, fontFamily: "inherit", padding: "10px 12px", textAlign: "left", cursor: "pointer", pointerEvents: "auto" }}>
+            관리 도구가 꺼져 있어요 · 눌러서 카카오 본인 확인
+            <span style={{ display: "block", fontSize: 12, fontWeight: 400, color: "#5A5A5A", marginTop: 2 }}>확인하면 유튜브 채팅창·자주 쓰는 말·접수가 다시 나와요</span>
+          </button>
+        ) : null}
         {isDesktop ? <div data-live-chat-heading style={{ flexShrink: 0, padding: "20px 0 16px", borderBottom: "1px solid #333333", display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0, ...(adminDual ? { flexWrap: "wrap", rowGap: "10px" } : {}) }}>
           {adminDual ? (
             <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px", minWidth: 0, flex: "1 1 100%" }}>
