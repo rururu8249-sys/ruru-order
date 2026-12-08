@@ -54,26 +54,24 @@ assert.equal(r.root.findAllByProps({id:'v2-product-name'}).length,0,'brand group
 await act(async()=>r.unmount());
 console.log('PASS brand group product keeps the existing form under ?preview=a2');
 
-// [2026-12-08] 재고 스위치 없앰 — 옛 «재고관리 켬» 상품은 「남은 수량 방식으로 바꾸기」 한 번 → 지금 재고가 남은 수량으로, 확인창 없이 저장
+// [2026-12-08 사장님 「숫자 넣으면 재고, 비우면 무제한」] 옛 «재고관리 켬» 저장값이 남아 있어도 스위치·바꾸기 버튼 없이 수량 칸만, 저장하면 꺼짐·수량 칸 빈 그대로(무제한)
 {
   window.location.search='?preview=a2';
   saved = undefined; let asked = '';
   confirmImpl = async (msg) => { asked = String(msg); return true; };
   let r2; await act(async()=>{r2=TestRenderer.create(React.createElement(Form,{activeBroadcastId:null,initialProduct:product}));});
-  assert.ok(!r2.root.findAllByType('button').some(b=>b.props.role==='switch' && b.props['aria-label']==='옵션별 재고 관리'), 'no stock switch for option-stock product');
-  const conv = r2.root.findAllByType('button').find(b=>text(b)==='남은 수량 방식으로 바꾸기');
-  assert.ok(conv, 'convert button shown for old stock-managed product');
-  await act(async()=>conv.props.onClick());
-  assert.ok(!r2.root.findAllByType('button').some(b=>text(b)==='남은 수량 방식으로 바꾸기'), 'button gone after convert');
+  const btns = r2.root.findAllByType('button');
+  assert.ok(!btns.some(b=>b.props.role==='switch' && b.props['aria-label']==='옵션별 재고 관리'), 'no stock switch');
+  assert.ok(!btns.some(b=>text(b)==='남은 수량 방식으로 바꾸기'), 'no convert button');
+  assert.ok(r2.root.findAll(n=>typeof n.type==='string' && text(n)==='수량').length>0, 'single 수량 row');
   await act(async()=>r2.root.findAllByType('button').find(b=>text(b)==='저장').props.onClick());
-  assert.equal(asked, '', 'no stock confirm any more');
+  assert.equal(asked, '', 'no stock confirm');
   const note = JSON.parse(saved.values.product_note);
   assert.equal(note.stock_management_enabled, false, 'saved OFF');
-  for (const v of note.stock_variants) { assert.equal(v.limit_qty, v.stock, 'limit = old stock'); assert.ok(typeof v.limit_qty_at === 'string', 'limit time set'); }
-  assert.equal(note.stock_variants.reduce((s,v)=>s+v.stock,0), 3, 'stock numbers kept');
+  for (const v of note.stock_variants) assert.ok(v.limit_qty === undefined || v.limit_qty === null, 'blank quantity = unlimited');
   await act(async()=>r2.unmount());
   confirmImpl = async()=>true;
-  console.log('PASS old stock product → 남은 수량 방식 (limit = stock, no switch, no confirm)');
+  console.log('PASS old stock-managed product opens as 수량 칸 only (blank = unlimited)');
 }
 
 // [2026-10-25] 새 배치에 「한눈에 정보」 칩 칸 — 기존 칩이 보이고, 지우고 저장하면 spec_chips 가 빠짐

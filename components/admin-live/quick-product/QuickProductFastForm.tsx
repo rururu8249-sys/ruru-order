@@ -1135,7 +1135,8 @@ export default function QuickProductFastForm({
     const normalizedDetailOptions = normalizeBrandRecordKeys<BrandDetailOptionConfig>(
       productNote?.brand_group?.detail_options && typeof productNote.brand_group.detail_options === "object" ? productNote.brand_group.detail_options : {},
     );
-    setStockManagementEnabled(productNote?.stock_management_enabled !== false);
+    // [2026-12-08 사장님 「숫자 넣으면 재고, 비우면 무제한 — 하나로」] 옛 «재고관리 켬» 방식은 없앰. 저장값과 상관없이 늘 꺼진 상태(남은 수량 칸)로 연다.
+    setStockManagementEnabled(false);
     setDiscountDisplay(productNote?.discount_display||{enabled:false,original_price:0,details:{}});
     setPurchaseLimitEnabled(productNote?.purchase_limit_enabled === true);
     setPurchaseLimitText(String(productNote?.purchase_limit_qty && productNote.purchase_limit_qty > 0 ? productNote.purchase_limit_qty : 1));
@@ -1464,15 +1465,6 @@ export default function QuickProductFastForm({
     color: "#fff", background: on ? "rgba(255,255,255,0.16)" : "transparent",
   });
 
-  // [2026-12-08] 옛 «재고관리 켬» 상품 → 남은 수량 칸 방식으로: 지금 재고 숫자를 그대로 남은 수량에 넣고 스위치 끔(저장 때 지금 시각 기준).
-  const convertToLimitMode = () => {
-    const keys: Record<string, true> = {};
-    const next = resolvedVariantRows.map((v) => { keys[limitKeyOf(v.color, v.size)] = true; return { ...v, limit_qty: Math.max(0, Math.floor(Number(v.stock || 0))) }; });
-    setVariantRows(next);
-    setLimitEditedKeys((prev) => ({ ...prev, ...keys }));
-    setStockManagementEnabled(false);
-    setFormTouched(true);
-  };
   const updateVariantStock = (targetKey: string, stock: number) => {
     const baseRows = brandGroupActive ? variantRows : buildVariantRows(details, colors, sizes, variantRows);
     const nextRows = baseRows.map((row) =>
@@ -3020,24 +3012,10 @@ export default function QuickProductFastForm({
               {/* ── 재고관리 (옵션 박스 안으로 이동 — 재고 표 바로 위) ──
                   [2026-09-03] 묶음인데 세부상품이 아직 없으면 "총 재고 0개"는 소음 — 세부상품 생기면 나타남 (표시만) */}
               {brandGroupActive && details.length === 0 ? null : (<>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--color-line)", marginTop: "8px", paddingTop: "8px" }}>
-                <div>
-                  <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--color-ink)" }}>재고관리</div>
-                  <div style={{ fontSize: "12px", color: "var(--color-ink-mute)", marginTop: "1px" }}>{stockManagementEnabled ? "옛 재고 방식 — 남은 수량 방식으로 바꿔 주세요" : "남은 수량 칸: 비우면 무제한 · 숫자를 넣으면 그만큼만 판매"}</div>
-                </div>
-                {stockManagementEnabled ? (stockMode === "option"
-                  ? <button type="button" onClick={convertToLimitMode} style={{ border: "none", background: "var(--color-ink)", color: "#fff", fontSize: "12px", fontWeight: 700, borderRadius: "8px", padding: "8px 12px", cursor: "pointer" }}>남은 수량 방식으로 바꾸기</button>
-                  : <div onClick={() => setStockManagementEnabled((v) => !v)} style={tgStyle(stockManagementEnabled)}><span style={tgKnob(stockManagementEnabled)} /></div>) : null}
+              <div style={{ borderTop: "1px solid var(--color-line)", marginTop: "8px", paddingTop: "8px" }}>
+                <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--color-ink)" }}>수량</div>
+                <div style={{ fontSize: "12px", color: "var(--color-ink-mute)", marginTop: "1px" }}>비우면 무제한 · 숫자를 넣으면 그만큼만 판매 · 0이면 품절</div>
               </div>
-
-              {/* 🔴 사고 방지 — 재고를 넣었는데 재고관리가 꺼져 있으면 무제한으로 저장된다 */}
-              {false && !stockManagementEnabled && totalStock > 0 ? (
-                <div style={{ background: "var(--color-danger-bg)", border: "1px solid var(--color-danger-bg)", color: "var(--color-danger-tx)", fontSize: "12px", fontWeight: 700, borderRadius: "8px", padding: "8px 12px", marginTop: "8px", lineHeight: 1.6 }}>
-                  재고를 입력했는데 <b>재고관리가 꺼져 있어요.</b>
-                  <div style={{ fontWeight: 400, marginTop: "2px" }}>이대로 등록하면 <b>무제한으로 팔립니다.</b></div>
-                  <button type="button" onClick={() => setStockManagementEnabled(true)} style={{ marginTop: "6px", border: "none", background: "var(--color-rose-deep)", color: "#fff", fontSize: "12px", fontWeight: 800, borderRadius: "8px", padding: "4px 12px", cursor: "pointer" }}>재고관리 켜기</button>
-                </div>
-              ) : null}
 
               {/* ── 재고 입력 ── */}
               {stockGrid}
@@ -3402,9 +3380,7 @@ export default function QuickProductFastForm({
             </section>
 
             <section className={v2Section}>
-              {stockManagementEnabled
-                ? v2Row("옛 재고 방식", "재고가 0이 되면 품절 · 아래 버튼으로 «남은 수량» 칸 방식으로 바꿔 주세요", stockMode === "option" ? <button type="button" onClick={convertToLimitMode} className="h-9 shrink-0 rounded-lg bg-ink px-3 text-[13px] font-bold text-white">남은 수량 방식으로 바꾸기</button> : v2Switch(stockManagementEnabled, () => setStockManagementEnabled((v) => !v), "옵션별 재고 관리"))
-                : v2Row("남은 수량", "비우면 무제한 · 숫자를 넣으면 그만큼만 판매 · 0이면 품절", null)}
+              {v2Row("수량", "비우면 무제한 · 숫자를 넣으면 그만큼만 판매 · 0이면 품절", null)}
               {/* 격자는 기존 화면과 같은 JSX(stockGrid) — 계산·핸들러 무변경이라 스타일도 기존 그대로 둔다 */}
               {stockGrid}
             </section>
@@ -3727,7 +3703,7 @@ export default function QuickProductFastForm({
             >
               ▾ 자세히 열기 — 옵션(색상·사이즈) · 재고 · 노출 · 카테고리 · 뱃지 · 설명
               <span style={{ display: "block", marginTop: "4px", fontSize: "12px", fontWeight: 700, color: "var(--color-ink-mute)" }}>
-                지금 설정 · {(() => { const parts = [effectiveCustomInputLabel && realColors.length === 0 ? "색상 안 씀" : colors.length === 0 ? "색상 손님이 적음" : colors.every((c) => c === "없음") ? "색상 안 씀" : `색상 ${realColors.length}개`, sizes.length === 0 ? "사이즈 손님이 적음" : sizes.every((c) => c === "없음") ? "사이즈 안 씀" : `사이즈 ${realSizes.length}개`, effectiveCustomInputLabel && realColors.length === 0 ? `고객 직접입력: ${effectiveCustomInputLabel}` : "", stockManagementEnabled ? "재고 관리함" : "재고 안 셈", isVisible ? "손님에게 보임" : "숨김"]; return parts.filter(Boolean).join(" · "); })()}
+                지금 설정 · {(() => { const parts = [effectiveCustomInputLabel && realColors.length === 0 ? "색상 안 씀" : colors.length === 0 ? "색상 손님이 적음" : colors.every((c) => c === "없음") ? "색상 안 씀" : `색상 ${realColors.length}개`, sizes.length === 0 ? "사이즈 손님이 적음" : sizes.every((c) => c === "없음") ? "사이즈 안 씀" : `사이즈 ${realSizes.length}개`, effectiveCustomInputLabel && realColors.length === 0 ? `고객 직접입력: ${effectiveCustomInputLabel}` : "", isVisible ? "손님에게 보임" : "숨김"]; return parts.filter(Boolean).join(" · "); })()}
               </span>
             </button>
           ) : null}
