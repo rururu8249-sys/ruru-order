@@ -54,28 +54,26 @@ assert.equal(r.root.findAllByProps({id:'v2-product-name'}).length,0,'brand group
 await act(async()=>r.unmount());
 console.log('PASS brand group product keeps the existing form under ?preview=a2');
 
-// [2026-10-22] 재고 숫자가 있는 상품에서 「옵션별 재고 관리」를 끄고 저장 — 막히지 않고 확인창(취소=저장 안 함 / 확인=저장·숫자 보관)
+// [2026-12-08] 재고 스위치 없앰 — 옛 «재고관리 켬» 상품은 「남은 수량 방식으로 바꾸기」 한 번 → 지금 재고가 남은 수량으로, 확인창 없이 저장
 {
   window.location.search='?preview=a2';
-  for (const answer of [false, true]) {
-    saved = undefined; let asked = '';
-    confirmImpl = async (msg) => { asked = String(msg); return answer; };
-    let r2; await act(async()=>{r2=TestRenderer.create(React.createElement(Form,{activeBroadcastId:null,initialProduct:product}));});
-    const sw = r2.root.findAllByType('button').find(b=>b.props.role==='switch' && b.props['aria-label']==='옵션별 재고 관리');
-    assert.equal(sw.props['aria-checked'], true, 'starts ON for a stock-managed product');
-    await act(async()=>sw.props.onClick());
-    await act(async()=>r2.root.findAllByType('button').find(b=>text(b)==='저장').props.onClick());
-    assert.match(asked, /재고 숫자 3개/, 'confirm names the remaining stock count');
-    if (!answer) { assert.equal(saved, undefined, 'cancel → nothing saved'); }
-    else {
-      const note = JSON.parse(saved.values.product_note);
-      assert.equal(note.stock_management_enabled, false, 'saved with stock management OFF');
-      assert.equal(note.stock_variants.reduce((s,v)=>s+v.stock,0), 3, 'stock numbers kept in note');
-    }
-    await act(async()=>r2.unmount());
-  }
+  saved = undefined; let asked = '';
+  confirmImpl = async (msg) => { asked = String(msg); return true; };
+  let r2; await act(async()=>{r2=TestRenderer.create(React.createElement(Form,{activeBroadcastId:null,initialProduct:product}));});
+  assert.ok(!r2.root.findAllByType('button').some(b=>b.props.role==='switch' && b.props['aria-label']==='옵션별 재고 관리'), 'no stock switch for option-stock product');
+  const conv = r2.root.findAllByType('button').find(b=>text(b)==='남은 수량 방식으로 바꾸기');
+  assert.ok(conv, 'convert button shown for old stock-managed product');
+  await act(async()=>conv.props.onClick());
+  assert.ok(!r2.root.findAllByType('button').some(b=>text(b)==='남은 수량 방식으로 바꾸기'), 'button gone after convert');
+  await act(async()=>r2.root.findAllByType('button').find(b=>text(b)==='저장').props.onClick());
+  assert.equal(asked, '', 'no stock confirm any more');
+  const note = JSON.parse(saved.values.product_note);
+  assert.equal(note.stock_management_enabled, false, 'saved OFF');
+  for (const v of note.stock_variants) { assert.equal(v.limit_qty, v.stock, 'limit = old stock'); assert.ok(typeof v.limit_qty_at === 'string', 'limit time set'); }
+  assert.equal(note.stock_variants.reduce((s,v)=>s+v.stock,0), 3, 'stock numbers kept');
+  await act(async()=>r2.unmount());
   confirmImpl = async()=>true;
-  console.log('PASS stock toggle OFF with numbers: confirm cancel=no save / ok=saved with numbers kept');
+  console.log('PASS old stock product → 남은 수량 방식 (limit = stock, no switch, no confirm)');
 }
 
 // [2026-10-25] 새 배치에 「한눈에 정보」 칩 칸 — 기존 칩이 보이고, 지우고 저장하면 spec_chips 가 빠짐

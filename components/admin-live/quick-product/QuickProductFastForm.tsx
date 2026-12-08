@@ -1464,6 +1464,15 @@ export default function QuickProductFastForm({
     color: "#fff", background: on ? "rgba(255,255,255,0.16)" : "transparent",
   });
 
+  // [2026-12-08] 옛 «재고관리 켬» 상품 → 남은 수량 칸 방식으로: 지금 재고 숫자를 그대로 남은 수량에 넣고 스위치 끔(저장 때 지금 시각 기준).
+  const convertToLimitMode = () => {
+    const keys: Record<string, true> = {};
+    const next = resolvedVariantRows.map((v) => { keys[limitKeyOf(v.color, v.size)] = true; return { ...v, limit_qty: Math.max(0, Math.floor(Number(v.stock || 0))) }; });
+    setVariantRows(next);
+    setLimitEditedKeys((prev) => ({ ...prev, ...keys }));
+    setStockManagementEnabled(false);
+    setFormTouched(true);
+  };
   const updateVariantStock = (targetKey: string, stock: number) => {
     const baseRows = brandGroupActive ? variantRows : buildVariantRows(details, colors, sizes, variantRows);
     const nextRows = baseRows.map((row) =>
@@ -2022,18 +2031,7 @@ export default function QuickProductFastForm({
       }
     }
 
-    // [2026-08-10 0단계 · 사고 방지] 재고를 입력해 놓고 재고관리가 꺼져 있으면 무제한 판매로 저장된다.
-    //   [2026-10-22 사장님 요청] 숫자를 지우지 않고도 끌 수 있게 «막기» → «확인창»으로. 손님 화면·주문 RPC·장바구니 선점 RPC 는
-    //   stock_management_enabled 가 true 아닐 때 재고를 안 세므로 숫자가 남아 있어도 무제한 판매로 일관됨. 재고 계산·저장 형식 무변경.
-    if (!stockManagementEnabled) {
-      const enteredStock = stockMode === "option"
-        ? resolvedVariantRows.reduce((sum, row) => sum + Number(row.stock || 0), 0)
-        : moneyNumber(totalStockText);
-      if (enteredStock > 0) {
-        const go = await showAdminConfirm(`재고 숫자 ${enteredStock.toLocaleString()}개가 남아 있는데 「옵션별 재고 관리」가 꺼져 있어요.\n이대로 저장하면 재고와 상관없이 무제한으로 팔려요. 숫자는 그대로 보관돼 다시 켜면 그대로 써요.`, { title: "재고 관리 없이 저장할까요?", confirmText: "이대로 저장", tone: "warning" });
-        if (!go) return;
-      }
-    }
+    // [2026-12-08 사장님 「숫자 넣으면 그게 재고 — 하나로」] 재고관리 스위치를 없앴으므로 «꺼져 있는데 숫자 남음» 확인창도 뺌(꺼진 상품은 «남은 수량» 칸만 씀).
 
     // [2026-08-29] 브랜드 묶음으로 켜두고 세부상품을 하나도 안 만들면
     //   손님 화면에 "고를 게 없는 브랜드 카드"만 뜬다. 저장 전에 막는다.
@@ -3025,13 +3023,15 @@ export default function QuickProductFastForm({
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid var(--color-line)", marginTop: "8px", paddingTop: "8px" }}>
                 <div>
                   <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--color-ink)" }}>재고관리</div>
-                  <div style={{ fontSize: "12px", color: "var(--color-ink-mute)", marginTop: "1px" }}>{stockManagementEnabled ? "재고 수량 관리 중" : "(끄면 무제한 — 재고를 세지 않음)"}</div>
+                  <div style={{ fontSize: "12px", color: "var(--color-ink-mute)", marginTop: "1px" }}>{stockManagementEnabled ? "옛 재고 방식 — 남은 수량 방식으로 바꿔 주세요" : "남은 수량 칸: 비우면 무제한 · 숫자를 넣으면 그만큼만 판매"}</div>
                 </div>
-                <div onClick={() => setStockManagementEnabled((v) => !v)} style={tgStyle(stockManagementEnabled)}><span style={tgKnob(stockManagementEnabled)} /></div>
+                {stockManagementEnabled ? (stockMode === "option"
+                  ? <button type="button" onClick={convertToLimitMode} style={{ border: "none", background: "var(--color-ink)", color: "#fff", fontSize: "12px", fontWeight: 700, borderRadius: "8px", padding: "8px 12px", cursor: "pointer" }}>남은 수량 방식으로 바꾸기</button>
+                  : <div onClick={() => setStockManagementEnabled((v) => !v)} style={tgStyle(stockManagementEnabled)}><span style={tgKnob(stockManagementEnabled)} /></div>) : null}
               </div>
 
               {/* 🔴 사고 방지 — 재고를 넣었는데 재고관리가 꺼져 있으면 무제한으로 저장된다 */}
-              {!stockManagementEnabled && totalStock > 0 ? (
+              {false && !stockManagementEnabled && totalStock > 0 ? (
                 <div style={{ background: "var(--color-danger-bg)", border: "1px solid var(--color-danger-bg)", color: "var(--color-danger-tx)", fontSize: "12px", fontWeight: 700, borderRadius: "8px", padding: "8px 12px", marginTop: "8px", lineHeight: 1.6 }}>
                   재고를 입력했는데 <b>재고관리가 꺼져 있어요.</b>
                   <div style={{ fontWeight: 400, marginTop: "2px" }}>이대로 등록하면 <b>무제한으로 팔립니다.</b></div>
@@ -3402,8 +3402,9 @@ export default function QuickProductFastForm({
             </section>
 
             <section className={v2Section}>
-              {v2Row("옵션별 재고 관리", stockManagementEnabled ? "재고가 0이 되면 품절" : "재고 안 셈 — 무제한 판매", v2Switch(stockManagementEnabled, () => setStockManagementEnabled((v) => !v), "옵션별 재고 관리"))}
-              {!stockManagementEnabled && totalStock > 0 ? <div className="text-[12px] font-semibold text-danger-tx">수량을 넣었지만 세지 않음 — 무제한 판매</div> : null}
+              {stockManagementEnabled
+                ? v2Row("옛 재고 방식", "재고가 0이 되면 품절 · 아래 버튼으로 «남은 수량» 칸 방식으로 바꿔 주세요", stockMode === "option" ? <button type="button" onClick={convertToLimitMode} className="h-9 shrink-0 rounded-lg bg-ink px-3 text-[13px] font-bold text-white">남은 수량 방식으로 바꾸기</button> : v2Switch(stockManagementEnabled, () => setStockManagementEnabled((v) => !v), "옵션별 재고 관리"))
+                : v2Row("남은 수량", "비우면 무제한 · 숫자를 넣으면 그만큼만 판매 · 0이면 품절", null)}
               {/* 격자는 기존 화면과 같은 JSX(stockGrid) — 계산·핸들러 무변경이라 스타일도 기존 그대로 둔다 */}
               {stockGrid}
             </section>
