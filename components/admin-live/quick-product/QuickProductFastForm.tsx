@@ -2358,7 +2358,7 @@ export default function QuickProductFastForm({
                         <input style={{ fontSize: "12px", padding: "4px 6px", border: "1px solid var(--color-line)", borderRadius: "4px", textAlign: "right", width: "46px" }} type="text" inputMode="numeric" value={bulkStockText} onFocus={(e) => { const t = e.currentTarget; requestAnimationFrame(() => t.select()); }} onChange={(e) => setBulkStockText(e.target.value.replace(/[^0-9]/g, ""))} />
                         개
                         <button type="button" onClick={applyBulkStock} style={{ border: "1.5px dashed var(--color-rose-deep)", background: "var(--color-surface)", color: "var(--color-rose-deep)", fontSize: "12px", fontWeight: 800, borderRadius: "8px", padding: "4px 8px", cursor: "pointer" }}>일괄적용</button>
-                      </span> : <span style={{ fontSize: "12px", color: "var(--color-ink-mute)" }}>남은 수량 칸: 비우면 무제한 · 숫자를 넣으면 지금부터 그만큼만 판매</span>}
+                      </span> : <span style={{ fontSize: "12px", color: "var(--color-ink-mute)" }}>빈칸 = 무제한 · 품절 체크하면 숫자가 있어도 바로 품절</span>}
                     </div>
 
                     <div style={{ background: "var(--color-surface-2)", borderRadius: "8px", padding: "8px", maxHeight: "260px", overflowY: "auto", border: "1px solid var(--color-line)" }}>
@@ -3014,7 +3014,7 @@ export default function QuickProductFastForm({
               {brandGroupActive && details.length === 0 ? null : (<>
               <div style={{ borderTop: "1px solid var(--color-line)", marginTop: "8px", paddingTop: "8px" }}>
                 <div style={{ fontSize: "13px", fontWeight: 700, color: "var(--color-ink)" }}>수량</div>
-                <div style={{ fontSize: "12px", color: "var(--color-ink-mute)", marginTop: "1px" }}>비우면 무제한 · 숫자를 넣으면 그만큼만 판매 · 0이면 품절</div>
+                <div style={{ fontSize: "12px", color: "var(--color-ink-mute)", marginTop: "1px" }}>비우면 무제한 · 숫자를 넣으면 그만큼만 판매, 다 팔리면 자동 품절</div>
               </div>
 
               {/* ── 재고 입력 ── */}
@@ -3380,7 +3380,7 @@ export default function QuickProductFastForm({
             </section>
 
             <section className={v2Section}>
-              {v2Row("수량", "비우면 무제한 · 숫자를 넣으면 그만큼만 판매 · 0이면 품절", null)}
+              {v2Row("수량", "비우면 무제한 · 숫자를 넣으면 그만큼만 판매, 다 팔리면 자동 품절", null)}
               {/* 격자는 기존 화면과 같은 JSX(stockGrid) — 계산·핸들러 무변경이라 스타일도 기존 그대로 둔다 */}
               {stockGrid}
             </section>
