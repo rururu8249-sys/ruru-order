@@ -31,7 +31,7 @@ assert.equal(bankLineForOrder({}), '하나은행 111-222-333333 (루루)');
 // 실제 문구 3곳 모두 같은 계좌 규칙
 info = mk({mode:'all', allAccountId:'secondary'});
 const order = {id:'g1',groupId:'g1',rowIds:[1],orderNo:'AB12',paymentStatus:'unpaid',paymentLabel:'미입금',shippingStatus:'',createdAt:'2026-10-22T10:00:00+09:00',submittedAt:'',paidAt:null,paidAtFull:null,nickname:'행복나무',youtubeNickname:'행복나무',name:'김행복',phone:'01012345678',recipientName:null,recipientPhone:null,kakao_id:null,zipcode:null,address:'서울',detailAddress:'1동',paymentMethod:'무통장입금',broadcastId:null,broadcastName:null,orderSummary:'',productAmount:10000,shippingFee:0,totalAmount:10000,pointOriginalAmount:0,pointUsedAmount:0,finalAmount:10000,cardExtraAmount:0,cardPaymentTotalAmount:0,memo:'',deliveryMemo:'',isTestOrder:false,items:[{id:'1',name:'니트',qty:1,amount:10000}],paymentBank:null};
-assert.match(buildCustomerOrderCopyText(order), /💳 입금계좌: 농협 301-0000-1111-11 \(루루\)/);
+assert.match(buildCustomerOrderCopyText(order), /💳 입금계좌\n농협 301-0000-1111-11\n예금주 루루/);
 assert.match(buildPaymentRequestNote(order).message, /농협 301-0000-1111-11/);
 assert.match(buildExtraDepositRequestNote('행복나무', 3000, order).message, /농협 301-0000-1111-11/);
 const snapOrder = {...order, paymentBank:{bankName:'하나은행',bankAccount:'111-222-333333',bankHolder:'루루'}};
