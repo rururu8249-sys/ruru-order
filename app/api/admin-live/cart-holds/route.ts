@@ -9,6 +9,7 @@ import { buildCartHoldSummary } from "@/lib/cartHoldSummary";
 import { sweepExpiredCartHolds } from "@/lib/cartHoldSweep";
 import { extendedHoldExpiry } from "@/lib/cartHoldExtend";
 import { readAutomationAdminActivity } from "@/lib/liveAutomationAdminActivity";
+import { readExposedProductIds } from "@/lib/cartExposureServer";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -102,7 +103,18 @@ export async function GET(request: NextRequest) {
 
     const automation = await automationPromise;
     let rows = [...(data || []), ...automation.holds] as Record<string, unknown>[];
-    if (allowedProductIds) rows = rows.filter((r) => allowedProductIds!.has(String(r.product_id ?? "")));
+    // [2026-12-10] 지금 방송 상품만 볼 때 빠지는 장바구니(지난 방송·판매 안 하는 상품) 손님 수 — 화면에 «보기» 안내용
+    let otherSessions = 0;
+    if (allowedProductIds) {
+      const hiddenKeys = new Set<string>();
+      const shownKeys = new Set<string>();
+      for (const r of rows) {
+        const key = String(r.session_key ?? "");
+        if (allowedProductIds.has(String(r.product_id ?? ""))) shownKeys.add(key); else hiddenKeys.add(key);
+      }
+      otherSessions = Array.from(hiddenKeys).filter((k) => !shownKeys.has(k)).length;
+      rows = rows.filter((r) => allowedProductIds!.has(String(r.product_id ?? "")));
+    }
 
     // 실시간 주문 상단 버튼은 상세 고객·상품·계좌 정보를 필요로 하지 않는다.
     // 경량 집계 응답을 사용해 10초 갱신 중에도 DB와 브라우저 부담을 최소화한다.
@@ -159,6 +171,8 @@ export async function GET(request: NextRequest) {
       }
     }
 
+    // [2026-12-10] 지금 손님 화면에서 담을 수 없는 상품(방송 OFF+진열 없음·지난 방송 상품)인지 — 표시 전용
+    const exposed = await readExposedProductIds(supabase).catch(() => null);
     const holds = rows.map((r) => {
       const ph = String(r.customer_phone ?? "");
       const fallbackProductName = names[String(r.product_id ?? "")] || "상품";
@@ -184,6 +198,7 @@ export async function GET(request: NextRequest) {
         expiresAt: String(r.expires_at ?? ""),
         createdAt: String(r.created_at ?? ""),
         lastSyncedAt: String(r.last_synced_at ?? ""),
+        listed: exposed ? exposed.has(String(r.product_id ?? "")) : true,
       };
     });
 
@@ -293,6 +308,8 @@ export async function GET(request: NextRequest) {
       scope: allowedProductIds ? "broadcast" : "all",
       broadcastTitle,
       broadcastId,
+      otherSessions,
+      broadcastOn: Boolean(broadcastId),
     });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: { message: String(e?.message ?? e) } }, { status: 500 });

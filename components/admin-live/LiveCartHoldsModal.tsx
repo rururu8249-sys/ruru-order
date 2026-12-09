@@ -18,6 +18,7 @@ type Hold = {
   isTest?: boolean;
   sessionKey: string; kakaoId: string; phone: string; nickname: string; name: string; productId: string; productName: string; fallbackProductName: string;
   detailName: string; unitPrice: number | null; legacySnapshot: boolean; color: string; size: string; qty: number; expiresAt: string; createdAt: string; lastSyncedAt: string;
+  listed?: boolean; // [2026-12-10] 지금 손님 화면에서 담을 수 있는 상품인지(아니면 「지금 판매 안 함」)
 };
 type BankAccount = { id: "primary" | "secondary"; label: string; bankName: string; bankAccount: string; bankHolder: string };
 type GroupMeta = {
@@ -34,7 +35,9 @@ const SORT_OPTIONS: { value: SortKey; label: string }[] = [
   { value: "added", label: "최근 상품 담은순" }, { value: "expires", label: "남은 시간 짧은순" }, { value: "recent", label: "최근 접속순" }, { value: "qty", label: "담긴 수량 많은순" }, { value: "name", label: "닉네임순" },
 ];
 const phoneFmt = (p: string) => formatKoreanPhone(p);   // [2026-08-30] 표기 통일
-const createdText = (ms: number) => !Number.isFinite(ms) || ms <= 0 ? "" : new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true }).format(new Date(ms));
+// [2026-12-10] 「12. 9. 오전 10:46」 → 오늘이면 「10:46」, 아니면 「12.09 10:46」(24시간)
+const kstParts = (ms: number) => { const d = new Date(ms + 9 * 3600_000); return { md: `${String(d.getUTCMonth() + 1).padStart(2, "0")}.${String(d.getUTCDate()).padStart(2, "0")}`, hm: `${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}` }; };
+const createdText = (ms: number) => { if (!Number.isFinite(ms) || ms <= 0) return ""; const p = kstParts(ms); return p.md === kstParts(Date.now()).md ? p.hm : `${p.md} ${p.hm}`; };
 // [2026-09-28] 항목 만료 시각 짧게(HH:MM) — 그룹 최소 만료보다 늦은 항목만 표기.
 const hhmm = (ms: number) => !Number.isFinite(ms) || ms <= 0 ? "" : new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false }).format(new Date(ms));
 const won = (n: number) => `${Math.max(0, Math.floor(n)).toLocaleString("ko-KR")}원`;
@@ -50,7 +53,7 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
   const [scopeAll, setScopeAll] = useState(false);
   const [sortKey, setSortKey] = useState<SortKey>("added");
   const [customerFilter, setCustomerFilter] = useState<CustomerFilter>("all");
-  const [scopeInfo, setScopeInfo] = useState<{scope:string;broadcastTitle:string;broadcastId:string}>({scope:"all",broadcastTitle:"",broadcastId:""});
+  const [scopeInfo, setScopeInfo] = useState<{scope:string;broadcastTitle:string;broadcastId:string;otherSessions:number}>({scope:"all",broadcastTitle:"",broadcastId:"",otherSessions:0});
   const [groupMeta, setGroupMeta] = useState<Record<string, GroupMeta>>({});
   const [bankAccounts, setBankAccounts] = useState<BankAccount[]>([]);
   // [2026-08-30] 장바구니별 마지막 알림 상태(보냄/봄) — 사장님이 결과를 눈으로 확인할 수 있게
@@ -77,7 +80,7 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
       setGroupMeta(json.groupMeta && typeof json.groupMeta === "object" ? json.groupMeta : {});
       setBankAccounts(Array.isArray(json.bankAccounts) ? json.bankAccounts : []);
       setAlerts(json.alerts && typeof json.alerts === "object" ? json.alerts : {});
-      setScopeInfo({ scope: String(json.scope || "all"), broadcastTitle: String(json.broadcastTitle || ""), broadcastId: String(json.broadcastId || "") });
+      setScopeInfo({ scope: String(json.scope || "all"), broadcastTitle: String(json.broadcastTitle || ""), broadcastId: String(json.broadcastId || ""), otherSessions: Math.max(0, Number(json.otherSessions) || 0) });
       setNow(Date.now());
     } finally { setLoading(false); }
   };
@@ -217,12 +220,15 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
           <span className="text-[12px] text-ink-mute">담긴 금액 <span className="text-[20px] font-bold text-ink">{grandKnown.toLocaleString("ko-KR")}</span>원</span>
           {soonCount>0?<span className="text-[13px] font-semibold text-danger-tx">30분 안에 만료 {soonCount}명</span>:null}
         </div>
-        <div className="mt-1 flex flex-wrap items-center gap-2 text-[12px] text-ink-mute">
+        <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[12px] text-ink-mute">
           {scopeAll
-            ?<><span>지난 장바구니까지 보는 중</span><button type="button" onClick={()=>{setScopeAll(false);setPage(1);}} className="font-semibold text-ink underline underline-offset-2">지금 방송만</button></>
+            ?<><span>지난 방송 상품까지 모두 보는 중</span><button type="button" onClick={()=>{setScopeAll(false);setPage(1);}} className="inline-flex min-h-8 items-center font-semibold text-ink underline underline-offset-2">지금 방송만</button></>
             :scopeInfo.scope==="broadcast"
-              ?<><span>지금 방송{scopeInfo.broadcastTitle?` 「${scopeInfo.broadcastTitle}」`:""} 상품만 보는 중</span><button type="button" onClick={()=>{setScopeAll(true);setPage(1);}} className="font-semibold text-ink underline underline-offset-2">지난 것까지</button></>
-              :<span>전체 장바구니</span>}
+              ?<><span>지금 방송{scopeInfo.broadcastTitle?` 「${scopeInfo.broadcastTitle}」`:""} 상품만</span>
+                {scopeInfo.otherSessions>0
+                  ?<button type="button" onClick={()=>{setScopeAll(true);setPage(1);}} className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-warn-bg px-2 font-semibold text-warn-tx">다른 상품 담긴 손님 {scopeInfo.otherSessions}명 보기</button>
+                  :<button type="button" onClick={()=>{setScopeAll(true);setPage(1);}} className="inline-flex min-h-8 items-center font-semibold text-ink underline underline-offset-2">지난 것까지</button>}</>
+              :<span>방송 꺼짐 · 모든 장바구니</span>}
         </div>
       </div>
 
@@ -248,8 +254,9 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
           const tl=cartHoldTimeline({createdAtMs:g.minCreated,expiresAtMs:g.minExpires,nowMs:now});
           const remainCls=tl.level==="danger"?"text-danger-tx":tl.level==="warn"?"text-warn-tx":"text-ink-soft";
           const barCls=tl.level==="danger"?"bg-danger-tx":tl.level==="warn"?"bg-warn-tx":"bg-ink-mute";
-          const meta2:string[]=[`담음 ${createdText(g.minCreated)}`,`만료 ${createdText(g.minExpires)}`];
+          const meta2:string[]=[`담음 ${createdText(g.minCreated)}`];
           if(g.maxSynced>0) meta2.push(`마지막 접속 ${createdText(g.maxSynced)}`);
+          const unlistedCount=g.items.filter(it=>it.listed===false).length;
           const a=alerts[g.sessionKey]; if(a?.sentAt){const sent=new Date(a.sentAt).getTime(); meta2.push(`알림 ${createdText(sent)} ${a.seenAt?"봄":"안 봄"}`);}
           const member=customerStatus(g); const meta=groupMeta[g.sessionKey];
           return <section key={g.sessionKey} className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -265,11 +272,13 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
                   </div>
                   <div className="mt-1 text-[12px] text-ink-mute">{meta2.join(" · ")}</div>
                 </div>
-                <div className="w-[96px] shrink-0 text-right">
+                <div className="w-[104px] shrink-0 text-right">
                   <div className={`text-[13px] font-semibold ${remainCls}`}>{tl.remainText}</div>
                   <div className="mt-1 h-1 w-full overflow-hidden rounded-full bg-line"><div className={`h-full rounded-full ${barCls}`} style={{width:`${Math.round(tl.progress*100)}%`}}/></div>
+                  <div className="mt-1 text-[12px] text-ink-mute tabular-nums">{createdText(g.minExpires)} 만료</div>
                 </div>
               </div>
+              {unlistedCount>0?<div className="mt-2 rounded-lg bg-danger-bg px-3 py-2 text-[12px] leading-5 text-danger-tx">지금 손님 화면에 없는 상품 {unlistedCount}개가 담겨 있어요. 지난 방송 상품이면 비워 주세요.</div>:null}
             </div>
             {/* 담은 상품 */}
             <div className="divide-y divide-line">{g.items.map((it,i)=>{const p=presentations[i]; const img=holdImages[`${String(it.productId||"").trim()}|${String(it.detailName||"").trim()}`]||""; const itExp=new Date(it.expiresAt).getTime(); const showExp=Number.isFinite(itExp)&&itExp-g.minExpires>=5*60000; return <div key={i} className="grid grid-cols-[48px_minmax(0,1fr)_auto] items-center gap-3 px-4 py-2.5 max-md:px-3">
@@ -278,6 +287,7 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
                 <div className="break-words text-[13px] font-semibold leading-5 text-ink">{p.title}</div>
                 <div className="mt-0.5 text-[12px] text-ink-mute">{p.optionText||"옵션 없음"}{showExp?` · 만료 ${hhmm(itExp)}`:""}</div>
                 {p.legacySnapshot?<div className="mt-0.5 text-[12px] text-warn-tx">예전 담김 기록 · 세부상품/당시 금액 없음</div>:null}
+                {it.listed===false?<span className="mt-1 inline-flex h-6 items-center rounded-lg bg-danger-bg px-2 text-[12px] font-semibold text-danger-tx">지금 판매 안 함</span>:null}
               </div>
               <div className="text-right tabular-nums">
                 <div className="text-[13px] font-semibold text-ink">{p.qty}개</div>
@@ -285,16 +295,16 @@ export default function LiveCartHoldsModal({ onClose }: Props) {
               </div>
             </div>})}</div>
             {/* 아래 줄: 금액 · 계좌 · 작업 */}
-            <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface-2 px-4 py-2.5 max-md:px-3">
+            <div className="flex flex-wrap items-center gap-2 border-t border-line bg-surface-2 px-4 py-2.5 max-md:px-3 max-md:py-3">
               <span className="text-[12px] text-ink-mute tabular-nums">담긴 금액 <span className="text-[14px] font-semibold text-ink">{won(knownTotal)}{unknown?" + 기록 없음":""}</span></span>
               {g.sessionKey.startsWith('live-auto:')?<span className="text-[13px] text-ink-soft">자동 실행에서 관리</span>:<>
               <label className="flex min-w-[220px] flex-1 items-center gap-2 text-[12px] text-ink-mute max-md:basis-full"><span className="shrink-0">계좌</span><select aria-label={`${groupLabel(g)} 장바구니 계좌`} value={meta?.overrideAccount?`active:${meta.overrideAccount.id}`:"default"} disabled={assigningAccount===g.sessionKey} onChange={(e)=>void setBankOverride(g,e.target.value)} className={`${selectCls} flex-1`}><option value="default">기본 계좌 설정 사용</option>{meta?.overrideAccount?<option value={`active:${meta.overrideAccount.id}`}>지금 지정 · {meta.overrideAccount.bankName} {meta.overrideAccount.bankAccount} · 예금주 {meta.overrideAccount.bankHolder}</option>:null}{bankAccounts.map(account=><option key={account.id} value={account.id}>{account.label} · {account.bankName} {account.bankAccount} · 예금주 {account.bankHolder}</option>)}</select></label>
-              <div className="flex items-center gap-2 max-md:w-full">
+              <div className="flex items-center gap-2 max-md:grid max-md:w-full max-md:grid-cols-2">
                 {/* [2026-11-29 사장님] 장바구니 손님도 채팅 기록 바로 보기(주문상세 「채팅 기록」과 같은 창) */}
-                <button type="button" onClick={()=>openChatLog(String(g.nickname||g.name||""),"",g.items.find(h=>h.kakaoId)?.kakaoId||"")} className={`${btnSub} max-md:flex-1`}>채팅 기록</button>
-                <button type="button" disabled={extending===g.sessionKey} onClick={()=>void extendHold(g)} title="지금 설정한 유지시간을 이 장바구니에도 적용(늘리기만)" className={`${btnSub} max-md:flex-1`}>{extending===g.sessionKey?"늘리는 중":"시간 늘리기"}</button>
-                <button type="button" disabled={Boolean(reminding)} onClick={()=>void remind(g)} className={`${btnSub} max-md:flex-1`}>{reminding===g.sessionKey?"보내는 중":"주문 확인 알림"}</button>
-                <button type="button" disabled={clearing===g.sessionKey} onClick={()=>void clearSession(g)} className={`${btnDanger} max-md:flex-1`}>{clearing===g.sessionKey?"비우는 중":"비우기"}</button>
+                <button type="button" onClick={()=>openChatLog(String(g.nickname||g.name||""),"",g.items.find(h=>h.kakaoId)?.kakaoId||"")} className={`${btnSub} whitespace-nowrap`}>채팅 기록</button>
+                <button type="button" disabled={extending===g.sessionKey} onClick={()=>void extendHold(g)} title="지금 설정한 유지시간을 이 장바구니에도 적용(늘리기만)" className={`${btnSub} whitespace-nowrap`}>{extending===g.sessionKey?"늘리는 중":"시간 늘리기"}</button>
+                <button type="button" disabled={Boolean(reminding)} onClick={()=>void remind(g)} className={`${btnSub} whitespace-nowrap`}>{reminding===g.sessionKey?"보내는 중":"주문 확인 알림"}</button>
+                <button type="button" disabled={clearing===g.sessionKey} onClick={()=>void clearSession(g)} className={`${btnDanger} whitespace-nowrap`}>{clearing===g.sessionKey?"비우는 중":"비우기"}</button>
               </div>
               </>}
             </div>
