@@ -86,7 +86,7 @@ function pointUsedOf(orderForView: LiveOrder, rawOrder?: LiveOrder) {
   return Number(view.pointUsedAmount ?? view.point_used_amount ?? raw.pointUsedAmount ?? raw.point_used_amount ?? 0) || 0;
 }
 
-// [2026-12-08 07:34 사장님 「주문일시 맨 위 → 배송지 → 주문내역 → 밑에 설명, 줄바꿈·이모지로 보기 쉽게」]
+// [2026-12-09 22:58 사장님 「카톡에서 더보기로 넘어감 — 쓸데없는 말·주문번호 빼고 담백하게, 팩트만」]
 //   표시·문구 전용. 금액 계산(computeAmounts)·입금계좌(bankLineForOrder)·입금 상태 판정은 예전 그대로.
 function orderedAtText(o: LiveOrder): string {
   const t = Date.parse(String(o.createdAt || ""));
@@ -94,32 +94,33 @@ function orderedAtText(o: LiveOrder): string {
   const k = new Date(t + 9 * 3600 * 1000);
   const pad = (n: number) => String(n).padStart(2, "0");
   const wd = ["일", "월", "화", "수", "목", "금", "토"][k.getUTCDay()];
-  return `${k.getUTCFullYear()}.${pad(k.getUTCMonth() + 1)}.${pad(k.getUTCDate())}(${wd}) ${pad(k.getUTCHours())}:${pad(k.getUTCMinutes())}`;
+  return `${pad(k.getUTCMonth() + 1)}.${pad(k.getUTCDate())}(${wd}) ${pad(k.getUTCHours())}:${pad(k.getUTCMinutes())}`;
 }
 
-// 주문 상품 + 금액 (+ 입금 상태)
+// 주문 상품 + 금액 + 입금 상태
 function orderBodyLines(orderForView: LiveOrder, rawOrder?: LiveOrder): string[] {
   const { items, shippingFee, isCardPaymentDisplay, cardPaymentExtraAmount, payableTotal } = computeAmounts(orderForView, rawOrder);
   const o = orderForView;
   const lines: string[] = [];
   for (const item of items) {
     const opt = formatOrderOptionText(item.color, item.size); // [2026-08-31] 없음 숨김·「사이즈 6」 표기
-    lines.push(`• ${item.productName}${opt ? ` (${opt})` : ""} ${Number(item.qty) || 1}개 · ${money(Number(item.amount) || 0)}`);
+    lines.push(`• ${item.productName}${opt ? ` (${opt})` : ""} ${Number(item.qty) || 1}개 ${money(Number(item.amount) || 0)}`);
   }
-  lines.push(`🚚 배송비 ${money(shippingFee)}`);
-  if (isCardPaymentDisplay && cardPaymentExtraAmount > 0) lines.push(`➕ 카드수수료 ${money(cardPaymentExtraAmount)}`);
+  const sum: string[] = [`배송비 ${money(shippingFee)}`];
+  if (isCardPaymentDisplay && cardPaymentExtraAmount > 0) sum.push(`카드수수료 ${money(cardPaymentExtraAmount)}`);
   const pointUsed = pointUsedOf(orderForView, rawOrder);
-  if (pointUsed > 0) lines.push(`🪙 포인트 사용 -${money(pointUsed)}`);
-  lines.push(`💰 총 ${money(payableTotal)} (${clean(o.paymentMethod) || "무통장입금"})`);
+  if (pointUsed > 0) sum.push(`포인트 -${money(pointUsed)}`);
+  sum.push(`총 ${money(payableTotal)}`);
+  lines.push(sum.join(" · "));
   const ps = String(o.paymentStatus || "");
   if (ps === "card_paid") {
-    lines.push("", "✅ 카드결제 완료");
+    lines.push("✅ 카드결제 완료");
   } else if (["paid", "auto_paid", "manual_paid"].includes(ps)) {
-    lines.push("", "✅ 입금확인 완료");
+    lines.push("✅ 입금확인 완료");
   } else if (ps === "unpaid" || ps === "manual_match_needed") {
-    lines.push("", `💳 입금계좌: ${bankLineForOrder(o)}`, `💵 입금하실 금액: ${money(payableTotal)}`);
+    lines.push("", `💳 입금계좌: ${bankLineForOrder(o)}`, `입금액 ${money(payableTotal)} · 입금 후 10~30분 안에 자동 확인`);
   } else if (ps === "card_unpaid") {
-    lines.push("", "💳 카드결제 전이에요 (카톡으로 온 결제 링크에서 결제해 주세요)");
+    lines.push("", "💳 카톡으로 온 결제 링크에서 결제해 주세요");
   }
   return lines;
 }
@@ -130,28 +131,18 @@ function shipKey(o: LiveOrder) {
 
 // 받는 분·주소·메모
 function shipLines(o: LiveOrder): string[] {
-  const fmtPhone = (value?: string | null) => formatKoreanPhone(value);
   const name = String(o.recipientName || "").trim() || String(o.name || "").trim();
   const phone = String(o.recipientPhone || "").trim() || String(o.phone || "").trim();
   const addressText = getCustomerAddress(o);
   const zip = String(o.zipcode || "").trim();
-  const lines: string[] = ["📍 배송지"];
-  lines.push(`받는 분: ${name}${phone ? ` (${fmtPhone(phone)})` : ""}`);
-  if (addressText) lines.push(`주소: ${zip ? `(${zip}) ` : ""}${addressText}`);
+  const lines: string[] = [`📍 ${name}${phone ? ` ${formatKoreanPhone(phone)}` : ""}`];
+  if (addressText) lines.push(`${zip ? `(${zip}) ` : ""}${addressText}`);
   if (String(o.deliveryMemo || "").trim()) lines.push(`메모: ${String(o.deliveryMemo).trim()}`);
   return lines;
 }
 
-function guideLines(orders: LiveOrder[]): string[] {
-  const unpaid = orders.some((o) => ["unpaid", "manual_match_needed"].includes(String(o.paymentStatus || "")));
-  return [
-    "────────────",
-    "📌 안내",
-    "😊 따로 문의하지 않으셔도 돼요!",
-    "사이트 상단 점 3개(⋮) → [주문내역]에서 주문하신 상품과 입금 여부를 직접 확인하실 수 있어요.",
-    ...(unpaid ? ["⏰ 입금하시면 10~30분 안에 자동으로 확인돼요."] : []),
-    `👉 바로 보기: ${CUSTOMER_SELF_CHECK_URL}`,
-  ];
+function guideLines(): string[] {
+  return ["주문·입금 확인: 사이트 ⋮ → 주문내역", CUSTOMER_SELF_CHECK_URL];
 }
 
 export function buildCustomerOrderCopyText(orderForView: LiveOrder, rawOrder?: LiveOrder): string {
@@ -159,21 +150,17 @@ export function buildCustomerOrderCopyText(orderForView: LiveOrder, rawOrder?: L
   const who = clean(o.nickname) || clean(o.name) || "손님";
   const when = orderedAtText(o);
   const lines = [
-    `[루루동이] ${who}님 주문내역`,
-    ...(when ? [`🗓 주문일시: ${when}`] : []),
-    ...(clean(o.orderNo) ? [`🧾 주문번호: ${clean(o.orderNo)}`] : []),
+    `[루루동이] ${who}님 주문${when ? ` ${when}` : ""}`,
+    ...orderBodyLines(o, rawOrder),
     "",
     ...shipLines(o),
     "",
-    "🛍 주문내역",
-    ...orderBodyLines(o, rawOrder),
-    "",
-    ...guideLines([o]),
+    ...guideLines(),
   ];
   return lines.join("\n");
 }
 
-// [2026-12-08] 여러 주문서 상세를 한 번에 — 받는 곳이 같으면 배송지는 맨 위 한 번만.
+// [2026-12-08] 여러 주문서 상세를 한 번에 — 받는 곳이 같으면 배송지는 한 번만.
 export function buildManyCustomerOrderCopyText(orders: LiveOrder[]): string {
   if (orders.length === 0) return "";
   if (orders.length === 1) return buildCustomerOrderCopyText(orders[0]);
@@ -181,17 +168,18 @@ export function buildManyCustomerOrderCopyText(orders: LiveOrder[]): string {
   const who = clean(orders[0].nickname) || clean(orders[0].name) || "손님";
   const sameWho = orders.every((o) => (clean(o.nickname) || clean(o.name)) === (clean(orders[0].nickname) || clean(orders[0].name)));
   const out: string[] = [];
-  out.push(sameWho ? `[루루동이] ${who}님 주문내역 ${orders.length}건` : `[루루동이] 주문내역 ${orders.length}건`);
-  if (sameShip) { out.push(""); out.push(...shipLines(orders[0])); }
+  out.push(sameWho ? `[루루동이] ${who}님 주문 ${orders.length}건` : `[루루동이] 주문 ${orders.length}건`);
   orders.forEach((o, idx) => {
     out.push("");
     const when = orderedAtText(o);
-    out.push(`🛍 ${idx + 1}) ${sameWho ? "" : `${clean(o.nickname) || clean(o.name) || "손님"}님 `}${clean(o.orderNo)}${when ? ` · ${when}` : ""}`);
-    if (!sameShip) out.push(...shipLines(o));
+    const label = [sameWho ? "" : `${clean(o.nickname) || clean(o.name) || "손님"}님`, when].filter(Boolean).join(" ");
+    out.push(`${idx + 1})${label ? ` ${label}` : ""}`);
     out.push(...orderBodyLines(o));
+    if (!sameShip) out.push(...shipLines(o));
   });
+  if (sameShip) { out.push(""); out.push(...shipLines(orders[0])); }
   out.push("");
-  out.push(...guideLines(orders));
+  out.push(...guideLines());
   return out.join("\n");
 }
 
