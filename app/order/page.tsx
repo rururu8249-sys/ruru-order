@@ -4413,14 +4413,14 @@ export default function OrderPage() {
   const quickGroupBuyProducts = useMemo(() => {
     // 두 모드 절대 안 섞임:
     // - 방송 모드(ON): 방송에 담은 broadcast_products만 노출. 카탈로그(in_shop 포함) 전부 제외.
-    // - 쇼핑몰 모드(OFF): in_shop=true 진열분만. (진열 0개면 빈 화면 방지로 전체 카탈로그 fallback)
+    // - 쇼핑몰 모드(OFF): in_shop=true 진열분만. 진열 0개면 「쇼핑몰 준비 중」(2026-12-10)
     const broadcastOn = String(broadcast?.status || "").toUpperCase() === "ON";
     let catalogForGrid: BroadcastProduct[] = [];
     if (!broadcastOn) {
       catalogForGrid = groupBuyQuickProductsFromCatalog.filter(
         (product) => (product as any)?.in_shop === true,
       );
-      if (catalogForGrid.length === 0) catalogForGrid = groupBuyQuickProductsFromCatalog;
+      // [2026-12-10] 진열 0개면 전체 상품을 보여 주던 것 폐지 — 아래에서 「쇼핑몰 준비 중」
     }
 
     // [2026-11-02] 방송이 꺼진 뒤(화면 열어 둔 채) 지난 방송 상품이 쇼핑몰 목록에 섞이지 않게 — OFF 면 방송 상품 빼기
@@ -8092,7 +8092,7 @@ export default function OrderPage() {
           {/* P4. 상품 목록 — 검색 + 2열 격자 + 페이지네이션 (시안). quickGroupBuyProducts / selectQuickGroupBuyProduct 재사용 */}
           {(() => {
             // 쇼핑몰 닫힘(방송 OFF + shop_open=false)이면 그리드 대신 준비중 안내. 방송 ON이면 무관(항상 그리드).
-            if (broadcastLoaded && productListState === "ready" && !isBroadcastOn && !shopOpen) {
+            if (broadcastLoaded && productListState === "ready" && !isBroadcastOn && (!shopOpen || !groupBuyQuickProductsFromCatalog.some((p) => (p as any)?.in_shop === true))) {
               return (
                 <section id="ruru-shop-top" style={{ margin: "12px auto 0", width: "100%", maxWidth: pageMax }}>
                   <div style={s5s({ padding: "44px 26px", textAlign: "center", color: "#7A1E47", fontSize: "16px", fontWeight: 800, border: "1px solid #D9C5CC", borderRadius: "16px", background: "#fff", lineHeight: 1.8 })}>

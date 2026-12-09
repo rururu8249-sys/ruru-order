@@ -10,6 +10,7 @@ process.env.SUPABASE_SERVICE_ROLE_KEY = 'fake';
 // ── 메모리 DB ──────────────────────────────────────────────
 const db = { cart_reservations: [], settings: [], cart_clear_marks: [], products: [], cart_bank_account_overrides: [], broadcasts: [], broadcast_products: [], product_brand_links: [] };
 let marksTableMissing = false;
+let exposureUnknown = true; // [2026-12-10] 1~6번은 «지금 보이는 상품 판정 못 함»(제한 없음) 상태로 — 7번에서만 판정
 let idSeq = 1, markSeq = 0;
 const clone = (v) => JSON.parse(JSON.stringify(v));
 
@@ -41,6 +42,7 @@ function query(table) {
     then(res, rej) { return Promise.resolve().then(run).then(res, rej); },
   };
   function run() {
+    if (table === 'broadcasts' && exposureUnknown) return { data: null, error: { message: 'exposure unknown (test)' } };
     if (table === 'cart_clear_marks' && marksTableMissing) return { data: null, error: { message: 'relation does not exist' } };
     const rows = db[table];
     if (op === 'insert') {
@@ -137,7 +139,7 @@ const holdsOf = (session) => db.cart_reservations.filter((r) => r.session_key ==
 const adminClear = (sessionKey) => adminRoute.POST(jsonRequest('/api/admin-live/cart-holds', { action: 'clear', sessionKey }));
 const adminClearAll = (sessionKeys) => adminRoute.POST(jsonRequest('/api/admin-live/cart-holds', { action: 'clear-all', sessionKeys }));
 function age(minutes) { for (const r of db.cart_reservations) { r.created_at = new Date(Date.parse(r.created_at) - minutes * 60_000).toISOString(); r.expires_at = new Date(Date.parse(r.expires_at) - minutes * 60_000).toISOString(); } }
-function reset() { for (const k of Object.keys(db)) db[k] = []; db.settings.push({ key: 'cart_hold_minutes', value: '600' }); db.products.push({ id: '56', status: '판매중', is_visible: true, product_note: '{}' }, { id: '57', status: '판매중', is_visible: true, product_note: '{}' }, { id: '58', status: '숨김', is_visible: true, product_note: '{"name_suggestion_enabled":false}' }); marksTableMissing = false; noticeStore.clear(); }
+function reset() { for (const k of Object.keys(db)) db[k] = []; db.settings.push({ key: 'cart_hold_minutes', value: '600' }); db.products.push({ id: '56', status: '판매중', is_visible: true, product_note: '{}' }, { id: '57', status: '판매중', is_visible: true, product_note: '{}' }, { id: '58', status: '숨김', is_visible: true, product_note: '{"name_suggestion_enabled":false}' }); marksTableMissing = false; exposureUnknown = true; noticeStore.clear(); }
 const pass = [];
 
 // ── 1) 관리자 비우기: 열린 탭·같은 브라우저 다른 탭·다시 연 화면·다른 브라우저(kakao 우선/전화) ──
@@ -282,6 +284,7 @@ reset();
 
 // ── 7) [2026-11-02] 지금 손님 화면에 없는 상품 — 새로 담기만 거절, 이미 담은 줄은 그대로 ──
 reset();
+exposureUnknown = false;
 {
   db.products.push({ id: '70', status: '판매중', is_visible: true, product_note: '{}' }, { id: '71', status: '판매중', is_visible: false, product_note: '{}' });
   db.broadcasts.push({ id: 'bcOn', status: 'ON', started_at: new Date().toISOString() });
@@ -305,12 +308,18 @@ reset();
   const B = tab({ session: 'sessionExpo2', phone: '01011113333' });
   add(B, 58); add(B, 57); await sync(B);
   assert.deepEqual(B.items.map((it) => it.product_id), ['58'], 'shop mode: only in_shop products');
-  // 방송 OFF + 진열 0개 → 손님 화면이 전체 상품을 보여 주므로 제한 없음
+  // [2026-12-10] 방송 OFF + 진열 0개 → 쇼핑몰 준비 중, 새로 못 담음
   db.products.find((p) => p.id === '58').in_shop = false;
   const C = tab({ session: 'sessionExpo3', phone: '01011114444' });
   add(C, 57); add(C, 70); await sync(C);
-  assert.equal(C.items.length, 2, 'no shop products → no restriction');
-  pass.push('7) 지금 안 보이는 상품 — 새로 담기 거절(방송 ON=방송 상품·브랜드 연결 포함, OFF=진열 상품, 진열 0개=제한 없음), 이미 담은 줄 유지');
+  assert.equal(C.items.length, 0, 'no shop products → nothing new');
+  // 쇼핑몰 닫힘(shop_open=false)이면 진열 상품도 못 담음
+  db.products.find((p) => p.id === '57').in_shop = true;
+  db.settings.push({ key: 'shop_open', value: 'false' });
+  const D = tab({ session: 'sessionExpo4', phone: '01011115555' });
+  add(D, 57); await sync(D);
+  assert.equal(D.items.length, 0, 'shop closed → nothing new');
+  pass.push('7) 지금 안 보이는 상품 — 새로 담기 거절(방송 ON=방송 상품·브랜드 연결 포함, OFF=진열 상품, 진열 0개·쇼핑몰 닫힘=못 담음), 이미 담은 줄 유지');
 }
 
 // ── 순수 함수 ──
