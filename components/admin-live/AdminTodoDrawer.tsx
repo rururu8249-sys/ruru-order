@@ -106,6 +106,7 @@ export default function AdminTodoDrawer({ onClose, onGoIssues, onSearch, onWrite
 
   return (
     <AdminLiveSideDrawer title={items ? `할 일·메모 · 할 일 ${items.length}` : "할 일·메모"} width={560} onClose={onClose}>
+      <div className="flex h-full flex-col">
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {failed ? (
           <div className="rounded-lg bg-danger-bg px-3 py-2 text-[13px] text-danger-tx">
@@ -191,6 +192,7 @@ export default function AdminTodoDrawer({ onClose, onGoIssues, onSearch, onWrite
           ) : null}
         </div>
       ) : null}
+      </div>
     </AdminLiveSideDrawer>
   );
 }
