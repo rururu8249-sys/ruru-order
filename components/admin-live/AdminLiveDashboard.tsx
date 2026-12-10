@@ -1323,6 +1323,16 @@ export default function AdminLiveDashboard() {
   }, []);
 
   const activeBroadcast = useMemo(() => getActiveBroadcast(broadcasts), [broadcasts]);
+  // [2026-12-10] 첫 화면 주문 불러오기는 방송 목록보다 먼저 끝나 «현재 방송» 보충 조회(500줄 밖 이 방송 주문·이 방송으로 옮겨 온 주문)를 못 했다 →
+  //   진행 중 방송을 처음 알게 되면(또는 바뀌면) «현재 방송» 화면일 때 한 번 조용히 다시 불러온다. 읽기만.
+  const loadedForActiveBcRef = useRef<string>("");
+  useEffect(() => {
+    const id = activeBroadcast?.id ? String(activeBroadcast.id) : "";
+    if (!id || loadedForActiveBcRef.current === id) return;
+    loadedForActiveBcRef.current = id;
+    if (filters.broadcast === "current") void loadOrdersLatestRef.current({ silent: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeBroadcast?.id]);
 
   // 처음 방송 데이터 로딩 후 1회: 방송 중이면 기본 필터를 현재 방송으로 맞춘다(라이브 표준).
   // 사용자가 이미 필터를 바꿨으면(=초기 상태가 아니면) 건드리지 않는다.
