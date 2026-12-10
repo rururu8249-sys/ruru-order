@@ -2456,13 +2456,13 @@ export default function QuickProductFastForm({
                                   {label || (group.detail ? "재고" : "기본")}
                                 </span>
                                 {stockManagementEnabled ? <input aria-label={`${label || "기본"} 재고 수량`} style={{ fontSize: "12px", padding: "4px 8px", border: "1px solid var(--color-line)", borderRadius: "8px", textAlign: "right", width: "100%" }} type="number" min={0} inputMode="numeric" value={row.stock} onFocus={(e) => { const t = e.currentTarget; requestAnimationFrame(() => t.select()); }} onChange={(e) => updateVariantStock(row.key, Math.max(0, Number(e.target.value) || 0))} /> : <input aria-label={`${[group.detail, label].filter(Boolean).join(" / ") || "기본"} 판매 가능 수량`} title="비우면 무제한 · 숫자를 넣으면 그 수량만 팔려요" placeholder="무제한" style={{ fontSize: "12px", padding: "4px 8px", border: "1px solid var(--color-line)", borderRadius: "8px", textAlign: "right", width: "100%" }} type="text" inputMode="numeric" value={(() => { if (typeof row.limit_qty !== "number") return ""; const lk = limitKeyOf(row.color, row.size); if (limitEditedKeys[lk] || !editingProductId) return String(row.limit_qty); const la = limitLoadedRef.current[lk]; const since = la && la.qty === row.limit_qty ? la.at : null; return String(Math.max(0, row.limit_qty - soldOf(String(group.detail || ""), String(row.color ?? row.colorOnly ?? ""), String(row.size ?? ""), since))); })()} onChange={(e) => { const raw = e.target.value.replace(/[^0-9]/g, ""); const next = raw === "" ? null : Math.min(9999, Number(raw)); setLimitEditedKeys((prev) => ({ ...prev, [limitKeyOf(row.color, row.size)]: true })); setVariantRows(resolvedVariantRows.map(v => v.key === row.key ? { ...v, limit_qty: next } : v)); }} />}
-                                <label title={!row.manual_soldout && autoSoldOut ? "지금 자동 품절이에요 · 체크하면 수량이 다시 생겨도 계속 품절" : undefined} style={{ minHeight: "36px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", borderRadius: "8px", background: soldOut ? "var(--color-danger-bg)" : "transparent", color: soldOut ? "var(--color-danger-tx)" : "var(--color-ink-mute)", fontSize: "12px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
-                                  <input type="checkbox" aria-label={`${[group.detail, label].filter(Boolean).join(" / ") || "기본"} 품절`} checked={row.manual_soldout === true}
-                                    onChange={(e) => { const checked = e.target.checked; setVariantRows(resolvedVariantRows.map(v => v.key === row.key ? {...v, manual_soldout: checked} : v)); }}
+                                <label title={!row.manual_soldout && autoSoldOut ? "수량이 다 차서 품절이에요 · 수량 칸에 숫자를 넣으면 풀려요" : undefined} style={{ minHeight: "36px", display: "flex", alignItems: "center", justifyContent: "center", gap: "6px", borderRadius: "8px", background: soldOut ? "var(--color-danger-bg)" : "transparent", color: soldOut ? "var(--color-danger-tx)" : "var(--color-ink-mute)", fontSize: "12px", fontWeight: 700, cursor: "pointer", whiteSpace: "nowrap" }}>
+                                  <input type="checkbox" aria-label={`${[group.detail, label].filter(Boolean).join(" / ") || "기본"} 품절`} checked={row.manual_soldout === true || autoSoldOut}
+                                    onChange={(e) => { if (!row.manual_soldout && autoSoldOut) return; /* [2026-12-10 사장님] 수량이 다 차서 품절은 체크로 보여만 줌 — 수량 칸으로 풀림 */ const checked = e.target.checked; setVariantRows(resolvedVariantRows.map(v => v.key === row.key ? {...v, manual_soldout: checked} : v)); }}
                                     style={{ width: "16px", height: "16px", accentColor: "var(--color-danger-tx)" }} />
-                                  {!row.manual_soldout && autoSoldOut ? "자동 품절" : "품절"}
+                                  품절
                                 </label>
-                                {!row.manual_soldout && stockManagementEnabled && sellable <= 0 ? <span style={{ gridColumn: "1 / -1", fontSize: "12px", color: "var(--color-danger-tx)" }}>재고 소진 · 자동 품절</span> : null}
+                                {!row.manual_soldout && stockManagementEnabled && sellable <= 0 ? <span style={{ gridColumn: "1 / -1", fontSize: "12px", color: "var(--color-danger-tx)" }}>재고 소진</span> : null}
                                 {!stockManagementEnabled && typeof row.limit_qty === "number" && limitEditedKeys[limitKeyOf(row.color, row.size)] ? (
                                   <span style={{ gridColumn: "1 / -1", fontSize: "12px", color: "var(--color-ink-mute)", paddingLeft: group.detail ? "12px" : "2px" }}>저장하면 지금부터 {row.limit_qty}개 판매</span>
                                 ) : null}
@@ -2472,8 +2472,8 @@ export default function QuickProductFastForm({
                                   const text = left > 0
                                     ? `수량 ${limitQty}개 · 팔림 ${sold}개${heldQty > 0 ? ` · 장바구니 ${heldQty}개` : ""} · 지금 판매가능 ${left}개`
                                     : byCart
-                                      ? `장바구니에 담겨 자동 품절 (수량 ${limitQty}개 · 팔림 ${sold}개 · 장바구니 ${heldQty}개) — 그 손님이 주문 안 하고 장바구니가 비워지면 다시 판매돼요`
-                                      : `다 팔려서 자동 품절 (수량 ${limitQty}개 · 팔림 ${sold}개) — 더 팔려면 칸에 숫자를 넣어 주세요`;
+                                      ? `장바구니에 담김 (수량 ${limitQty}개 · 팔림 ${sold}개 · 장바구니 ${heldQty}개) — 장바구니 손님 몫은 그대로라, 1개 더 팔려면 수량 칸을 ${limitQty - sold + 1}로`
+                                      : `다 팔림 (수량 ${limitQty}개 · 팔림 ${sold}개) — 더 팔려면 수량 칸에 숫자를 넣어 주세요`;
                                   return (
                                     <span style={{ gridColumn: "1 / -1", fontSize: "12px", fontWeight: left <= 0 ? 700 : 400, color: left <= 0 ? "var(--color-danger-tx)" : "var(--color-ink-mute)", paddingLeft: group.detail ? "12px" : "2px" }}>
                                       {text}
