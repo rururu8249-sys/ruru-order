@@ -58,11 +58,22 @@ export function pickPullAwayText(pulledFor: string | null | undefined, targetLab
   return label ? `${label} 출고로 넘김` : "출고 넘김";
 }
 
-/** [2026-10-25 완전 이동] 옮겨 온 쪽: 「10.22(목) 남녀공용의류에서 옮김 · 사유」 */
+/** [2026-12-10 사장님 「주문 옮기기·직관적인 말」] 화면에 보일 사유 — 기본값 「직접 선택」은 안 보임 */
+export function pullReasonForScreen(reason: string | null | undefined): string {
+  return String(reason ?? "").replace(/^\s*직접 선택\s*(·\s*)?/, "").trim();
+}
+
+/** [2026-12-10] 화면용 — 옮겨 온 쪽(일부 상품): 「11.29(일) 주문 옮겨옴 · 1개 · 사유」 */
+export function pullInText(originalCreatedAt: string | null | undefined, reason: string | null | undefined, qty?: number): string {
+  const when = shortDateWithWeekday(originalCreatedAt);
+  return [`${when ? `${when} ` : ""}주문 옮겨옴`, qty && qty > 0 ? `${qty}개` : "", pullReasonForScreen(reason)].filter(Boolean).join(" · ");
+}
+
+/** [2026-10-25 완전 이동 · 2026-12-10 문구] 옮겨 온 쪽: 「11.29(일) 남녀공용의류에서 옮겨옴 · 사유」 */
 export function pickPullMovedFromText(fromLabel: string | null | undefined, reason: string | null | undefined): string {
   const from = String(fromLabel ?? "").trim();
-  const why = String(reason ?? "").trim();
-  return [from ? `${from}에서 옮김` : "옮겨 온 주문", why].filter(Boolean).join(" · ");
+  const why = pullReasonForScreen(reason);
+  return [from ? `${from}에서 옮겨옴` : "옮겨온 주문", why].filter(Boolean).join(" · ");
 }
 
 /** [2026-10-25 완전 이동] 원래 주문(전체보기): 「10.25(일) 남녀공용의류로 옮김」 */
@@ -141,5 +152,5 @@ export function restoreFromPrev(prev: unknown): PickPullPrev {
 /** 엑셀 구분 칸 값이 가져오기 표식인지(「지난 주문 …」/「… 로 가져감」) — 물건챙기기 엑셀에서 본 시트에 남긴다 */
 export function isPickPullKind(kind: string | null | undefined): boolean {
   const k = String(kind ?? "");
-  return k.startsWith("넘겨받은 주문") || k.endsWith("출고로 넘김") || k === "출고 넘김" || k.startsWith("지난 주문") || k.endsWith("로 가져감") || k === "가져감";
+  return k.includes("주문 옮겨옴") || k.endsWith("에서 옮겨옴") || k.startsWith("넘겨받은 주문") || k.endsWith("출고로 넘김") || k === "출고 넘김" || k.startsWith("지난 주문") || k.endsWith("로 가져감") || k === "가져감";
 }

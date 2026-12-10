@@ -24,7 +24,7 @@ import AdminMemoPin from "./AdminMemoPin";
 import { isAutoTestRow } from "@/lib/autoTestOrder";
 import { pickingProgress, isPickingComplete, pickingScope } from "@/lib/orderPicking";
 import ProductPagination from "./ProductPagination";
-import { pickPullBadgeText, pickPullAwayText, pickPullMovedFromText, pickPullMovedToText } from "@/lib/orderPickPull";
+import { pullInText, pickPullMovedFromText, pickPullMovedToText } from "@/lib/orderPickPull";
 import { pulledAwayTargets } from "./liveOrderPickPull";
 import { ChatLogMatchBadge, useChatLogMatch } from "./ChatLogMatchBadge";
 import { AcceptMatchBadge, useAcceptMatch } from "./AcceptMatchBadge";
@@ -295,15 +295,15 @@ function pickPullBadge(order: LiveOrder) {
   // [2026-10-25 완전 이동] 주문서 전부를 옮긴 주문 — 옮겨 온 곳에선 「○○에서 옮김」(원래 자리엔 안 보임)
   if (order.pickPull?.whole) {
     return (
-      <span className="inline-flex max-w-full items-center whitespace-normal break-keep rounded-[8px] text-left leading-snug border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-soft" title={`원래 주문일 ${order.createdAt || ""} · 이 주문은 여기로 옮겨 왔어요(원래 자리 화면에선 빠짐)`}>
+      <span className="inline-flex max-w-full items-center whitespace-normal break-keep rounded-[8px] text-left leading-snug border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-soft" title={`원래 주문일 ${order.createdAt || ""} · 이 주문서는 여기로 옮겨 왔어요(원래 자리 화면에선 빠짐 · 받은 돈은 원래 방송에 셈)`}>
         {pickPullMovedFromText(order.pickPull.fromLabel, order.pickPull.reason)}
       </span>
     );
   }
   if (order.pickPull) {
     return (
-      <span className="inline-flex max-w-full items-center whitespace-normal break-keep rounded-[8px] text-left leading-snug border border-ink bg-ink px-2 py-0.5 text-[11px] font-black text-white" title={`원래 주문일 ${order.createdAt || ""} · ${order.pickPull.reason || "직접 선택"} · 이 출고 때 같이 챙겨 보내는 주문(금액은 원래 주문에)`}>
-        {pickPullBadgeText(order.createdAt, order.pickPull.reason)}
+      <span className="inline-flex max-w-full items-center whitespace-normal break-keep rounded-[8px] text-left leading-snug border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-soft" title={`원래 주문일 ${order.createdAt || ""} · 이 상품만 여기로 옮겨 와 같이 보내요(금액은 원래 주문에)`}>
+        {pullInText(order.createdAt, order.pickPull.reason, (order.items || []).reduce((n, it) => n + Math.max(1, Number(it.qty) || 1), 0))}
       </span>
     );
   }
@@ -312,10 +312,10 @@ function pickPullBadge(order: LiveOrder) {
   const pulledQty = (order.items || []).filter((it) => it.pickPulledFor || it.pickPulledAt).length;
   const movedWhole = targets.length === 1 && pulledQty >= (order.items || []).length;
   return (
-    <span className="inline-flex max-w-full items-center whitespace-normal break-keep rounded-[8px] text-left leading-snug border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-soft" title="이 주문 상품을 다른 출고로 넘겨 그때 챙겨 보냅니다">
+    <span className="inline-flex max-w-full items-center whitespace-normal break-keep rounded-[8px] text-left leading-snug border border-line bg-surface-2 px-2 py-0.5 text-[11px] font-bold text-ink-soft" title="이 주문 상품을 다른 방송·날짜 주문서로 옮겨 그때 챙겨 보내요">
       {movedWhole
         ? pickPullMovedToText(/^\d{4}-\d{2}-\d{2}$/.test(targets[0]) ? targets[0] : "", /^\d{4}-\d{2}-\d{2}$/.test(targets[0]) ? "" : targets[0])
-        : <>{targets.map((t) => pickPullAwayText(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t : "", /^\d{4}-\d{2}-\d{2}$/.test(t) ? "" : t)).join(" · ")}{pulledQty < (order.items || []).length ? ` (${pulledQty}개)` : ""}</>}
+        : <>{targets.map((t) => pickPullMovedToText(/^\d{4}-\d{2}-\d{2}$/.test(t) ? t : "", /^\d{4}-\d{2}-\d{2}$/.test(t) ? "" : t)).join(" · ")}{pulledQty < (order.items || []).length ? ` · ${pulledQty}개` : ""}</>}
     </span>
   );
 }

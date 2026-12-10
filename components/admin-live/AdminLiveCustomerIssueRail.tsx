@@ -615,10 +615,10 @@ export function IssueCard({
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onPull(task); }}
                 disabled={busy}
-                title="이 이슈 상품을 다른 방송·날짜 출고 때 같이 챙기고 송장 뽑기(주문·금액 무변경)"
+                title="이 이슈 상품을 다른 방송·날짜 주문서로 옮겨 그때 같이 챙겨 보내기(주문·금액 무변경)"
                 className={`${SUB_BTN} !w-[76px] whitespace-nowrap text-ink hover:bg-surface-2`}
               >
-                출고 넘기기
+                주문 옮기기
               </button>
             ) : null}
             {done ? (
@@ -903,7 +903,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   const [pullTask, setPullTask] = useState<AdminIssueTask | null>(null);
   const openPull = (task: AdminIssueTask) => {
     const code = extractBodyField(task, "주문번호:");
-    if (!code) { showAdminToast("주문번호가 없는 이슈라 넘길 주문 상품이 없어요. 주문서에서 검색해 주문상세의 「출고 넘기기」를 써 주세요.", "warning"); return; }
+    if (!code) { showAdminToast("주문번호가 없는 이슈라 넘길 주문 상품이 없어요. 주문서에서 검색해 주문상세의 「주문 옮기기」를 써 주세요.", "warning"); return; }
     if (!linesByOrder[code]) { showAdminToast("주문 줄을 아직 불러오는 중이에요. 잠시 뒤 다시 눌러 주세요.", "warning"); return; }
     setPullTask(task);
   };

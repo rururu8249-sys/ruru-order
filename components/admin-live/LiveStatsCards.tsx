@@ -9,8 +9,9 @@ import { formatSettlementReport } from "@/lib/telegramReportFormat";
 type Props = {
   orders: LiveOrder[];
   criteriaLabel?: string;
-  /** [2026-10-25] 다른 방송/날짜에서 «옮겨 온» 주문 id(원래 주문 id) — 받은 돈·미결제에 포함되고 괄호로 따로 보여 준다 */
-  movedInIds?: ReadonlySet<string>;
+  /** [2026-12-10 사장님 「옮겨온 주문서는 정산금액에서 제외 · 괄호로 따로」] 다른 방송/날짜에서 옮겨 온 주문(원래 주문 객체).
+   *  orders 엔 안 들어 있음 — 받은 돈·미결제는 정산 메뉴처럼 «원래 방송»에서 세고, 여기선 괄호로 금액만 따로 보여 준다. */
+  movedInOrders?: LiveOrder[];
 };
 
 function money(value: number) {
@@ -25,7 +26,7 @@ function isCanceled(order: LiveOrder) {
   return order.paymentStatus === "canceled";
 }
 
-export default function LiveStatsCards({ orders, criteriaLabel = "최근 주문 500건 전체", movedInIds }: Props) {
+export default function LiveStatsCards({ orders, criteriaLabel = "최근 주문 500건 전체", movedInOrders }: Props) {
   // [2026-08-31 사장님 요청] 현재 시점 결산을 텔레그램으로 — 기존 「지금 결산 보내기」(설정→텔레그램)와 같은 API.
   //   방송중이면 방송 기준(시작~지금), 아니면 오늘 기준. 상품 TOP3·큰손 TOP3 포함. 읽기 전용.
   const [tgSending, setTgSending] = useState(false);
@@ -159,18 +160,22 @@ export default function LiveStatsCards({ orders, criteriaLabel = "최근 주문 
     });
   };
 
-  // [2026-10-25 사장님] 옮겨 온 주문 금액은 이 화면 숫자에 포함 — 얼마가 옮겨 온 건지 괄호로 따로(합계 계산은 그대로)
-  const isMovedIn = (o: LiveOrder) => Boolean(movedInIds && movedInIds.has(String(o.id)));
-  const movedPaidSum = paidOrders.filter(isMovedIn).reduce((s2, o) => s2 + Number(o.totalAmount || 0), 0);
-  const movedUnpaidSum = [...bankUnpaid, ...cardUnpaid].filter(isMovedIn).reduce((s2, o) => s2 + Number(o.totalAmount || 0), 0);
-  const movedNote = (sum: number) => (sum > 0 ? <span className="ml-1 text-[12px] font-bold text-ink-mute">(옮겨 온 주문 {money(sum)} 포함)</span> : null);
+  // [2026-12-10 사장님] 옮겨 온 주문 금액은 이 화면 합계에서 빼고(원래 방송 정산에 이미 들어감) 괄호로 따로
+  const movedActive = (movedInOrders || []).filter((o) => o.excludeFromSettlement !== true && !isCanceled(o));
+  const movedPaid = movedActive.filter(isPaid);
+  const movedUnpaid = movedActive.filter((o) =>
+    (o.paymentMethod === "무통장입금" && ["unpaid", "manual_match_needed"].includes(o.paymentStatus)) ||
+    (o.paymentMethod === "카드결제" && o.paymentStatus === "card_unpaid"));
+  const movedPaidSum = movedPaid.reduce((s2, o) => s2 + Number(o.totalAmount || 0), 0);
+  const movedUnpaidSum = movedUnpaid.reduce((s2, o) => s2 + Number(o.totalAmount || 0), 0);
+  const movedNote = (sum: number, count: number) => (sum > 0 ? <span className="ml-1 text-[12px] font-bold text-ink-mute" title="다른 방송·날짜에서 옮겨 온 주문서 — 원래 방송 정산에 들어가 있어서 이 합계엔 안 넣었어요">(옮겨온 주문 {count}건 {money(sum)} 별도)</span> : null);
   const unpaidTotal = bankUnpaid.reduce((s,o)=>s+Number(o.totalAmount||0),0)+cardUnpaid.reduce((s,o)=>s+Number(o.totalAmount||0),0);
   return (
     <div className="mb-1 rounded-2xl border border-rose-line bg-surface md:mb-4 md:border-0 md:bg-transparent md:p-0">
     <button type="button" onClick={() => setMobileOpen((v) => !v)} aria-expanded={mobileOpen}
       className="flex min-h-11 w-full items-center gap-3 px-3 text-left text-[13px] font-bold md:hidden">
-      <span className="text-ink-soft">받은 돈 <span className="text-ink tabular-nums">{money(paidAmount)}</span>{movedNote(movedPaidSum)}</span>
-      <span className="text-ink-soft">미결제 <span className="text-danger-tx tabular-nums">{money(unpaidTotal)}</span>{movedNote(movedUnpaidSum)}</span>
+      <span className="text-ink-soft">받은 돈 <span className="text-ink tabular-nums">{money(paidAmount)}</span>{movedNote(movedPaidSum, movedPaid.length)}</span>
+      <span className="text-ink-soft">미결제 <span className="text-danger-tx tabular-nums">{money(unpaidTotal)}</span>{movedNote(movedUnpaidSum, movedUnpaid.length)}</span>
       <span className="ml-auto text-[12px] text-ink-mute">{mobileOpen ? "접기" : "펼치기"}</span>
     </button>
     {/* [2026-11-26 리뉴얼] 숫자 띠 → 카드 3장(받은 돈 / 미결제 / 상품값·포인트). 같은 숫자·같은 계산, 보이는 모양만 */}
@@ -181,7 +186,7 @@ export default function LiveStatsCards({ orders, criteriaLabel = "최근 주문 
         <div className="mt-1 flex flex-wrap gap-x-3 text-[12px] font-semibold text-ink-soft tabular-nums">
           <span>무통장 {money(bankPaid.reduce((s,o)=>s+Number(o.totalAmount||0),0))}</span>
           <span>카드 {money(cardPaid.reduce((s,o)=>s+Number(o.totalAmount||0),0))}</span>
-          {movedNote(movedPaidSum)}
+          {movedNote(movedPaidSum, movedPaid.length)}
         </div>
       </div>
       <div className="rounded-2xl border border-line bg-surface px-4 py-3" title="미입금 + 카드미결제 — 아직 못 받은 돈 전체">
@@ -190,7 +195,7 @@ export default function LiveStatsCards({ orders, criteriaLabel = "최근 주문 
         <div className="mt-1 flex flex-wrap gap-x-3 text-[12px] font-semibold text-ink-soft tabular-nums">
           <span>미입금 {money(bankUnpaid.reduce((s,o)=>s+Number(o.totalAmount||0),0))}</span>
           <span>카드미결제 {money(cardUnpaid.reduce((s,o)=>s+Number(o.totalAmount||0),0))}</span>
-          {movedNote(movedUnpaidSum)}
+          {movedNote(movedUnpaidSum, movedUnpaid.length)}
         </div>
       </div>
       <div className="rounded-2xl border border-line bg-surface px-4 py-3">

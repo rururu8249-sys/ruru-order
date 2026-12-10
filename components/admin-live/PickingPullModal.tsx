@@ -3,12 +3,12 @@
 // [2026-10-22 사장님] 지난 주문 줄을 다른 날 챙기기에 넣는 창 — 주문상세·고객이슈 공용.
 // [2026-10-23 사장님 「헷갈려 죽겠어」] «출고 넘기기»로 다시 설계.
 //   예전: 버튼 누른 «날짜»로만 기록 → 주문서를 방송으로 보면 안 보였다.
-//   지금: 「어느 출고에 넣을까요?」에서 방송(지금 방송·최근 방송) 또는 쇼핑몰 주문 날짜를 직접 고른다.
+//   지금: 「어디로 옮길까요?」에서 방송(지금 방송·최근 방송) 또는 쇼핑몰 주문 날짜를 직접 고른다.
 //   주문 복사·날짜 변경·돈 무접촉. 저장은 /api/admin-live/picking-pull (pull) 한 곳(넘길 곳 이름은 서버가 만든다).
 import { useEffect, useMemo, useState } from "react";
 import { supabase } from "@/lib/supabase";
 import { showAdminToast } from "@/lib/adminToast";
-import { kstDateKeyOf, pickPullAwayText, pulledForOf, pullTargetLabelForBroadcast, shortDateWithWeekday } from "@/lib/orderPickPull";
+import { kstDateKeyOf, pickPullMovedToText, pulledForOf, pullTargetLabelForBroadcast, shortDateWithWeekday } from "@/lib/orderPickPull";
 
 export type PickingPullLine = {
   id: string;
@@ -99,15 +99,15 @@ export default function PickingPullModal({ orderNo, nickname, name, orderedAt, l
     try {
       const res = await fetch("/api/admin-live/picking-pull", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const payload = await res.json().catch(() => null) as { ok?: boolean; message?: string; updated?: number[]; skipped?: { id: number; why: string }[]; target?: string } | null;
-      if (!res.ok || !payload?.ok) throw new Error(payload?.message || "출고 넘기기에 실패했어요.");
+      if (!res.ok || !payload?.ok) throw new Error(payload?.message || "주문 옮기기에 실패했어요.");
       const updated = Array.isArray(payload.updated) ? payload.updated : [];
       const skipped = Array.isArray(payload.skipped) ? payload.skipped : [];
       if (updated.length === 0) throw new Error(skipped[0]?.why ? `넘기지 못했어요: ${skipped[0].why}` : "넘긴 상품이 없어요.");
-      showAdminToast(`${updated.length}개를 ${payload.target || targetLabel} 출고로 넘겼어요.${skipped.length ? ` (${skipped.length}개 제외: ${skipped[0].why})` : ""}\n그 주문서·송장·물건챙기기에 「지난 주문」으로 보여요.`, "success");
+      showAdminToast(`${updated.length}개를 ${pickPullMovedToText("", payload.target || targetLabel).replace(/옮김$/, "옮겼어요")}.${skipped.length ? ` (${skipped.length}개 제외: ${skipped[0].why})` : ""}\n그 주문서·송장·물건챙기기에 「주문 옮겨옴」으로 보여요.`, "success");
       await onDone?.(updated);
       onClose();
     } catch (error) {
-      showAdminToast(error instanceof Error ? error.message : "출고 넘기기에 실패했어요.", "error");
+      showAdminToast(error instanceof Error ? error.message : "주문 옮기기에 실패했어요.", "error");
     } finally { setSaving(false); }
   };
 
@@ -115,20 +115,20 @@ export default function PickingPullModal({ orderNo, nickname, name, orderedAt, l
 
   return (
     <div className="fixed inset-0 z-[140] flex items-end justify-center bg-black/40 sm:items-center sm:p-3" onClick={onClose}>
-      <div className="flex max-h-[92vh] w-full max-w-[520px] flex-col rounded-t-xl bg-surface sm:rounded-xl" style={{ boxShadow: "0 8px 24px rgba(0,0,0,.08)" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="출고 넘기기">
+      <div className="flex max-h-[92vh] w-full max-w-[520px] flex-col rounded-t-xl bg-surface sm:rounded-xl" style={{ boxShadow: "0 8px 24px rgba(0,0,0,.08)" }} onClick={(e) => e.stopPropagation()} role="dialog" aria-label="주문 옮기기">
         <div className="flex items-start justify-between gap-2 border-b border-line px-4 py-3">
           <div className="min-w-0">
-            <h2 className="text-[20px] font-bold text-ink">출고 넘기기</h2>
+            <h2 className="text-[20px] font-bold text-ink">주문 옮기기</h2>
             <p className="mt-0.5 truncate text-[13px] text-ink-soft">{nickname}{name && name !== nickname ? ` · ${name}` : ""} · {when ? `${when} 주문` : "주문"} {orderNo}</p>
           </div>
           <button type="button" onClick={onClose} aria-label="닫기" className="h-10 w-10 shrink-0 rounded-lg text-[20px] text-ink-soft hover:bg-surface-2">×</button>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          <p className="text-[13px] text-ink-soft">고른 상품을 다른 출고 때 같이 챙기고 송장을 뽑아요. 주문·금액·입금은 그대로예요.</p>
+          <p className="text-[13px] text-ink-soft">고른 상품을 다른 방송·날짜 주문서로 옮겨 그때 같이 챙겨 보내요. 주문·금액·입금은 그대로고, 받은 돈은 원래 방송에 그대로 세요.</p>
 
           {/* 1. 넘길 곳 */}
-          <div className="mt-4 text-[13px] font-semibold text-ink">어느 출고에 넣을까요?</div>
+          <div className="mt-4 text-[13px] font-semibold text-ink">어디로 옮길까요?</div>
           <div className="mt-2 space-y-1.5">
             {broadcasts === null ? <div className="px-1 py-2 text-[13px] text-ink-mute">방송 목록을 불러오는 중…</div> : null}
             {(broadcasts || []).filter((b, i) => showAllBroadcasts || i < 4 || target === `bc:${b.id}`).map((b) => {
@@ -169,7 +169,7 @@ export default function PickingPullModal({ orderNo, nickname, name, orderedAt, l
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[14px] font-semibold text-ink">{l.productName}</span>
                     <span className="block text-[13px] text-ink-soft">{[l.option, `${l.qty}개`].filter(Boolean).join(" · ")}{l.canceled ? " · 취소된 상품" : ""}</span>
-                    {pulledDay ? <span className="block text-[12px] text-ink-mute">이미 {pickPullAwayText(pulledDay, l.pulledTarget)} — 다시 고르면 바뀐 곳으로 옮겨요</span> : null}
+                    {pulledDay ? <span className="block text-[12px] text-ink-mute">이미 {pickPullMovedToText(pulledDay, l.pulledTarget)} — 다시 고르면 바뀐 곳으로 옮겨요</span> : null}
                   </span>
                 </label>
               );

@@ -107,7 +107,11 @@ assert.deepEqual(pull.pulledAwayTargets(adapter.toAdminLiveOrder(bcGroups[0])), 
   const counted = sameView.map((o) => (o.pickPull?.whole ? wOrig : o)).filter((o) => !o.pickPull);
   assert.equal(counted.length, 1, '같은 방송으로 옮겨도 한 줄·한 번만 셈(맑은하늘 두 줄 사례)');
   assert.equal(counted[0].id, 'G1', '셀 때는 원래 주문(입금매칭·주문상세가 원래 주문으로)');
-  assert.equal(lib.pickPullMovedFromText('10.22(목) 남녀공용의류', '늦게 입고'), '10.22(목) 남녀공용의류에서 옮김 · 늦게 입고');
+  assert.equal(lib.pickPullMovedFromText('10.22(목) 남녀공용의류', '늦게 입고'), '10.22(목) 남녀공용의류에서 옮겨옴 · 늦게 입고');
+  assert.equal(lib.pickPullMovedFromText('11.29(일) 남녀공용의류', '직접 선택'), '11.29(일) 남녀공용의류에서 옮겨옴', '기본 사유 「직접 선택」은 화면에 안 보임');
+  assert.equal(lib.pullInText('2026-11-29T22:30:00+09:00', '직접 선택', 1), '11.29(일) 주문 옮겨옴 · 1개');
+  assert.equal(lib.pullInText('2026-11-29T22:30:00+09:00', '직접 선택 · 사이즈 교환', 2), '11.29(일) 주문 옮겨옴 · 2개 · 사이즈 교환');
+  assert.ok(lib.isPickPullKind('11.29(일) 주문 옮겨옴') && lib.isPickPullKind('11.29(일) 남녀공용의류에서 옮겨옴'));
   assert.equal(lib.pickPullMovedToText('2026-10-25', '10.25(일) 남녀공용의류'), '10.25(일) 남녀공용의류로 옮김');
   assert.equal(lib.pickPullMovedToText('', '10.26(월) 쇼핑몰 주문'), '10.26(월) 쇼핑몰 주문으로 옮김');
   // 송장: 옮긴 주문은 일반 주문처럼(상품명 앞 [지난 주문] 표시 없음) — 아래 엑셀 블록에서 확인

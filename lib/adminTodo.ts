@@ -124,7 +124,7 @@ export function issueTodo(task: Row, ledgersForTask: Row[], now: number): TodoIt
   const step = issueNextStep(task, primary, { representative: true });
   if (step === "requested") return { ...base, kind, question: "회수 신청했나요?", action: "requested", actionLabel: "회수 신청함", ledgerId: s(primary.id) };
   if (step === "received") return { ...base, kind, question: "물건 도착했나요?", action: "received", actionLabel: "도착했어요", ledgerId: s(primary.id) };
-  if (exchange) return { ...base, kind, question: "교환품 보냈나요?", action: "pull", actionLabel: "출고 넘기기", canResolve: true, ledgerId: s(primary.id) };
+  if (exchange) return { ...base, kind, question: "교환품 보냈나요?", action: "pull", actionLabel: "주문 옮기기", canResolve: true, ledgerId: s(primary.id) };
   return { ...base, kind, question: "돈 보냈나요?", action: "process", actionLabel: "환불 처리", canResolve: true, ledgerId: s(primary.id) };
 }
 

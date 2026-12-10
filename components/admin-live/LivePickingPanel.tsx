@@ -71,7 +71,7 @@ const pickViewStore: { scope?: string; view?: "product" | "customer"; keys: { pr
 
 const PAID = ["paid", "auto_paid", "manual_paid", "card_paid"];
 const clean = (v: unknown) => String(v ?? "").trim();
-export const KIND_LABEL: Record<Exclude<PickKind, "normal">, string> = { past: "지난 주문", late: "늦은 입금", repick: "다시 챙기기" };
+export const KIND_LABEL: Record<Exclude<PickKind, "normal">, string> = { past: "옮겨온 주문", late: "늦은 입금", repick: "다시 챙기기" };
 
 /** 주문 → 챙길 줄. 취소·챙기기 제외 주문은 뺀다. 다른 출고로 넘긴 줄(원래 주문 쪽)은 movedAway 로 따로 센다. */
 export function buildPickRows(orders: readonly LiveOrder[], source: "scope" | "extra"): { rows: PickRow[]; movedAway: number } {
@@ -96,7 +96,7 @@ export function buildPickRows(orders: readonly LiveOrder[], source: "scope" | "e
       if (!o.pickPull && pulledForOf({ pick_pulled_for: it.pickPulledFor ?? null, pick_pulled_at: it.pickPulledAt ?? null })) { movedAway += Math.max(1, Number(it.qty) || 1); continue; }
       let kind: PickKind = "normal";
       let tag = "";
-      if (o.pickPull) { kind = "past"; tag = `지난 주문 ${shortDateWithWeekday(o.createdAt)}`.trim(); }
+      if (o.pickPull) { kind = "past"; tag = `${shortDateWithWeekday(o.createdAt)} 주문 옮겨옴`.trim(); }
       else if (source === "extra") {
         const a = classifyPickingAttention(o, { ...it, pickedAt: null });
         if (a === "repick") { kind = "repick"; tag = KIND_LABEL.repick; }
@@ -426,14 +426,14 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   };
 
   const unpull = async (r: PickRow) => {
-    if (!(await showAdminConfirm("이 상품의 출고 넘기기를 취소할까요?\n이 출고에서 빠지고 원래 주문으로만 남아요. 주문·금액·입금은 바뀌지 않아요.", { title: "넘기기 취소", confirmText: "넘기기 취소", cancelText: "그만두기" }))) return;
+    if (!(await showAdminConfirm("이 상품 옮기기를 취소할까요?\n여기서 빠지고 원래 주문서로만 남아요. 주문·금액·입금은 바뀌지 않아요.", { title: "옮기기 취소", confirmText: "옮기기 취소", cancelText: "그만두기" }))) return;
     try {
       const res = await fetch("/api/admin-live/picking-pull", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ action: "unpull", rowIds: [Number(r.id)] }) });
       const p = await res.json().catch(() => null) as { ok?: boolean; message?: string } | null;
-      if (!res.ok || !p?.ok) throw new Error(p?.message || "넘기기 취소에 실패했어요.");
+      if (!res.ok || !p?.ok) throw new Error(p?.message || "옮기기 취소에 실패했어요.");
       setRemovedIds((prev) => new Set(prev).add(r.id));
-      showAdminToast("출고 넘기기를 취소했어요.", "success");
-    } catch (e) { showAdminToast(e instanceof Error ? e.message : "넘기기 취소에 실패했어요.", "error"); }
+      showAdminToast("옮기기를 취소했어요.", "success");
+    } catch (e) { showAdminToast(e instanceof Error ? e.message : "옮기기 취소에 실패했어요.", "error"); }
   };
 
   const pickAll = async () => {
@@ -485,7 +485,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   // ── 그리기 ──
   const tagOf = (r: PickRow) => (<>{r.issue === "교환" ? <span className="shrink-0 rounded px-1.5 py-0.5 text-[12px] font-semibold text-warn-tx ring-1 ring-warn-tx/40">교환 이슈</span> : null}{kindTag(r)}</>);
   const kindTag = (r: PickRow) => r.kind === "normal" ? null : (
-    <span className={`shrink-0 rounded px-1.5 py-0.5 text-[12px] font-semibold ${r.kind === "repick" ? "bg-warn-bg text-warn-tx" : "bg-ink text-white"}`}>{r.tag}</span>
+    <span className={`shrink-0 rounded px-1.5 py-0.5 text-[12px] font-semibold ${r.kind === "repick" ? "bg-warn-bg text-warn-tx" : r.kind === "past" ? "border border-line bg-surface-2 text-ink-soft" : "bg-ink text-white"}`}>{r.tag}</span>
   );
   const checkBox = (on: boolean) => (
     <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-lg border-2 ${on ? "border-ok-tx bg-ok-tx text-white" : "border-ink-mute bg-surface"}`} aria-hidden>
@@ -522,7 +522,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
           <span className={`min-w-0 flex-1 ${on ? "text-ink-mute" : "text-ink"}`}>{children}</span>
           <span className={`shrink-0 text-[16px] font-bold tabular-nums ${on ? "text-ink-mute" : r.qty > 1 ? "text-danger-tx" : "text-ink"}`}>{r.qty}개</span>
         </div>
-        {r.pulled ? <button type="button" onClick={() => void unpull(r)} className="mr-2 h-8 shrink-0 rounded-lg border border-line px-2 text-[12px] font-semibold text-ink-soft hover:bg-surface-2">넘기기 취소</button> : null}
+        {r.pulled ? <button type="button" onClick={() => void unpull(r)} className="mr-2 h-8 shrink-0 rounded-lg border border-line px-2 text-[12px] font-semibold text-ink-soft hover:bg-surface-2">옮기기 취소</button> : null}
       </div>
     );
   };

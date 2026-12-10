@@ -73,8 +73,8 @@ const built = mod.buildPickRows(orders, 'scope');
 assert.equal(built.movedAway, 1, '다른 출고로 넘긴 줄은 빼고 센다');
 assert.deepEqual(built.rows.map(r => r.id).sort(), ['1','2','3','5','7']);
 const red = built.rows.filter(r => r.color === '레드');
-assert.equal(mod.includedNote(red), '미결제 2 · 지난 주문 1개 포함');
-assert.equal(built.rows.find(r => r.id === '5').tag, '지난 주문 10.11(일)');
+assert.equal(mod.includedNote(red), '미결제 2 · 옮겨온 주문 1개 포함');
+assert.equal(built.rows.find(r => r.id === '5').tag, '10.11(일) 주문 옮겨옴');
 // 추가 작업(서버): 범위 밖 늦은 입금 줄 + 범위 안 줄과 겹치는 줄은 한 번만
 const extra = mod.buildPickRows([order(8, 'paid', [it(8, 1, '레드', 'S')], {createdAt: '2026-10-20T10:00:00Z', paidAtFull: '2026-10-23T10:00:00Z'}), order(1, 'paid', [it(1, 3, '레드', 'S')])], 'extra');
 const merged = mod.mergePickRows(built.rows, extra.rows);
@@ -126,7 +126,7 @@ assert.ok(
 );
 await act(async () => byText('미결제 보기').props.onClick());
 assert.ok(text().includes('고객3'));
-assert.ok(text().includes('미결제 2 · 지난 주문 1개 포함'), '같은 옵션 줄 안에 지난 주문 포함 표시');
+assert.ok(text().includes('미결제 2 · 옮겨온 주문 1개 포함'), '같은 옵션 줄 안에 지난 주문 포함 표시');
 assert.ok(!text().includes('넘겨받'), '어색한 「넘겨받음」 문구 없음');
 // 줄 체크는 □ 칸만 — 줄은 눌러도 아무 일 없음
 const rowBtn = nick => btn(n => (n.props['aria-label'] === '챙김' || n.props['aria-label'] === '챙김 해제') && nodeText(n.parent).includes(nick))[0];

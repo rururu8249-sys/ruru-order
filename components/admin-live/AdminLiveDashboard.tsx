@@ -1540,7 +1540,9 @@ export default function AdminLiveDashboard() {
   }, [orderGroups, broadcasts]);
   // [2026-10-25] 주문서 전부를 옮긴 주문 — 방송/날짜 화면에서 원래 자리를 뺀다(전체보기엔 그대로)
   const wholeMovedIds = useMemo(() => wholeMovedGroupIds(orderGroups), [orderGroups]);
-  const pickingBaseOrders = useMemo(() => {
+  // [2026-12-10] movedAwayHere = 이 방송/날짜에서 시작했지만 주문서 전부를 다른 곳으로 옮긴 원래 주문 — 목록엔 안 보이고, 받은 돈 숫자만 여기(원래 방송)에서 센다(정산 메뉴와 같게)
+  const pickingBase = useMemo(() => {
+    const movedAwayHere: LiveOrder[] = [];
     const selectedAlwaysOrderDateForPull = getAlwaysOrderDateFromFilter(filters.broadcast);
     const selectedBroadcastForPull =
       filters.broadcast === "current" ? activeBroadcast : broadcasts.find((broadcast) => broadcast.id === filters.broadcast) || null;
@@ -1591,6 +1593,7 @@ export default function AdminLiveDashboard() {
 
       // [2026-10-25 완전 이동] 옮긴 주문은 원래 방송/날짜 화면에서 빠진다(옮긴 곳에서만 보임)
       const movedAway = pullView.kind !== "none" && wholeMovedIds.has(String(order.id));
+      if (movedAway && matchBroadcast && matchScope && matchesDate(order, filters)) movedAwayHere.push(order);
 
       return (
         !movedAway &&
@@ -1601,7 +1604,7 @@ export default function AdminLiveDashboard() {
     });
     // [2026-11-25] 전체보기 = 방송/날짜 화면과 같은 규칙(lib: ordersWithMovedForAllView) — 옮긴 줄은 «넘긴 날짜»로, 전부 옮긴 원래 주문은 뺌
     if (pullView.kind === "none") {
-      return ordersWithMovedForAllView(
+      return { list: ordersWithMovedForAllView(
         base,
         pulledVirtualOrders,
         wholeMovedIds,
@@ -1610,10 +1613,11 @@ export default function AdminLiveDashboard() {
           const matchScope = filters.scope === "all" ? true : filters.scope === "shop" ? !toBroadcast : toBroadcast;
           return matchScope && matchesDate({ ...order, createdAt: `${pulledFor}T12:00:00+09:00` }, filters);
         },
-      );
+      ), movedAwayHere };
     }
-    return pulledForScope.length ? [...base, ...pulledForScope] : base;
+    return { list: pulledForScope.length ? [...base, ...pulledForScope] : base, movedAwayHere };
   }, [orders, filters, broadcasts, activeBroadcast, pulledVirtualOrders, wholeMovedIds]);
+  const pickingBaseOrders = pickingBase.list;
 
   // [2026-12-08] 검색 = 하이픈·띄어쓰기 무시·받는 분·전화 숫자·상품번호 별칭까지(lib/orderKeywordSearch)
   const filteredOrdersForCounts = useMemo(() => {
@@ -1632,6 +1636,13 @@ export default function AdminLiveDashboard() {
     () => filteredOrdersForCounts.filter((order) => matchesStatus(order, filters.status)),
     [filteredOrdersForCounts, filters.status],
   );
+  // [2026-12-10 사장님 「옮겼으면 주문서도 하나만」] 전체보기에선 일부 상품만 옮긴 주문이 원래 주문서 + 옮겨온 묶음 두 줄로 보였다 →
+  //   원래 주문서가 같은 목록에 있으면 옮겨온 묶음 줄은 표에서만 숨김(원래 줄에 「○○로 옮김 · N개」 배지). 물건챙기기·송장·엑셀은 pickingBaseOrders/allWorkOrders 그대로.
+  const tableOrders = useMemo(() => {
+    if (filters.broadcast !== "all") return filteredOrders;
+    const ids = new Set(filteredOrders.filter((o) => !o.pickPull).map((o) => String(o.id)));
+    return filteredOrders.filter((o) => !(o.pickPull && !o.pickPull.whole && ids.has(String(originalOrderIdOf(o)))));
+  }, [filteredOrders, filters.broadcast]);
   // [2026-10-22] 받은 돈 띠·입금매칭·이벤트는 가상 묶음(가져온 줄) 제외 — 돈 숫자 중복 금지
   //   [2026-10-25] 단 «옮긴 주문»(주문서 전부 이동)은 옮긴 곳에서 원래 주문 그대로 센다 — 원래 자리에선 빠지므로 한 번만 셈
   const filteredOrdersNoPull = useMemo(
@@ -1641,11 +1652,21 @@ export default function AdminLiveDashboard() {
     [filteredOrders, orders],
   );
   // [2026-11-28] 숫자 띠(받은 돈·미결제)는 상태 칩과 무관 — 「미입금」 칩을 눌러도 받은 돈이 0원으로 바뀌지 않게(같은 방송·기간·검색 기준)
-  const statsOrders = useMemo(
-    () => filteredOrdersForCounts
-      .map((order) => (order.pickPull?.whole ? orders.find((o) => o.id === originalOrderIdOf(order)) || order : order))
-      .filter((order) => !order.pickPull),
-    [filteredOrdersForCounts, orders],
+  // [2026-12-10 사장님 「옮겨온 주문서는 정산금액에서 제외 · 괄호로 따로」] 방송/날짜 화면 숫자는 정산 메뉴처럼 «원래 방송» 기준:
+  //   여기서 옮겨 나간 주문은 넣고(목록엔 안 보임), 여기로 옮겨 온 주문은 빼서 movedInOrders 로 괄호 표시만. 전체보기는 예전 그대로(한 번만 셈).
+  const statsOrders = useMemo(() => {
+    if (filters.broadcast === "all") {
+      return filteredOrdersForCounts
+        .map((order) => (order.pickPull?.whole ? orders.find((o) => o.id === originalOrderIdOf(order)) || order : order))
+        .filter((order) => !order.pickPull);
+    }
+    const keyword = String(filters.keyword || "").trim();
+    const away = keyword ? pickingBase.movedAwayHere.filter((order) => orderMatchesKeyword(order, keyword)) : pickingBase.movedAwayHere;
+    return [...filteredOrdersForCounts.filter((order) => !order.pickPull), ...away];
+  }, [filteredOrdersForCounts, orders, filters.broadcast, filters.keyword, pickingBase]);
+  const movedInOrders = useMemo(
+    () => (filters.broadcast === "all" ? [] : filteredOrdersForCounts.filter((o) => o.pickPull?.whole).map((o) => orders.find((x) => x.id === originalOrderIdOf(o)) || o).filter((o) => !o.pickPull)),
+    [filteredOrdersForCounts, orders, filters.broadcast],
   );
   // [2026-10-25] 이 화면에 «옮겨 온» 주문(원래 주문 id) — 숫자 띠 괄호 표시용
   // [2026-11-28] 방송 «전체보기»에선 옮긴 곳·원래 곳이 한 화면이라 「옮겨 온 주문 포함」 안내를 안 붙임(숫자는 그대로)
@@ -1654,7 +1675,6 @@ export default function AdminLiveDashboard() {
     () => (filters.broadcast === "all" ? filteredOrdersForCounts.filter((order) => !order.pickPull || order.pickPull.whole) : filteredOrdersForCounts),
     [filteredOrdersForCounts, filters.broadcast],
   );
-  const movedInIds = useMemo(() => (filters.broadcast === "all" ? new Set<string>() : new Set(filteredOrdersForCounts.filter((o) => o.pickPull?.whole).map((o) => originalOrderIdOf(o)))), [filteredOrdersForCounts, filters.broadcast]);
   const toRealOrder = (order: LiveOrder): LiveOrder => (order.pickPull ? orders.find((o) => o.id === originalOrderIdOf(order)) || order : order);
 
   useEffect(() => {
@@ -2104,7 +2124,7 @@ export default function AdminLiveDashboard() {
               {activeMenu === "orders" ? (
                 <div className="flex flex-col gap-3 p-4 max-md:px-0 max-md:pt-1">{/* [2026-10-25 폰] 판 1겹 — 바깥 main 여백 16 만 */}
                   <div className="shrink-0">
-                    <div className={ordersLoadingMore ? "opacity-50 transition-opacity" : "transition-opacity"} title={ordersLoadingMore ? "이전 주문까지 다 받으면 숫자가 맞춰져요" : undefined}><LiveStatsCards orders={statsOrders} criteriaLabel={criteriaLabel} movedInIds={movedInIds} /></div>
+                    <div className={ordersLoadingMore ? "opacity-50 transition-opacity" : "transition-opacity"} title={ordersLoadingMore ? "이전 주문까지 다 받으면 숫자가 맞춰져요" : undefined}><LiveStatsCards orders={statsOrders} criteriaLabel={criteriaLabel} movedInOrders={movedInOrders} /></div>
                   </div>
                   <div className="shrink-0">
                     <LiveMissionGauge
@@ -2114,7 +2134,7 @@ export default function AdminLiveDashboard() {
                   </div>
                   <div className="flex min-w-0 flex-col">
                     <LiveOrderTable
-                      orders={filteredOrders}
+                      orders={tableOrders}
                       countBaseOrders={statusChipCountOrders}
                       pickingBaseOrders={pickingBaseOrders}
                       allWorkOrders={[...orders.filter(o=>!wholeMovedIds.has(String(o.id))),...pulledVirtualOrders]}
