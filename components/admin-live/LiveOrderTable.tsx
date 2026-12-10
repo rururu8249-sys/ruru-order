@@ -195,7 +195,7 @@ function OrderItemLines({ order }: { order: LiveOrder }) {
         const pulledAway = !order.pickPull && Boolean(it.pickPulledFor || it.pickPulledAt);
         return (
           <div key={String(it.id ?? i)} className={`min-w-0 truncate text-[14px] font-medium leading-[20px] ${struck ? "text-ink-mute line-through" : pulledAway ? "text-ink-mute" : "text-ink"}`} title={`${String(it.productName || "").trim()}${opt ? ` · ${opt}` : ""} · ${Number(it.qty || 1)}개${pulledAway ? " · 다른 출고로 넘긴 상품" : ""}`}>
-            {pulledAway ? <span className="mr-1.5 inline-block rounded bg-surface-2 px-1 align-middle text-[11px] font-black leading-[18px] text-ink-soft">넘김</span> : null}
+            {pulledAway ? <span className="mr-1.5 inline-block rounded bg-surface-2 px-1 align-middle text-[11px] font-black leading-[18px] text-ink-soft">옮김</span> : null}
             {i === 0 && mark ? <span className={`mr-1.5 inline-block rounded px-1 align-middle text-[11px] font-black leading-[18px] no-underline ${mark.kind === "교환" ? "bg-warn-bg text-warn-tx" : mark.kind === "출고" ? "bg-surface-2 text-ink-soft" : "bg-danger-bg text-danger-tx"}`}>{mark.kind}{mark.ids.size > 1 ? ` ${mark.ids.size}` : ""}</span> : null}
             {String(it.productName || "-").trim()}
             <span className="text-[12px] font-normal text-ink-mute"> · {opt ? `${opt} · ` : ""}{Number(it.qty || 1)}개</span>
