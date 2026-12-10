@@ -31,6 +31,8 @@ const ALLOW = [
   // 손님 채팅의 상품 검색 낱말 추출. BotCandidate.sizes를 나누지 않는다.
   { file: "lib/liveChatBot.ts", expression: String.raw`String(body || "")
     .split(/[\s,.!?~·/]+/)` },
+  // (2026-12-10) 관리자 메모 글에서 닉네임 후보 낱말 추출(정확히 같은 닉네임만 연결). 상품 옵션 아님.
+  { file: "lib/adminMemo.ts", expression: String.raw`text(body).split(/[\s,.!?·…~"'“”‘’()\[\]{}<>/|:;]+/)` },
 ];
 
 const files = [];

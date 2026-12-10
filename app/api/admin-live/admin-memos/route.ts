@@ -6,6 +6,7 @@
 //   POST {scope, kakaoId, phone, nickname, groupId, code, body} → 메모 추가
 //   DELETE ?id=               → 메모 삭제(지운 표시만)
 //   PATCH {id, body}          → 메모 글만 고치기(2026-12-09)
+//   [2026-12-10] scope "note" = 손님 없는 메모 · todo 체크 · PATCH {id, done} 끝냄/되돌림 · GET ?recent=1 은 모든 메모 · ?todos=1 남은 할 일
 //   주문·금액·입금·정산·배송·포인트 무접촉. orders·customers 에는 쓰지 않는다.
 
 import { NextRequest, NextResponse } from "next/server";
@@ -16,7 +17,7 @@ import { cleanMemoBody, cleanMemoId, cleanMemoPhone } from "@/lib/adminMemo";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const COLS = "id,created_at,scope,kakao_id,customer_phone,nickname,order_group_id,order_lookup_code,body";
+const COLS = "id,created_at,scope,kakao_id,customer_phone,nickname,order_group_id,order_lookup_code,body,is_todo,done_at";
 
 function admin() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
@@ -49,8 +50,14 @@ export async function GET(request: NextRequest) {
     }
 
     if (sp.get("recent") === "1") {
-      const { data, error } = await sb.from("admin_memos").select(COLS).eq("scope", "customer").is("deleted_at", null).order("created_at", { ascending: false }).limit(30);
+      const { data, error } = await sb.from("admin_memos").select(COLS).is("deleted_at", null).order("created_at", { ascending: false }).limit(30);
       if (error) return fail("메모 조회 실패: " + error.message);
+      return NextResponse.json({ ok: true, memos: data || [] });
+    }
+
+    if (sp.get("todos") === "1") {
+      const { data, error } = await sb.from("admin_memos").select(COLS).is("deleted_at", null).eq("is_todo", true).is("done_at", null).order("created_at", { ascending: true }).limit(200);
+      if (error) return fail("할 일 조회 실패: " + error.message);
       return NextResponse.json({ ok: true, memos: data || [] });
     }
 
@@ -83,7 +90,7 @@ export async function POST(request: NextRequest) {
     const session = await verifyAdminSessionFromRequest(request);
     if (!session) return unauthorized();
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
-    const scope = b.scope === "order" ? "order" : b.scope === "customer" ? "customer" : "";
+    const scope = b.scope === "order" ? "order" : b.scope === "customer" ? "customer" : b.scope === "note" ? "note" : "";
     const body = cleanMemoBody(b.body);
     const kakaoId = cleanMemoId(b.kakaoId) || null;
     const phone = cleanMemoPhone(b.phone) || null;
@@ -95,11 +102,12 @@ export async function POST(request: NextRequest) {
     if (scope === "order" && !groupId && !code) return fail("주문을 찾지 못했어요.", 400);
     const row = {
       scope, body,
-      kakao_id: kakaoId, customer_phone: phone,
-      nickname: cleanMemoId(b.nickname, 60) || null,
+      kakao_id: scope === "note" ? null : kakaoId, customer_phone: scope === "note" ? null : phone,
+      nickname: scope === "note" ? null : cleanMemoId(b.nickname, 60) || null,
       order_group_id: scope === "order" ? groupId : null,
       order_lookup_code: scope === "order" ? code : null,
       created_by: String((session as Record<string, unknown>)?.username || "admin").slice(0, 80),
+      is_todo: b.todo === true,
     };
     const { data, error } = await admin().from("admin_memos").insert(row).select(COLS).single();
     if (error) return fail("메모 저장 실패: " + error.message);
@@ -127,10 +135,17 @@ export async function PATCH(request: NextRequest) {
     if (!(await verifyAdminSessionFromRequest(request))) return unauthorized();
     const b = (await request.json().catch(() => ({}))) as Record<string, unknown>;
     const id = Math.floor(Number(b.id));
-    const body = cleanMemoBody(b.body);
     if (!Number.isFinite(id) || id <= 0) return fail("고칠 메모가 없어요.", 400);
-    if (!body) return fail("메모 내용을 적어 주세요.", 400);
-    const { data, error } = await admin().from("admin_memos").update({ body, updated_at: new Date().toISOString() }).eq("id", id).is("deleted_at", null).select(COLS).maybeSingle();
+    const patch: Record<string, unknown> = { updated_at: new Date().toISOString() };
+    if (typeof b.done === "boolean") patch.done_at = b.done ? new Date().toISOString() : null;
+    if (typeof b.todo === "boolean") patch.is_todo = b.todo;
+    if (b.body !== undefined) {
+      const body = cleanMemoBody(b.body);
+      if (!body) return fail("메모 내용을 적어 주세요.", 400);
+      patch.body = body;
+    }
+    if (Object.keys(patch).length === 1) return fail("바꿀 내용이 없어요.", 400);
+    const { data, error } = await admin().from("admin_memos").update(patch).eq("id", id).is("deleted_at", null).select(COLS).maybeSingle();
     if (error) return fail("메모 수정 실패: " + error.message);
     if (!data) return fail("이미 지워진 메모예요.", 404);
     return NextResponse.json({ ok: true, memo: data });

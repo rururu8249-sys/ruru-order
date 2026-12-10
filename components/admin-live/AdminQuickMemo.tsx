@@ -5,8 +5,8 @@
 //   폰은 키보드 마이크(받아쓰기)로 말해도 된다. 돈·주문 무접촉.
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { memoDateLabel, type AdminMemo } from "@/lib/adminMemo";
-import { ADMIN_MEMOS_CHANGED, addAdminMemo, deleteAdminMemo, fetchRecentCustomerMemos, searchMemoCustomers, type MemoCustomerHit } from "@/lib/adminMemoClient";
+import { isOpenTodo, memoDateLabel, type AdminMemo } from "@/lib/adminMemo";
+import { ADMIN_MEMOS_CHANGED, addAdminMemo, deleteAdminMemo, fetchRecentCustomerMemos, searchMemoCustomers, setMemoDone, type MemoCustomerHit } from "@/lib/adminMemoClient";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { showAdminToast } from "@/lib/adminToast";
 
@@ -75,6 +75,10 @@ export default function AdminQuickMemo() {
     }
   };
 
+  const toggleDone = async (m: AdminMemo) => {
+    try { await setMemoDone(m.id, isOpenTodo(m)); } catch (e) { showAdminToast(e instanceof Error ? e.message : "처리하지 못했어요.", "error"); }
+  };
+
   const remove = async (m: AdminMemo) => {
     if (!(await showAdminConfirm(`이 메모를 삭제할까요?\n\n${m.body}`, { title: "메모 삭제", confirmText: "삭제" }))) return;
     try { await deleteAdminMemo(m.id); } catch (e) { showAdminToast(e instanceof Error ? e.message : "메모를 삭제하지 못했어요.", "error"); }
@@ -122,13 +126,14 @@ export default function AdminQuickMemo() {
       </section>
 
       <section className="mt-4">
-        <div className="mb-1.5 text-[12px] font-semibold text-ink-mute">최근 손님 메모</div>
+        <div className="mb-1.5 text-[12px] font-semibold text-ink-mute">최근 메모</div>
         {recent.length ? (
           <ul className="divide-y divide-line-soft rounded-xl border border-line bg-surface">
             {recent.map((m) => (
               <li key={m.id} className="flex items-start gap-2 px-3 py-2 text-[13px] leading-5">
-                <b className="w-[88px] shrink-0 truncate font-semibold text-ink">{m.nickname || "손님"}</b>
-                <span className="min-w-0 flex-1 whitespace-pre-wrap break-words text-ink">{m.body}</span>
+                {m.is_todo ? <input type="checkbox" checked={!isOpenTodo(m)} onChange={() => void toggleDone(m)} aria-label="할 일 끝냄" className="mt-0.5 h-5 w-5 shrink-0 accent-[#111111]" /> : null}
+                <b className="w-[88px] shrink-0 truncate font-semibold text-ink">{m.nickname || (m.scope === "order" ? m.order_lookup_code : "메모")}</b>
+                <span className={`min-w-0 flex-1 whitespace-pre-wrap break-words ${m.done_at ? "text-ink-mute line-through" : "text-ink"}`}>{m.is_todo && !m.done_at ? "할 일 · " : ""}{m.body}</span>
                 <span className="shrink-0 tabular-nums text-[12px] text-ink-mute">{memoDateLabel(m.created_at)}</span>
                 <button type="button" onClick={() => void remove(m)} className="shrink-0 rounded-lg px-1 text-[12px] text-ink-mute hover:text-danger-tx">삭제</button>
               </li>

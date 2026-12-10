@@ -1880,7 +1880,7 @@ export default function AdminLiveCustomersPanel({ orders, onClose, initialTab = 
       showAdminToast(
         nicknameMatches.length > 1
           ? "같은 닉네임의 회원이 여러 명이라 회원 상세를 자동으로 열지 않았습니다."
-          : "당첨자의 회원 정보를 찾지 못했습니다.",
+          : "회원 정보를 찾지 못했습니다.",
         "info",
       );
       return;

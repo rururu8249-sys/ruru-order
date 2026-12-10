@@ -20,6 +20,7 @@ const ICON = {
   orders: "M3 5h18v4H3zM3 11h18v8H3z",
   customers: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 20a8 8 0 0 1 16 0",
   assistant: "M4 5h16v10H9l-4 4v-4H4z",
+  search: "M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5",
   products: "M4 7l8-4 8 4v10l-8 4-8-4zM4 7l8 4 8-4M12 11v10",
   more: "M5 12h.01M12 12h.01M19 12h.01",
 } as const;
@@ -29,7 +30,7 @@ export default function AdminLiveBottomNav({ activeMenu, onMenuChange, onOpenAss
   const cells: { key: string; label: string; icon: keyof typeof ICON; active: boolean; onClick: () => void; badge?: number }[] = [
     { key: "orders", label: "주문·입금", icon: "orders", active: !moreOpen && top === "orders", onClick: () => onMenuChange("orders"), badge },
     { key: "customers", label: "고객", icon: "customers", active: !moreOpen && top === "customers", onClick: () => onMenuChange("customers") },
-    { key: "assistant", label: "메모장", icon: "assistant", active: false, onClick: onOpenAssistant },
+    { key: "assistant", label: "검색·메모", icon: "search", active: false, onClick: onOpenAssistant },
     { key: "products", label: "상품", icon: "products", active: !moreOpen && top === "products", onClick: () => onMenuChange("products") },
     { key: "more", label: "더보기", icon: "more", active: moreOpen || top === "settings", onClick: onMore },
   ];

@@ -25,6 +25,7 @@ import AdminLiveCustomersPanel from "./AdminLiveCustomersPanel";
 import AdminLivePaymentPanel from "./AdminLivePaymentPanel";
 import AdminLiveSideDrawer from "./AdminLiveSideDrawer";
 import AdminLiveAssistantDrawer from "./AdminLiveAssistantDrawer";
+import AdminQuickPalette, { type PaletteCustomerRef } from "./AdminQuickPalette";
 import YoutubeChatLogDrawer from "./YoutubeChatLogDrawer";
 import { resolveAdminLiveDestination, transitionAdminLiveDrawer, resolveDrawerOrder, type AdminLiveDrawerState } from "./adminLiveDrawerState";
 import AdminLiveSettlementPanel from "./AdminLiveSettlementPanel";
@@ -578,6 +579,18 @@ export default function AdminLiveDashboard() {
   const [broadcastManageOpen, setBroadcastManageOpen] = useState<boolean>(() => readBroadcastManageFromUrl());
   // [2026-10-22 AI 비서 1단계] 「비서」 창(손님·주문·상품 찾기, 읽기 전용)
   const [assistantOpen, setAssistantOpen] = useState(false);
+  // [2026-12-10] 어디서든 검색창(⌘K / Ctrl+K) — 손님·주문·고객이슈·메모 찾기 + 메모로 저장
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K" || e.code === "KeyK")) {
+        e.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
   // [2026-10-21 a4-3] 입금내역 상세 → 입금매칭 창을 그 입금으로 열 때 넘길 값(열 때 1번 읽고 닫으면 비움)
   const [matchInitial, setMatchInitial] = useState<{ depositId: number | null; search: string } | null>(null);
   const settingsGuardRef=useRef<null|(()=>Promise<boolean>)>(null);
@@ -1945,6 +1958,7 @@ export default function AdminLiveDashboard() {
           broadcastOn={Boolean(activeBroadcast)}
           onOpenVisitStats={() => { setActiveMenu("visits"); }}
           onOpenAssistant={() => setAssistantOpen(true)}
+          onOpenSearch={() => setPaletteOpen(true)}
           onOpenRail={() => setRailOpen(true)}
           broadcastCard={{
             title: activeBroadcast ? broadcastTitle : "",
@@ -2246,7 +2260,7 @@ export default function AdminLiveDashboard() {
           <AdminLiveBottomNav
             activeMenu={activeMenu}
             onMenuChange={(k) => { setActiveMenu(k); setNavOpen(false); }}
-            onOpenAssistant={() => setAssistantOpen(true)}
+            onOpenAssistant={() => setPaletteOpen(true)}
             onMore={() => setNavOpen(true)}
             moreOpen={navOpen}
             badge={exceptionBadges.needMatch + exceptionBadges.cardUnpaid}
@@ -2321,6 +2335,30 @@ export default function AdminLiveDashboard() {
 
           {/* [2026-11-27] 유튜브 채팅 기록 창 — 주문상세·주문서 줄 「채팅」에서 창 이벤트로 열림 */}
           <YoutubeChatLogDrawer />
+
+          {paletteOpen ? (
+            <AdminQuickPalette
+              onClose={() => setPaletteOpen(false)}
+              onOpenCustomer={(ref: PaletteCustomerRef) => {
+                const requestedAt = Date.now();
+                setEventCustomerRef(ref);
+                setEventCustomerOpenAt(requestedAt);
+                setCustomersInitialTab("members");
+                setCustomersOpenTabAt(requestedAt);
+                setActiveMenu("customers");
+              }}
+              onShowInOrders={(keyword) => {
+                setActiveMenu("orders");
+                setFilters((prev) => ({ ...prev, broadcast: "all", scope: "all", date: "all", status: "all", keyword }));
+              }}
+              onOpenIssues={() => {
+                setCustomersInitialTab("issues");
+                setCustomersOpenTabAt(Date.now());
+                setActiveMenu("customers");
+              }}
+              onOpenMemos={() => { setPaletteOpen(false); setAssistantOpen(true); }}
+            />
+          ) : null}
 
           {assistantOpen ? (
             <AdminLiveAssistantDrawer
