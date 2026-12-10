@@ -24,6 +24,8 @@ type Props = {
   onOpenMemos: () => void;
   onOpenTodos?: () => void;
   todoTotal?: number | null;
+  /** 열자마자 메모 적기 화면으로 */
+  startInWriting?: boolean;
 };
 
 type Item = { key: string; run: () => void };
@@ -33,7 +35,7 @@ const last4 = (p: unknown) => String(p ?? "").replace(/[^0-9]/g, "").slice(-4);
 const dateLabel = (iso: string) => memoDateLabel(iso);
 const EMPTY: QuickSearchResult = { customers: [], orders: [], issues: [], memos: [] };
 
-export default function AdminQuickPalette({ onClose, onOpenCustomer, onShowInOrders, onOpenIssues, onOpenMemos, onOpenTodos, todoTotal }: Props) {
+export default function AdminQuickPalette({ onClose, onOpenCustomer, onShowInOrders, onOpenIssues, onOpenMemos, onOpenTodos, todoTotal, startInWriting }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   useAdminModalFocus(panelRef, onClose);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -46,7 +48,7 @@ export default function AdminQuickPalette({ onClose, onOpenCustomer, onShowInOrd
   const [active, setActive] = useState(0);
 
   // 메모 적기 모드
-  const [writing, setWriting] = useState(false);
+  const [writing, setWriting] = useState(Boolean(startInWriting));
   const [draft, setDraft] = useState("");
   const [todo, setTodo] = useState(false);
   const [cands, setCands] = useState<MemoCandidate[]>([]);
@@ -55,7 +57,10 @@ export default function AdminQuickPalette({ onClose, onOpenCustomer, onShowInOrd
   const [saving, setSaving] = useState(false);
   const draftRef = useRef<HTMLTextAreaElement>(null);
 
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => {
+    if (startInWriting) { draftRef.current?.focus(); return; }
+    inputRef.current?.focus();
+  }, [startInWriting]);
   useEffect(() => {
     quickHome().then(setHome).catch(() => setHome({ todoCount: 0, memos: [] }));
   }, []);
@@ -241,7 +246,7 @@ export default function AdminQuickPalette({ onClose, onOpenCustomer, onShowInOrd
                 <>
                   <button type="button" onClick={onOpenTodos || onOpenMemos} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-[14px] font-semibold text-ink hover:bg-surface-2">
                     할 일 <span className={`tabular-nums ${(todoTotal ?? home?.todoCount) ? "text-ink" : "text-ink-mute"}`}>{todoTotal != null ? `${todoTotal}건` : home ? `${home.todoCount}건` : "…"}</span>
-                    <span className="ml-auto text-[12px] font-normal text-ink-mute">{onOpenTodos ? "할 일 보기 ›" : "메모 열기 ›"}</span>
+                    <span className="ml-auto text-[12px] font-normal text-ink-mute">{onOpenTodos ? "할 일·메모 보기 ›" : "메모 열기 ›"}</span>
                   </button>
                   {home?.memos.length ? head("최근 메모") : null}
                   {home?.memos.map((m) => (

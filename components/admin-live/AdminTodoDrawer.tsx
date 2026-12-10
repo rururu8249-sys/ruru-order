@@ -22,7 +22,11 @@ const KIND_TONE: Record<string, string> = {
   메모: "bg-surface-2 text-ink-soft",
 };
 
-export default function AdminTodoDrawer({ onClose, onGoIssues }: { onClose: () => void; onGoIssues: () => void }) {
+export default function AdminTodoDrawer({ onClose, onGoIssues, onSearch, onWrite, onOldMemos }: {
+  onClose: () => void; onGoIssues: () => void;
+  /** [2026-12-10 메뉴 합치기] 찾기(⌘K 검색창) · 메모 적기 · 예전 메모장 */
+  onSearch?: () => void; onWrite?: () => void; onOldMemos?: () => void;
+}) {
   const [items, setItems] = useState<TodoItem[] | null>(null);
   const [failed, setFailed] = useState("");
   const [busy, setBusy] = useState("");
@@ -101,8 +105,8 @@ export default function AdminTodoDrawer({ onClose, onGoIssues }: { onClose: () =
   const isCheck = (it: TodoItem) => it.action === "memo" || it.action === "ai";
 
   return (
-    <AdminLiveSideDrawer title={items ? `할 일 ${items.length}` : "할 일"} width={560} onClose={onClose}>
-      <div className="flex-1 overflow-y-auto px-4 py-3 max-sm:pb-24">
+    <AdminLiveSideDrawer title={items ? `할 일·메모 · 할 일 ${items.length}` : "할 일·메모"} width={560} onClose={onClose}>
+      <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
         {failed ? (
           <div className="rounded-lg bg-danger-bg px-3 py-2 text-[13px] text-danger-tx">
             {failed} <button type="button" onClick={() => void load()} className="ml-2 underline">다시</button>
@@ -125,7 +129,7 @@ export default function AdminTodoDrawer({ onClose, onGoIssues }: { onClose: () =
                   <li key={it.key} className="flex items-start gap-3 px-3 py-2.5">
                     {isCheck(it) ? (
                       <button type="button" aria-label="끝냄" disabled={busy === it.key} onClick={() => void run(it)}
-                        className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 border-ink-mute hover:border-ink disabled:opacity-40" />
+                        className="-m-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-40"><span className="h-6 w-6 rounded-full border-2 border-ink-mute hover:border-ink" /></button>
                     ) : null}
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-1.5 text-[13px]">
@@ -136,22 +140,22 @@ export default function AdminTodoDrawer({ onClose, onGoIssues }: { onClose: () =
                           {it.ageDays > 0 ? `${it.ageDays}일째` : "오늘"}
                         </span>
                       </div>
-                      <p className="mt-1 break-words text-[14px] text-ink">{it.question}</p>
+                      <p className="mt-1 break-words text-[14px] text-ink max-sm:text-[16px]">{it.question}</p>
                       {!isCheck(it) ? (
                         <div className="mt-2 flex flex-wrap gap-1.5">
                           <button type="button" disabled={busy === it.key} onClick={() => void run(it)}
-                            className="h-9 rounded-lg bg-ink px-3 text-[13px] font-semibold text-white disabled:opacity-40 max-sm:h-11">
+                            className="h-9 rounded-lg bg-ink px-3 text-[13px] font-semibold text-white disabled:opacity-40 max-sm:h-12 max-sm:flex-1 max-sm:text-[16px]">
                             {busy === it.key ? "…" : it.actionLabel}
                           </button>
                           {it.canResolve ? (
                             <button type="button" disabled={busy === it.key} onClick={() => void resolveOnly(it)}
-                              className="h-9 rounded-lg border border-line px-3 text-[13px] text-ink-soft hover:bg-surface-2 disabled:opacity-40 max-sm:h-11">
+                              className="h-9 rounded-lg border border-line px-3 text-[13px] text-ink-soft hover:bg-surface-2 disabled:opacity-40 max-sm:h-12 max-sm:text-[16px]">
                               해결완료
                             </button>
                           ) : null}
                           {it.action !== "open" && it.source === "issue" ? (
                             <button type="button" onClick={() => openIssue(it, "open")}
-                              className="h-9 rounded-lg px-2 text-[13px] text-ink-mute hover:bg-surface-2 max-sm:h-11">
+                              className="h-9 rounded-lg px-2 text-[13px] text-ink-mute hover:bg-surface-2 max-sm:h-12 max-sm:text-[16px]">
                               열기
                             </button>
                           ) : null}
@@ -164,7 +168,29 @@ export default function AdminTodoDrawer({ onClose, onGoIssues }: { onClose: () =
             </section>
           );
         })}
+        {onOldMemos ? (
+          <button type="button" onClick={onOldMemos} className="mb-2 mt-1 h-11 w-full text-[13px] text-ink-mute underline-offset-2 hover:underline">
+            예전 메모장 보기 ›
+          </button>
+        ) : null}
       </div>
+      {onSearch || onWrite ? (
+        <div className="flex shrink-0 gap-2 border-t border-line bg-surface px-4 pt-2.5" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
+          {onSearch ? (
+            <button type="button" onClick={onSearch}
+              className="flex h-12 flex-1 items-center gap-2 rounded-xl border border-line bg-surface px-3 text-[16px] text-ink-mute hover:bg-surface-2 active:scale-[0.98]">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
+              찾기
+            </button>
+          ) : null}
+          {onWrite ? (
+            <button type="button" onClick={onWrite}
+              className="flex h-12 flex-[1.4] items-center justify-center rounded-xl bg-ink text-[16px] font-bold text-white active:scale-[0.98]">
+              + 메모 적기
+            </button>
+          ) : null}
+        </div>
+      ) : null}
     </AdminLiveSideDrawer>
   );
 }

@@ -584,11 +584,13 @@ export default function AdminLiveDashboard() {
   // [2026-12-10] 어디서든 검색창(⌘K / Ctrl+K) — 손님·주문·고객이슈·메모 찾기 + 메모로 저장
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [todoOpen, setTodoOpen] = useState(false);
+  const [paletteWriting, setPaletteWriting] = useState(false);
   const todoCounts = useTodoCounts();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K" || e.code === "KeyK")) {
         e.preventDefault();
+        setPaletteWriting(false);
         setPaletteOpen((v) => !v);
       }
     };
@@ -2266,7 +2268,7 @@ export default function AdminLiveDashboard() {
           <AdminLiveBottomNav
             activeMenu={activeMenu}
             onMenuChange={(k) => { setActiveMenu(k); setNavOpen(false); }}
-            onOpenAssistant={() => setPaletteOpen(true)}
+            onOpenAssistant={() => setTodoOpen(true)}
             todoBadge={todoCounts?.total || 0}
             onMore={() => setNavOpen(true)}
             moreOpen={navOpen}
@@ -2345,7 +2347,8 @@ export default function AdminLiveDashboard() {
 
           {paletteOpen ? (
             <AdminQuickPalette
-              onClose={() => setPaletteOpen(false)}
+              onClose={() => { setPaletteOpen(false); setPaletteWriting(false); }}
+              startInWriting={paletteWriting}
               onOpenCustomer={(ref: PaletteCustomerRef) => {
                 const requestedAt = Date.now();
                 setEventCustomerRef(ref);
@@ -2372,6 +2375,9 @@ export default function AdminLiveDashboard() {
           {todoOpen ? (
             <AdminTodoDrawer
               onClose={() => setTodoOpen(false)}
+              onSearch={() => { setTodoOpen(false); setPaletteWriting(false); setPaletteOpen(true); }}
+              onWrite={() => { setTodoOpen(false); setPaletteWriting(true); setPaletteOpen(true); }}
+              onOldMemos={() => { setTodoOpen(false); setAssistantOpen(true); }}
               onGoIssues={() => {
                 setCustomersInitialTab("issues");
                 setCustomersOpenTabAt(Date.now());
