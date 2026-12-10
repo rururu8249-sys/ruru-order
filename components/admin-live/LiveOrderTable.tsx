@@ -806,7 +806,9 @@ export default function LiveOrderTable({
     if (filters.broadcast !== "current" || filters.date !== "all") return orders;
     const startMs = new Date(broadcastStartedAt).getTime();
     if (Number.isNaN(startMs)) return orders;
+    // [2026-12-10] 옮겨 온 주문(가상 묶음)은 원래 주문 시각이 방송 시작 전이라도 보여야 함 — 시작 컷 예외
     return orders.filter((order) => {
+      if (order.pickPull) return true;
       const created = order.createdAt ? new Date(order.createdAt).getTime() : NaN;
       return !Number.isNaN(created) && created >= startMs;
     });
@@ -817,7 +819,7 @@ export default function LiveOrderTable({
   // 창에는 취소·챙기기 제외 주문도 함께 넘긴다(누락 대조 「취소/제외」 숫자·엑셀 취소 시트용 — 창 목록엔 안 나옴). 시작 컷은 pickingScope 와 같은 규칙.
   const pickingModalSourceOrders = useMemo(() => {
     const start = broadcastStartedAt && filters.broadcast === 'current' && filters.date === 'all' ? Date.parse(broadcastStartedAt) : NaN;
-    return pickingSourceOrders.filter(order => !Number.isFinite(start) || Date.parse(order.createdAt || '') >= start);
+    return pickingSourceOrders.filter(order => !Number.isFinite(start) || Boolean(order.pickPull) || Date.parse(order.createdAt || '') >= start);
   }, [pickingSourceOrders, broadcastStartedAt, filters.broadcast, filters.date]);
   // 주문서 필터가 전체 방송·전체 기간이면 범위가 너무 넓다 → 창은 열리되 목록 대신 안내만.
   const pickingScopeTooWide = filters.broadcast === 'all' && filters.date === 'all';
@@ -833,6 +835,7 @@ export default function LiveOrderTable({
       const startMs = new Date(broadcastStartedAt).getTime();
       if (!Number.isNaN(startMs)) {
         cut = cut.filter((order) => {
+          if (order.pickPull) return true;
           const created = order.createdAt ? new Date(order.createdAt).getTime() : NaN;
           return !Number.isNaN(created) && created >= startMs;
         });

@@ -14,10 +14,11 @@ export function isPickingComplete(progress: { total: number; got: number }) {
 }
 
 // Scope is broadcast/date/search, never the order table's payment/work filter.
-export function pickingScope<T extends { createdAt?: string | null; paymentStatus?: string | null; excludeFromPicking?: boolean }>(orders: readonly T[], startedAt: string | null | undefined, currentAllDates: boolean): T[] {
+export function pickingScope<T extends { createdAt?: string | null; paymentStatus?: string | null; excludeFromPicking?: boolean; pickPull?: unknown }>(orders: readonly T[], startedAt: string | null | undefined, currentAllDates: boolean): T[] {
   const start = startedAt && currentAllDates ? Date.parse(startedAt) : NaN;
+  // [2026-12-10] 옮겨 온 주문(pickPull)은 원래 주문 시각이 방송 시작 전이어도 이 방송 챙기기에 들어감
   return orders.filter(order => order.paymentStatus !== 'canceled' && !order.excludeFromPicking &&
-    (!Number.isFinite(start) || Date.parse(order.createdAt || '') >= start));
+    (!Number.isFinite(start) || Boolean(order.pickPull) || Date.parse(order.createdAt || '') >= start));
 }
 
 type PickingClient = { from(table: string): { update(values: { picked_at: string | null }): {
