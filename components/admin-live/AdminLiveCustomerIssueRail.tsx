@@ -16,7 +16,7 @@ import { supabase } from "@/lib/supabase";
 import { resolveOrderItemPhoto } from "@/lib/orderItemPhoto";
 import { pickIssueProductRows } from "@/lib/issueProductLabel";
 import PickingPullModal from "./PickingPullModal";
-import { ISSUE_OPEN_EVENT, takeIssueOpenRequest, type IssueOpenRequest } from "@/lib/issueOpenRequest";
+import { ISSUE_OPEN_EVENT, clearIssueOpenRequest, peekIssueOpenRequest, type IssueOpenRequest } from "@/lib/issueOpenRequest";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
 import IssueRegisterModal, { type IssueRegisterSubmit } from "./IssueRegisterModal";
 import { issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix } from "@/lib/refundLedger";
@@ -1014,7 +1014,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   const [openReq, setOpenReq] = useState<IssueOpenRequest | null>(null);
   useEffect(() => {
     const grab = () => {
-      const r = takeIssueOpenRequest();
+      const r = peekIssueOpenRequest();
       if (!r) return;
       setActiveTab("open");
       setTypeFilter("");
@@ -1028,6 +1028,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   useEffect(() => {
     if (!openReq || loading || tasks.length === 0) return;
     const task = tasks.find((t) => clean(t.id) === openReq.taskId);
+    clearIssueOpenRequest(openReq.at);
     if (!task) { showAdminToast("그 고객이슈를 찾지 못했어요. 이미 끝났거나 지워졌을 수 있어요.", "warning"); setOpenReq(null); return; }
     if (openReq.action === "pull") {
       const code = extractBodyField(task, "주문번호:");

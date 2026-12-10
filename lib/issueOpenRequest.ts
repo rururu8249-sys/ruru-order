@@ -18,9 +18,13 @@ export function requestIssueOpen(req: Omit<IssueOpenRequest, "at">) {
   if (typeof window !== "undefined") window.dispatchEvent(new Event(ISSUE_OPEN_EVENT));
 }
 
-export function takeIssueOpenRequest(): IssueOpenRequest | null {
-  const p = pending;
-  pending = null;
-  if (!p || Date.now() - p.at > 20000) return null;
-  return p;
+/** 부탁을 «보기만»(지우지 않음). 탭이 한 번 그려졌다 다시 그려져도 부탁이 안 사라지게. */
+export function peekIssueOpenRequest(): IssueOpenRequest | null {
+  if (!pending || Date.now() - pending.at > 20000) { pending = null; return null; }
+  return pending;
+}
+
+/** 처리한 부탁만 지움(그 사이 새 부탁이 왔으면 그대로 둠). */
+export function clearIssueOpenRequest(at: number) {
+  if (pending && pending.at === at) pending = null;
 }
