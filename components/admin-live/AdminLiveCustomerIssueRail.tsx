@@ -16,6 +16,7 @@ import { supabase } from "@/lib/supabase";
 import { resolveOrderItemPhoto } from "@/lib/orderItemPhoto";
 import { pickIssueProductRows } from "@/lib/issueProductLabel";
 import PickingPullModal from "./PickingPullModal";
+import { ISSUE_OPEN_EVENT, takeIssueOpenRequest, type IssueOpenRequest } from "@/lib/issueOpenRequest";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
 import IssueRegisterModal, { type IssueRegisterSubmit } from "./IssueRegisterModal";
 import { issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix } from "@/lib/refundLedger";
@@ -1007,6 +1008,38 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
     });
     setRefundModalMeta({ openedFromOther: false, repDate: "" });
   };
+
+  // [2026-12-10 할 일 목록] 할 일 창에서 «이 이슈 열기·환불 처리·출고 넘기기»를 누르면 여기로 부탁이 온다.
+  //   진행 중 탭 + 그 주문번호(없으면 닉네임)로 검색해 줄을 화면에 올린 뒤, 기존 openProcess / openPull 을 그대로 부른다.
+  const [openReq, setOpenReq] = useState<IssueOpenRequest | null>(null);
+  useEffect(() => {
+    const grab = () => {
+      const r = takeIssueOpenRequest();
+      if (!r) return;
+      setActiveTab("open");
+      setTypeFilter("");
+      setKeyword(r.orderCode || r.nickname || "");
+      setOpenReq(r);
+    };
+    grab();
+    window.addEventListener(ISSUE_OPEN_EVENT, grab);
+    return () => window.removeEventListener(ISSUE_OPEN_EVENT, grab);
+  }, []);
+  useEffect(() => {
+    if (!openReq || loading || tasks.length === 0) return;
+    const task = tasks.find((t) => clean(t.id) === openReq.taskId);
+    if (!task) { showAdminToast("그 고객이슈를 찾지 못했어요. 이미 끝났거나 지워졌을 수 있어요.", "warning"); setOpenReq(null); return; }
+    if (openReq.action === "pull") {
+      const code = extractBodyField(task, "주문번호:");
+      if (code && !linesByOrder[code] && Date.now() - openReq.at < 15000) return; // 주문 줄 불러오는 중 — 다음 그림에서 다시
+      setOpenReq(null);
+      openPull(task);
+      return;
+    }
+    setOpenReq(null);
+    void openProcess(task);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openReq, loading, tasks, linesByOrder]);
 
   // 주문번호 묶음 → 그 주문들의 «대표» 기록만(주문당 1줄). 이중 이체 방지.
   const fetchPrimariesForSelected = async (): Promise<Array<Record<string, unknown>>> => {

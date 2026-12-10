@@ -10,6 +10,7 @@ type Props = {
   activeMenu: AdminLiveMenuKey;
   onMenuChange: (menuKey: AdminLiveMenuKey) => void;
   onOpenAssistant: () => void;
+  todoBadge?: number;
   onMore: () => void;
   /** 주문·입금 칸 배지(매칭필요+카드미결제 건수) */
   badge?: number;
@@ -25,12 +26,12 @@ const ICON = {
   more: "M5 12h.01M12 12h.01M19 12h.01",
 } as const;
 
-export default function AdminLiveBottomNav({ activeMenu, onMenuChange, onOpenAssistant, onMore, badge = 0, moreOpen = false }: Props) {
+export default function AdminLiveBottomNav({ activeMenu, onMenuChange, onOpenAssistant, onMore, badge = 0, moreOpen = false, todoBadge = 0 }: Props) {
   const top = topMenuOf(activeMenu);
   const cells: { key: string; label: string; icon: keyof typeof ICON; active: boolean; onClick: () => void; badge?: number }[] = [
     { key: "orders", label: "주문·입금", icon: "orders", active: !moreOpen && top === "orders", onClick: () => onMenuChange("orders"), badge },
     { key: "customers", label: "고객", icon: "customers", active: !moreOpen && top === "customers", onClick: () => onMenuChange("customers") },
-    { key: "assistant", label: "검색·메모", icon: "search", active: false, onClick: onOpenAssistant },
+    { key: "assistant", label: "검색·메모", icon: "search", active: false, onClick: onOpenAssistant, badge: todoBadge },
     { key: "products", label: "상품", icon: "products", active: !moreOpen && top === "products", onClick: () => onMenuChange("products") },
     { key: "more", label: "더보기", icon: "more", active: moreOpen || top === "settings", onClick: onMore },
   ];

@@ -22,6 +22,8 @@ type Props = {
   onShowInOrders: (keyword: string) => void;
   onOpenIssues: () => void;
   onOpenMemos: () => void;
+  onOpenTodos?: () => void;
+  todoTotal?: number | null;
 };
 
 type Item = { key: string; run: () => void };
@@ -31,7 +33,7 @@ const last4 = (p: unknown) => String(p ?? "").replace(/[^0-9]/g, "").slice(-4);
 const dateLabel = (iso: string) => memoDateLabel(iso);
 const EMPTY: QuickSearchResult = { customers: [], orders: [], issues: [], memos: [] };
 
-export default function AdminQuickPalette({ onClose, onOpenCustomer, onShowInOrders, onOpenIssues, onOpenMemos }: Props) {
+export default function AdminQuickPalette({ onClose, onOpenCustomer, onShowInOrders, onOpenIssues, onOpenMemos, onOpenTodos, todoTotal }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
   useAdminModalFocus(panelRef, onClose);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -237,9 +239,9 @@ export default function AdminQuickPalette({ onClose, onOpenCustomer, onShowInOrd
             <div className="min-h-0 flex-1 overflow-y-auto p-2" role="listbox" aria-label="검색 결과">
               {!term ? (
                 <>
-                  <button type="button" onClick={onOpenMemos} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-[14px] font-semibold text-ink hover:bg-surface-2">
-                    할 일 <span className={`tabular-nums ${home?.todoCount ? "text-ink" : "text-ink-mute"}`}>{home ? `${home.todoCount}건` : "…"}</span>
-                    <span className="ml-auto text-[12px] font-normal text-ink-mute">메모 열기 ›</span>
+                  <button type="button" onClick={onOpenTodos || onOpenMemos} className="flex min-h-11 w-full items-center gap-2 rounded-lg px-3 text-left text-[14px] font-semibold text-ink hover:bg-surface-2">
+                    할 일 <span className={`tabular-nums ${(todoTotal ?? home?.todoCount) ? "text-ink" : "text-ink-mute"}`}>{todoTotal != null ? `${todoTotal}건` : home ? `${home.todoCount}건` : "…"}</span>
+                    <span className="ml-auto text-[12px] font-normal text-ink-mute">{onOpenTodos ? "할 일 보기 ›" : "메모 열기 ›"}</span>
                   </button>
                   {home?.memos.length ? head("최근 메모") : null}
                   {home?.memos.map((m) => (

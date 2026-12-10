@@ -26,6 +26,8 @@ import AdminLivePaymentPanel from "./AdminLivePaymentPanel";
 import AdminLiveSideDrawer from "./AdminLiveSideDrawer";
 import AdminLiveAssistantDrawer from "./AdminLiveAssistantDrawer";
 import AdminQuickPalette, { type PaletteCustomerRef } from "./AdminQuickPalette";
+import AdminTodoDrawer from "./AdminTodoDrawer";
+import { useTodoCounts } from "@/lib/adminTodoClient";
 import YoutubeChatLogDrawer from "./YoutubeChatLogDrawer";
 import { resolveAdminLiveDestination, transitionAdminLiveDrawer, resolveDrawerOrder, type AdminLiveDrawerState } from "./adminLiveDrawerState";
 import AdminLiveSettlementPanel from "./AdminLiveSettlementPanel";
@@ -581,6 +583,8 @@ export default function AdminLiveDashboard() {
   const [assistantOpen, setAssistantOpen] = useState(false);
   // [2026-12-10] 어디서든 검색창(⌘K / Ctrl+K) — 손님·주문·고객이슈·메모 찾기 + 메모로 저장
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [todoOpen, setTodoOpen] = useState(false);
+  const todoCounts = useTodoCounts();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K" || e.code === "KeyK")) {
@@ -1959,6 +1963,8 @@ export default function AdminLiveDashboard() {
           onOpenVisitStats={() => { setActiveMenu("visits"); }}
           onOpenAssistant={() => setAssistantOpen(true)}
           onOpenSearch={() => setPaletteOpen(true)}
+          onOpenTodos={() => setTodoOpen(true)}
+          todoCounts={todoCounts}
           onOpenRail={() => setRailOpen(true)}
           broadcastCard={{
             title: activeBroadcast ? broadcastTitle : "",
@@ -2261,6 +2267,7 @@ export default function AdminLiveDashboard() {
             activeMenu={activeMenu}
             onMenuChange={(k) => { setActiveMenu(k); setNavOpen(false); }}
             onOpenAssistant={() => setPaletteOpen(true)}
+            todoBadge={todoCounts?.total || 0}
             onMore={() => setNavOpen(true)}
             moreOpen={navOpen}
             badge={exceptionBadges.needMatch + exceptionBadges.cardUnpaid}
@@ -2357,6 +2364,19 @@ export default function AdminLiveDashboard() {
                 setActiveMenu("customers");
               }}
               onOpenMemos={() => { setPaletteOpen(false); setAssistantOpen(true); }}
+              onOpenTodos={() => { setPaletteOpen(false); setTodoOpen(true); }}
+              todoTotal={todoCounts ? todoCounts.total : null}
+            />
+          ) : null}
+
+          {todoOpen ? (
+            <AdminTodoDrawer
+              onClose={() => setTodoOpen(false)}
+              onGoIssues={() => {
+                setCustomersInitialTab("issues");
+                setCustomersOpenTabAt(Date.now());
+                setActiveMenu("customers");
+              }}
             />
           ) : null}
 

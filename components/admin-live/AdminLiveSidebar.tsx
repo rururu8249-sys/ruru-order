@@ -34,6 +34,8 @@ type Props = {
   onOpenVisitStats?: () => void;
   /** [2026-10-22 AI 비서] 「비서」 창 열기 — 손님·주문·상품 찾기 */
   onOpenAssistant?: () => void;
+  onOpenTodos?: () => void;
+  todoCounts?: { total: number; late: number; today: number } | null;
   /** [2026-12-10] 어디서든 검색창(⌘K) */
   onOpenSearch?: () => void;
   /** [2026-10-22 폰] 폰에선 오른쪽 「방송·채팅」 손잡이를 숨기므로 여기(더보기 서랍)에서 연다 */
@@ -75,6 +77,8 @@ export default function AdminLiveSidebar({
   broadcastOn = false,
   onOpenVisitStats,
   onOpenAssistant,
+  onOpenTodos,
+  todoCounts,
   onOpenSearch,
   onOpenRail,
   broadcastCard,
@@ -256,6 +260,18 @@ export default function AdminLiveSidebar({
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
               <span className="flex-1 text-left">검색 · 메모</span>
               <span suppressHydrationWarning className="text-[12px] tabular-nums">{typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘K" : "Ctrl K"}</span>
+            </button>
+          ) : null}
+          {onOpenTodos ? (
+            <button
+              type="button"
+              onClick={() => { onOpenTodos(); onCloseNav?.(); }}
+              className={`mb-1.5 flex h-10 w-full items-center gap-2 rounded-xl border px-3 text-[13px] font-semibold transition active:scale-[0.98] ${todoCounts?.late ? "border-danger-tx/40 bg-danger-bg text-danger-tx" : "border-line bg-surface text-ink hover:bg-surface-2"}`}
+            >
+              <span className="flex-1 text-left">{todoCounts && todoCounts.total === 0 ? "오늘 할 일 없음" : "할 일"}</span>
+              {todoCounts && todoCounts.total > 0 ? (
+                <span className="tabular-nums">{todoCounts.total}{todoCounts.late ? ` · 늦음 ${todoCounts.late}` : ""}</span>
+              ) : null}
             </button>
           ) : null}
           {onOpenAssistant ? (
