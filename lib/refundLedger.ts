@@ -268,6 +268,14 @@ export function dateLongKo(v: unknown): string {
   return `${d.getFullYear()}.${p2(d.getMonth() + 1)}.${p2(d.getDate())} (${wd})`;
 }
 // 목록 💳 앞머리: 도착 있으면 「📦 도착 MM.DD(요일)」, 접수만 있으면 「📦 접수 …」, 둘 다 없으면 "".
+/** [2026-12-10 사장님 「반품 신청·도착·업체 반납·카드취소 요청 했는지 헷갈려」] 지금까지 찍힌 단계 날짜를 한 줄로.
+ *  예: 「회수 신청 12.03(목) · 도착 12.05(토) · 업체 반납 12.06(일) · 카드취소 요청 12.06(일)」. 없으면 "". 표시 전용. */
+export function issueStepTrail(l: { return_requested_on?: unknown; return_received_on?: unknown; vendor_returned_on?: unknown; card_cancel_requested_on?: unknown; card_cancel_done_on?: unknown } | null | undefined): string {
+  if (!l) return "";
+  const parts: Array<[string, unknown]> = [["회수 신청", l.return_requested_on], ["도착", l.return_received_on], ["업체 반납", l.vendor_returned_on], ["카드취소 요청", l.card_cancel_requested_on], ["카드취소 확인", l.card_cancel_done_on]];
+  return parts.map(([k, v]) => { const d = dateShortKo(v); return d ? `${k} ${d}` : ""; }).filter(Boolean).join(" · ");
+}
+
 export function returnStagePrefix(requestedOn: unknown, receivedOn: unknown): string {
   const recv = dateShortKo(receivedOn);
   if (recv) return `📦 도착 ${recv}`;
@@ -445,18 +453,19 @@ export type IssueKind = "refund" | "exchange" | "ship" | "etc";
 export type IssueMemoPreset = { label: string; memo: string; reason?: "단순변심" | "상품문제" | "기타"; /** 예전 칩이 남긴 메모 첫머리 — 다시 열 때 이 칩으로 보여 준다 */ alias?: string[] };
 // [2026-10-26 사장님 확정] 환불 6 · 교환 4 · 출고 3. reason(반품비 판정)은 예전 칩과 같은 뜻으로 이어 붙임 — 금액 계산 무변경.
 export const ISSUE_MEMO_PRESETS: Record<IssueKind, IssueMemoPreset[]> = {
+  // [2026-12-10 사장님 「품절·맘대로 주문(재고 없음)·불량·단순변심 / 교환은 변심·불량·재고 없어 다른 걸로」 + 지난 기록 222건 실측]
+  //   메모 첫머리(memo)는 예전 문구 그대로 둬서 옛 기록도 같은 칩으로 보인다. 품절·주문취소·재고없음 = 돌려받을 물건 없음(회수 단계 건너뜀).
   refund: [
-    { label: "단순변심", memo: "단순변심 환불", reason: "단순변심" },
-    { label: "품절상품주문", memo: "품절 상품 환불", reason: "상품문제" },
+    { label: "품절·재고없음", memo: "품절 상품 환불", reason: "상품문제", alias: ["품절상품 환불", "품절상품 주문", "품절상품주문 환불"] },
     { label: "주문취소", memo: "주문 취소 환불", reason: "단순변심", alias: ["물건 챙기기 전 환불"] },
-    { label: "상품불량", memo: "상품불량 환불", reason: "상품문제", alias: ["불량·하자 환불"] },
-    { label: "오배송", memo: "오배송 환불", reason: "상품문제" },
+    { label: "불량·오배송", memo: "상품불량 환불", reason: "상품문제", alias: ["불량·하자 환불", "오배송 환불"] },
+    { label: "단순변심", memo: "단순변심 환불", reason: "단순변심" },
     { label: "기타", memo: "", reason: "기타" },
   ],
   exchange: [
     { label: "단순변심", memo: "단순변심 교환", reason: "단순변심", alias: ["사이즈 교환", "색상 교환"] },
-    { label: "상품불량", memo: "상품불량 교환", reason: "상품문제", alias: ["불량 교환"] },
-    { label: "오배송", memo: "오배송 교환", reason: "상품문제" },
+    { label: "불량·오배송", memo: "상품불량 교환", reason: "상품문제", alias: ["불량 교환", "오배송 교환"] },
+    { label: "재고없어 다른상품", memo: "재고 없음 다른 상품 교환", reason: "상품문제" },
     { label: "기타", memo: "", reason: "기타" },
   ],
   // 출고 이슈 = «확인이 먼저인 기록». 저장만 — 출고 넘기기는 목록·주문상세 버튼으로 따로.
@@ -479,7 +488,7 @@ export function presetFromSaved(kind: IssueKind, memo: unknown, reason: unknown)
   const byReason = r ? list.find((p) => p.label === r && p.reason === r) : undefined;
   if (byReason) return byReason.label;
   // 메모에 칩 낱말(불량·오배송·품절…)이 들어 있고 사유도 맞으면 그 칩(예: 「팔 단면이 다름 불량 교환」 + 상품문제 → 상품불량)
-  const WORDS: Record<string, string[]> = { 상품불량: ["불량", "하자"], 품절상품주문: ["품절"], 오배송: ["오배송"], 주문취소: ["취소"], 단순변심: ["변심", "사이즈", "색상"] };
+  const WORDS: Record<string, string[]> = { "불량·오배송": ["불량", "하자", "오배송"], "품절·재고없음": ["품절"], "재고없어 다른상품": ["재고"], 주문취소: ["취소"], 단순변심: ["변심", "사이즈", "색상"] };
   const byWord = first ? list.find((p) => (!r || p.reason === r) && p.label !== "기타" && (WORDS[p.label] || [p.label]).some((w) => first.includes(w))) : undefined;
   return byWord ? byWord.label : "";
 }

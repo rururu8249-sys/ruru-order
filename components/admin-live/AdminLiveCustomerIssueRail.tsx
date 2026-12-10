@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { showAdminToast } from "@/lib/adminToast";
-import { isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger } from "@/lib/issueActions";
+import { ISSUE_STEP_LABEL, issueVendorReturn, isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, type IssueStep } from "@/lib/issueActions";
 import { splitIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
 import { CUSTOMER_TERMS } from "./adminLiveCustomerTerms";
@@ -19,7 +19,7 @@ import PickingPullModal from "./PickingPullModal";
 import { ISSUE_OPEN_EVENT, clearIssueOpenRequest, peekIssueOpenRequest, type IssueOpenRequest } from "@/lib/issueOpenRequest";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
 import IssueRegisterModal, { type IssueRegisterSubmit } from "./IssueRegisterModal";
-import { issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix } from "@/lib/refundLedger";
+import { issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix, issueStepTrail } from "@/lib/refundLedger";
 
 // [2026-09-26] refund_ledger 목록 요약 행(대표 선택·표시용). 같은 주문에 여러 개면 pickPrimaryLedger 로 1개.
 type LedgerRow = {
@@ -30,6 +30,8 @@ type LedgerRow = {
   product_snapshot: Array<{ productId?: string; productName?: string; color?: string; size?: string; qty?: number }>;
   return_requested_on: string; return_received_on: string;
   transferred_at?: string;
+  /** [2026-12-10] 카드취소 요청·확인, 업체 반납 날짜 */
+  card_cancel_requested_on?: string; card_cancel_done_on?: string; vendor_returned_on?: string;
 };
 import { bankDisplayName } from "@/lib/parseBankAccount";
 import { ISSUE_FILTER_CHIPS, matchesIssueFilterChip } from "@/lib/issueFilter";
@@ -320,7 +322,7 @@ export function IssueCard({
   /** [2026-10-22] 「오늘 챙기기」 — 이 이슈의 대상 상품 줄을 오늘 주문서·송장·물건챙기기에 넣는 창 열기 */
   onPull?: (task: AdminIssueTask) => void;
   /** [2026-12-03 4단계] 진행 단계 버튼 — 회수 신청함 / 도착(그날 날짜 자동 기록, 금액 무접촉) */
-  onStep?: (task: AdminIssueTask, ledgerId: string, step: "requested" | "received") => void | Promise<void>;
+  onStep?: (task: AdminIssueTask, ledgerId: string, step: IssueStep) => void | Promise<void>;
   onResolve: (task: AdminIssueTask) => void | Promise<void>;
   /** [2026-09-23] 「지운 건」 탭에서 되살리기 */
   onRestore?: (task: AdminIssueTask) => void | Promise<void>;
@@ -333,7 +335,7 @@ export function IssueCard({
   photos?: string[];
   onPhotoZoom?: (url: string) => void;
   /** [2026-09-26] 교환·환불 건의 장부 요약(있을 때만). 진행단계·최종환불액·방법. */
-  ledgerInfo?: { id?: string; stage?: string; kind?: string; amount_final?: number; method?: string; done_at?: string; bank?: string; account_holder?: string; exchange_option?: string; account_number?: string; account_last4?: string; card_total?: number; adjustments?: Array<{ label: string; amount: number }>; return_requested_on?: string; return_received_on?: string; transferred_at?: string } | null;
+  ledgerInfo?: { id?: string; stage?: string; kind?: string; amount_final?: number; method?: string; done_at?: string; bank?: string; account_holder?: string; exchange_option?: string; account_number?: string; account_last4?: string; card_total?: number; adjustments?: Array<{ label: string; amount: number }>; return_requested_on?: string; return_received_on?: string; transferred_at?: string; card_cancel_requested_on?: string; card_cancel_done_on?: string; vendor_returned_on?: string } | null;
   /** [2026-09-26] 이 이슈가 주문의 «대표» 환불 기록인가(대표만 금액 요약, 나머지는 「같은 주문 처리 중」). */
   isRepresentativeIssue?: boolean;
   /** 대표 기록(대표 이슈) 등록일 — 다른 이슈 줄의 「M/D 이슈에서 처리 중」 표기용. */
@@ -355,7 +357,7 @@ export function IssueCard({
   const ledgerLine = (() => {
     if (!isRefund || !ledgerInfo) return "";
     // 📦 반품 접수/도착(있으면) 맨 앞에.
-    const rp = returnStagePrefix(ledgerInfo?.return_requested_on, ledgerInfo?.return_received_on);
+    const rp = issueStepTrail(ledgerInfo) || returnStagePrefix(ledgerInfo?.return_requested_on, ledgerInfo?.return_received_on);
     if (isRepresentativeIssue) return [rp, ledgerSummaryLine(ledgerInfo, bankDisplayName(clean(ledgerInfo?.bank)))].filter(Boolean).join(" · ");
     const d = new Date(String(repIssueDate).includes("T") ? String(repIssueDate) : String(repIssueDate).replace(" ", "T"));
     const md = Number.isNaN(d.getTime()) ? "" : `${d.getMonth() + 1}/${d.getDate()}`;
@@ -364,7 +366,7 @@ export function IssueCard({
   // 반품/교환 등록으로 만들어진 건인가 — 지울 때 포인트·반품기록까지 되돌려야 한다
   // [2026-12-03 고객이슈 재설계 4단계] 다음 단계 버튼 — 대표 환불·교환 기록이 있고 진행 중일 때만.
   //   회수가 없는 환불(품절·주문 취소 사유)에는 안 보인다. 날짜·단계만 기록, 금액·포인트 무접촉.
-  const nextStep: "requested" | "received" | null = issueNextStep(task, ledgerInfo, { representative: !!isRepresentativeIssue, deleted });
+  const nextStep: IssueStep | null = issueNextStep(task, ledgerInfo, { representative: !!isRepresentativeIssue, deleted });
   const issueTypes = getIssueTypes(task);
   const nickname = getNickname(task);
   const name = getName(task);
@@ -551,7 +553,7 @@ export function IssueCard({
                 <button type="button" onClick={(e) => { e.stopPropagation(); void onStep(task, String(ledgerInfo.id), nextStep); }} disabled={busy}
                   title="누르면 오늘 날짜로 기록돼요(날짜는 처리창 「정보 수정」에서 고칠 수 있어요)"
                   className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-ink bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
-                  {nextStep === "requested" ? "회수 신청함" : "도착"}
+                  {ISSUE_STEP_LABEL[nextStep]}
                 </button>
               ) : null}
               {transferText ? (
@@ -828,6 +830,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
           product_snapshot: Array.isArray(r.product_snapshot) ? (r.product_snapshot as LedgerRow["product_snapshot"]) : [],
           return_requested_on: String(r.return_requested_on ?? ""), return_received_on: String(r.return_received_on ?? ""),
           transferred_at: String(r.transferred_at ?? ""),
+          card_cancel_requested_on: String(r.card_cancel_requested_on ?? ""), card_cancel_done_on: String(r.card_cancel_done_on ?? ""), vendor_returned_on: String(r.vendor_returned_on ?? ""),
         });
       }
       setLedgerByOrder(map);
@@ -890,7 +893,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   };
 
   // [2026-12-03 고객이슈 재설계 4단계] 「회수 신청함」「도착」 — 환불 기록의 날짜·단계만 바꾼다(PATCH 는 금액을 안 보내면 금액을 안 건드림).
-  const markIssueStep = async (task: AdminIssueTask, ledgerId: string, step: "requested" | "received") => {
+  const markIssueStep = async (task: AdminIssueTask, ledgerId: string, step: IssueStep) => {
     setSaving(true);
     try {
       if (await markIssueLedgerStep(ledgerId, step, getNickname(task) || "손님")) setRefundReloadTick((v) => v + 1);
@@ -1543,11 +1546,12 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
     memoRaw: string,
     items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>,
     extraItems?: IssueExtraItem[],
+    vendorReturn?: { needed: boolean; name: string },
   ): Promise<boolean> => {
     const id = clean(task.id);
     if (!id) { showAdminToast("고객이슈 ID가 없습니다.", "error"); return false; }
     // [⑰] 저장(fetch·메타줄·items 규칙)은 공용 lib patchIssueTask 로 통일. Rail 은 성공 시 목록 갱신만.
-    const r = await patchIssueTask(task, { issueTypeKey, memo: memoRaw, items, extraItems });
+    const r = await patchIssueTask(task, { issueTypeKey, memo: memoRaw, items, extraItems, vendorReturn });
     if (!r.ok) { showAdminToast(r.message || "고객이슈 저장 실패", "error"); return false; }
     setIssuePage(1);
     setReloadKey((value) => value + 1);
@@ -1787,9 +1791,10 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
           issueTypesInitial={processTask ? getIssueTypes(processTask) : []}
           issueBodyMemo={processTask ? getFullMemo(processTask) : ""}
           extraInitial={processTask ? (((processTask.raw_payload as Record<string, unknown> | null)?.extra_items as IssueExtraItem[]) || []) : []}
-          onSaveIssue={processTask ? async ({ issueType, memo, items, extraItems }) => {
+          vendorReturnInitial={processTask ? issueVendorReturn(processTask) : undefined}
+          onSaveIssue={processTask ? async ({ issueType, memo, items, extraItems, vendorReturn }) => {
             const key = issueKindTaskType(issueType);
-            return patchIssueFields(processTask, key, memo, items, extraItems);
+            return patchIssueFields(processTask, key, memo, items, extraItems, vendorReturn);
           } : undefined}
           onDelete={processTask ? () => { const t = processTask; setRefundModalItem(null); setProcessTask(null); void deleteIssueTask(t); } : undefined}
           onResolve={processTask && !isResolved(processTask) && !isDeleted(processTask) ? () => { const t = processTask; setRefundModalItem(null); setProcessTask(null); void resolveIssueTask(t); } : undefined}

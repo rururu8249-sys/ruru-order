@@ -10,8 +10,8 @@ import IssueExtraItems from "./IssueExtraItems";
 import type { IssueExtraItem } from "@/lib/issueTaskPatch";
 import { ISSUE_MEMO_PRESETS } from "@/lib/refundLedger";
 
-// [2026-12-03 고객이슈 재설계 2단계] 사유 = 단순변심 · 상품불량 · 직접입력. 칩은 메모 첫머리만 채운다(주문상세 등록과 같은 문구 — 다시 열면 같은 칩으로 보임).
-const SIMPLE_REASONS = ["단순변심", "상품불량", "직접입력"] as const;
+// [2026-12-10] 사유 칩 = 주문상세 처리창과 같은 목록(lib/refundLedger ISSUE_MEMO_PRESETS) — 「기타」는 「직접입력」으로 보임.
+const reasonLabelsFor = (mode: "refund" | "exchange") => ISSUE_MEMO_PRESETS[mode].map((p) => (p.label === "기타" ? "직접입력" : p.label));
 
 export type CustomerIssueCustomerOption = { key: string; nickname: string; name: string; phone: string };
 
@@ -157,7 +157,7 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
               <div className="mt-3">
                 <div className="mb-2 text-xs font-black text-ink-soft">사유</div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  {SIMPLE_REASONS.map((r) => (
+                  {reasonLabelsFor(mode).map((r) => (
                     <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(reason === r ? "" : r)}
                       className={`h-9 rounded-full px-4 text-[14px] font-semibold transition max-sm:h-11 ${reason === r ? "bg-ink text-white" : "border border-line bg-surface text-ink-soft hover:bg-surface-2"}`}>
                       {r}

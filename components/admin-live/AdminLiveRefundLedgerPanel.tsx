@@ -91,21 +91,21 @@ function productText(snapshot: LedgerListRow["product_snapshot"]) {
 
 const ISSUE_KINDS: readonly IssueKind[] = ["refund", "exchange", "ship", "etc"];
 const ISSUE_KIND_LABEL: Record<IssueKind, string> = { refund: "환불", exchange: "교환", ship: "출고", etc: "기타" };
-// [2026-12-03 사장님 「사유는 단순변심·상품불량·직접입력만」] 환불·교환 사유 칩은 3개만 보인다.
-//   나머지(품절·주문취소·오배송)는 옛 기록을 다시 열 때 그 칩이 저장돼 있으면만 보인다. 칩 값·메모·반품비 판정 무변경.
-const SIMPLE_REASON_LABELS = ["단순변심", "상품불량", "기타"];
-function visiblePresets(kind: IssueKind, current: string) {
-  const list = ISSUE_MEMO_PRESETS[kind] || [];
-  if (kind !== "refund" && kind !== "exchange") return list;
-  return list.filter((p) => SIMPLE_REASON_LABELS.includes(p.label) || p.label === current);
+// [2026-12-10 사장님 「품절·재고없음·불량·단순변심 / 교환은 재고 없어 다른 걸로」] 실제 쓰는 사유 칩을 전부 보인다(환불 5 · 교환 4).
+//   칩이 메모 첫머리를 정하고, 품절·주문취소·재고없음이면 회수 단계를 건너뛴다(lib/issueActions issueNoReturn). 반품비 판정(reason) 무변경.
+function visiblePresets(kind: IssueKind, _current: string) {
+  return ISSUE_MEMO_PRESETS[kind] || [];
 }
 function presetDisplay(kind: IssueKind, label: string) {
   return (kind === "refund" || kind === "exchange") && label === "기타" ? "직접입력" : label;
 }
 
 // ── 시안 ③ 처리 창 ──
-export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssue = false, repIssueDate = "", issueTypesInitial = [], issueBodyMemo = "", onSaveIssue, onDelete, createMode = false, earnedPoints = 0, extraInitial = [], onCreateIssue, onResolve }: { item: LedgerDetail; onResolve?: () => void; onClose: () => void; onSaved: () => void; openedFromOtherIssue?: boolean; repIssueDate?: string; issueTypesInitial?: string[]; issueBodyMemo?: string; onSaveIssue?: (d: { issueType: IssueKind; memo: string; items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>; extraItems?: IssueExtraItem[] }) => Promise<boolean>; onDelete?: () => void; createMode?: boolean; earnedPoints?: number; extraInitial?: IssueExtraItem[]; onCreateIssue?: (d: { issueType: IssueKind; memo: string; selectedRowIds: number[]; rowQty: Record<string, number> }) => Promise<{ taskId: string } | null> }) {
+export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssue = false, repIssueDate = "", issueTypesInitial = [], issueBodyMemo = "", onSaveIssue, onDelete, createMode = false, earnedPoints = 0, extraInitial = [], onCreateIssue, onResolve, vendorReturnInitial }: { item: LedgerDetail; onResolve?: () => void; onClose: () => void; onSaved: () => void; openedFromOtherIssue?: boolean; repIssueDate?: string; issueTypesInitial?: string[]; issueBodyMemo?: string; onSaveIssue?: (d: { issueType: IssueKind; memo: string; items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>; extraItems?: IssueExtraItem[]; vendorReturn?: { needed: boolean; name: string } }) => Promise<boolean>; vendorReturnInitial?: { needed: boolean; name: string }; onDelete?: () => void; createMode?: boolean; earnedPoints?: number; extraInitial?: IssueExtraItem[]; onCreateIssue?: (d: { issueType: IssueKind; memo: string; selectedRowIds: number[]; rowQty: Record<string, number> }) => Promise<{ taskId: string } | null> }) {
   const orderCode = clean(item.order_lookup_code);
+  // [2026-12-10 사장님 「반품 들어온 거 업체에 반납해야 하는지」] 체크하면 도착 뒤 할 일에 「업체에 반납했나요?」
+  const [vendorNeeded, setVendorNeeded] = useState(vendorReturnInitial?.needed === true);
+  const [vendorName, setVendorName] = useState(vendorReturnInitial?.name || "");
   // [2026-09-27 ②] 유형 칩(환불/교환/기타) — 이 하나가 kind·하단 전환을 정한다. 기타는 하단 없음(admin-tasks 만 저장).
   // [2026-10-25] 출고(ship) 추가 — 환불 기록 없는 유형(기타·출고)은 isEtc 로 같이 다룬다(금액·계좌 칸 없음).
   const initIssueType: IssueKind = issueKindFromTaskTypes(issueTypesInitial || [], item.kind);
@@ -394,6 +394,16 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
         onSaved(); return;
       }
       const okLedger = await doPatch({ admin_task_id: created.taskId });
+      if (vendorNeeded) {
+        // [2026-12-10] 업체 반납 체크 → 방금 만든 이슈에 기록(order-return 서버 무변경, 메모·상품 줄 그대로)
+        try {
+          const fr = await fetch(`/api/admin-live/order-return/find-task?orderCode=${encodeURIComponent(orderCode)}`, { cache: "no-store" });
+          const fp = await fr.json().catch(() => null);
+          const t = fp?.ok && fp.latest?.task && clean(fp.latest.task.id) === clean(created.taskId) ? fp.latest.task : null;
+          if (t) await patchIssueTask(t, { issueTypeKey: issueKindTaskType(issueType), memo: issueMemo, vendorReturn: { needed: true, name: vendorName } });
+          else showAdminToast("업체 반납 표시는 저장하지 못했어요. 고객이슈를 열어 다시 체크해 주세요.", "warning");
+        } catch { showAdminToast("업체 반납 표시는 저장하지 못했어요. 고객이슈를 열어 다시 체크해 주세요.", "warning"); }
+      }
       if (!okLedger) { showAdminToast("고객이슈는 등록됐지만 환불 기록 저장에 실패했어요. 고객이슈 탭 「처리」에서 이어서 저장해 주세요.", "warning"); onSaved(); return; }
       showAdminToast("등록됐어요", "success"); onSaved(); return;
     }
@@ -402,7 +412,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
     if (onSaveIssue) {
       const items = lines.filter((l) => (sel[l.id] || 0) > 0).map((l) => ({ productId: String(l.product_id ?? ""), productName: l.product_name, color: l.color || "", size: l.size || "", qty: sel[l.id] }));
       // [⑱] 기타일 때만 추가 상품(extra) 저장. 환불·교환은 화면에서 숨기므로 넘기지 않음(값 보존).
-      const okIssue = await onSaveIssue({ issueType, memo: issueMemo, items, extraItems: isEtc ? extra : undefined });
+      const okIssue = await onSaveIssue({ issueType, memo: issueMemo, items, extraItems: isEtc ? extra : undefined, vendorReturn: isEtc ? undefined : { needed: vendorNeeded, name: vendorName } });
       if (!okIssue) { setSaveError("고객이슈 저장에 실패했어요. 다시 시도해 주세요."); showAdminToast("고객이슈 저장 실패", "error"); return; }
     }
     // 2) 기타면 환불 기록은 만들지도 바꾸지도 않는다(💳 은 유형이 general 이라 목록에서 자동 숨김).
@@ -728,6 +738,18 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               {!isEtc && !presetLabel && reasonChip ? <div className="mt-1.5 text-[12px] text-ink-mute">저장된 사유: {reasonChip}</div> : null}
               {/* [2026-10-26 사장님] 메모는 사유 칩 바로 아래 */}
               <div className="mt-3">{memoBlock}</div>
+              {!isEtc && !isShip ? (
+                <div className="mt-3 flex flex-wrap items-center gap-2">
+                  <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[14px] font-semibold text-ink">
+                    <input type="checkbox" checked={vendorNeeded} onChange={(e) => setVendorNeeded(e.target.checked)} className="h-5 w-5 accent-[var(--color-ink)]" />
+                    업체에 반납해야 해요
+                  </label>
+                  {vendorNeeded ? (
+                    <input value={vendorName} onChange={(e) => setVendorName(e.target.value.slice(0, 40))} placeholder="업체 이름 (선택)" aria-label="반납할 업체 이름"
+                      className="h-11 min-w-0 flex-1 rounded-lg border border-line px-3 text-[16px] sm:text-[14px]" />
+                  ) : null}
+                </div>
+              ) : null}
               {/* 반품 날짜 — 환불·교환만. 사유 칩과 헷갈리지 않게 칩(동그란 알약) 대신 날짜 칸 모양(8px)
                    [2026-12-03] 등록할 땐 숨김(진행하면서 「정보 수정」에서) — 저장값·처리창은 그대로 */}
               {!isEtc && !createMode ? (

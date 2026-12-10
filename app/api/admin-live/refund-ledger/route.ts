@@ -82,6 +82,10 @@ function buildWritePayload(body: Row, partial = false) {
   // [2026-09-27] 반품 접수/도착 날짜(YYYY-MM-DD, 표시·기록 전용). 빈 문자열이면 null 로.
   if (body.return_requested_on !== undefined) payload.return_requested_on = text(body.return_requested_on, 10) || null;
   if (body.return_received_on !== undefined) payload.return_received_on = text(body.return_received_on, 10) || null;
+  // [2026-12-10] 카드취소 요청일·확인일, 업체 반납일(YYYY-MM-DD, 기록 전용 — 돈 무접촉). 칸 추가: supabase/sql/refund_ledger_steps_20261210.sql
+  if (body.card_cancel_requested_on !== undefined) payload.card_cancel_requested_on = text(body.card_cancel_requested_on, 10) || null;
+  if (body.card_cancel_done_on !== undefined) payload.card_cancel_done_on = text(body.card_cancel_done_on, 10) || null;
+  if (body.vendor_returned_on !== undefined) payload.vendor_returned_on = text(body.vendor_returned_on, 10) || null;
   if (body.reship_tracking !== undefined) payload.reship_tracking = text(body.reship_tracking, 120);
   if (body.bank !== undefined) payload.bank = text(body.bank, 60);
   if (body.account_number !== undefined) payload.account_number = digitsOnly(body.account_number).slice(0, 30);

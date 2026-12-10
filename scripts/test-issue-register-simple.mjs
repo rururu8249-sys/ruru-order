@@ -6,7 +6,8 @@ assert.match(panel, /createMode \? ISSUE_KINDS\.filter\(\(k\) => k !== "ship"\) 
 assert.match(panel, /\{!isExchange && createMode \? null : !isExchange \? \(/, '등록 땐 환불 금액·방법·계좌 숨김');
 assert.match(panel, /\{!isEtc && !createMode \? \(/, '등록 땐 반품 날짜 숨김');
 assert.match(panel, /createMode && !isExchange && earnedPoints > 0/, '포인트 회수 안내는 그대로');
-assert.match(panel, /const SIMPLE_REASON_LABELS = \["단순변심", "상품불량", "기타"\]/, '사유 3개');
+assert.match(panel, /function visiblePresets\(kind: IssueKind, _current: string\) \{\n  return ISSUE_MEMO_PRESETS\[kind\] \|\| \[\];/, '[2026-12-10] 사유 칩 전부(환불 5·교환 4)');
+assert.match(panel, /업체에 반납해야 해요/, '[2026-12-10] 업체 반납 체크');
 assert.match(panel, /label === "기타" \? "직접입력"/, '기타 칩 이름 = 직접입력');
 // 저장 경로 무변경: 등록은 onCreateIssue(order-return) → doPatch(refund-ledger)
 assert.match(panel, /const created = await onCreateIssue\?\.\(\{ issueType, memo: issueMemo, selectedRowIds: ids, rowQty \}\)/);
@@ -14,9 +15,9 @@ assert.match(panel, /const okLedger = await doPatch\(\{ admin_task_id: created\.
 const reg = fs.readFileSync('components/admin-live/IssueRegisterModal.tsx', 'utf8');
 assert.ok(!/chatgpt\.com/.test(reg), 'ChatGPT 상자 삭제');
 assert.ok(!/우선순위:/.test(reg), '우선순위 칸 삭제');
-assert.match(reg, /const SIMPLE_REASONS = \["단순변심", "상품불량", "직접입력"\]/);
+assert.match(reg, /const reasonLabelsFor = \(mode: "refund" \| "exchange"\) => ISSUE_MEMO_PRESETS\[mode\]/, '[2026-12-10] 등록 창도 처리창과 같은 칩');
 const presets = fs.readFileSync('lib/refundLedger.ts', 'utf8');
-assert.match(presets, /label: "상품불량", memo: "상품불량 환불", reason: "상품문제"/, '상품불량 = 반품비 0 판정 그대로');
+assert.match(presets, /label: "불량·오배송", memo: "상품불량 환불", reason: "상품문제"/, '불량·오배송 = 반품비 0 판정 그대로(메모 첫머리 예전 그대로)');
 console.log('test-issue-register-simple OK');
 // [3단계] 목록 — 진행 중/완료 탭, 정렬 기본값, 경과일 7일 빨강
 const rail = fs.readFileSync('components/admin-live/AdminLiveCustomerIssueRail.tsx', 'utf8') + fs.readFileSync('lib/issueActions.ts', 'utf8'); // [2026-12-08] 단계 기록 규칙은 lib/issueActions
@@ -28,10 +29,12 @@ assert.match(rail, /\{!done && !deleted \? \(\(\) => \{/, '경과일은 진행 �
 console.log('test-issue-list OK');
 // [4단계] 단계 버튼 — 날짜·단계만 PATCH(금액 필드 없음), 회수 없는 환불엔 안 보임
 assert.match(rail, /\? \{ id: ledgerId, stage: "회수 대기", return_requested_on: today \}/);
-assert.match(rail, /: \{ id: ledgerId, stage: "도착·검수", return_received_on: today \}/);
+assert.match(rail, /\? \{ id: ledgerId, stage: "도착·검수", return_received_on: today \}/);
+assert.match(rail, /\{ id: ledgerId, card_cancel_requested_on: today \}/, "[2026-12-10] 카드취소 요청 = 날짜만");
+assert.match(rail, /\{ id: ledgerId, vendor_returned_on: today \}/, "[2026-12-10] 업체 반납 = 날짜만");
 assert.ok(!/stage: "회수 대기"[^}]*amount/.test(rail), '단계 버튼은 금액을 안 보냄');
-assert.match(rail, /품절\|주문\\s\?취소\|챙기기 전/);
-assert.match(rail, /clean\(ledger(Info)?\.transferred_at\)\) return null/, '보낸 기록엔 단계 버튼 없음');
+assert.match(rail, /품절\|재고\\s\?없\|주문\\s\?취소\|챙기기 전/, "[2026-12-10] 재고 없음 교환도 회수 건너뜀");
+assert.match(rail, /clean\(ledger(Info)?\.transferred_at\) && clean\(ledger\.method\) !== "카드취소"\) return null/, '보낸 기록엔 단계 버튼 없음');
 const ledgerRoute = fs.readFileSync('app/api/admin-live/refund-ledger/route.ts', 'utf8');
 assert.match(ledgerRoute, /if \(!partial \|\| body\.amount_base !== undefined \|\| body\.adjustments !== undefined\)/, 'PATCH 는 금액 안 보내면 금액 유지');
 console.log('test-issue-steps OK');

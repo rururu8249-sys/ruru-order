@@ -31,6 +31,10 @@ export type IssueLedgerLike = {
   transferred_at?: unknown;
   return_requested_on?: unknown;
   return_received_on?: unknown;
+  /** [2026-12-10] PG사 카드취소 요청일·취소 확인일, 업체 반납일(기록 전용 — supabase/sql/refund_ledger_steps_20261210.sql) */
+  card_cancel_requested_on?: unknown;
+  card_cancel_done_on?: unknown;
+  vendor_returned_on?: unknown;
   bank?: unknown;
   account_number?: unknown;
   account_holder?: unknown;
@@ -58,14 +62,52 @@ export function isIssueResolved(task: IssueTaskLike): boolean {
   return isCustomerIssueResolved(task);
 }
 
-/** 다음 진행 단계 버튼(회수 신청함 → 도착). 고객이슈 탭과 같은 규칙. */
-export function issueNextStep(task: IssueTaskLike, ledger: IssueLedgerLike | null | undefined, opts?: { representative?: boolean; deleted?: boolean }): "requested" | "received" | null {
-  if (isIssueResolved(task) || opts?.deleted || !isRefundKindTask(task) || opts?.representative === false || !ledger || !clean(ledger.id)) return null;
-  if (["완료", "거절·취소"].includes(clean(ledger.stage)) || clean(ledger.transferred_at)) return null;
+/** [2026-12-10 사장님 「카드취소 요청했는지·반품 신청·도착·업체 반납」] 기록 단계 — 누르면 오늘 날짜만 찍힌다(돈 무접촉). */
+export type IssueStep = "requested" | "received" | "vendor" | "cardRequested" | "cardDone";
+export const ISSUE_STEP_LABEL: Record<IssueStep, string> = {
+  requested: "회수 신청함",
+  received: "도착했어요",
+  vendor: "업체 반납함",
+  cardRequested: "카드취소 요청함",
+  cardDone: "카드취소 확인",
+};
+export const ISSUE_STEP_QUESTION: Record<IssueStep, string> = {
+  requested: "회수 신청했나요?",
+  received: "물건 도착했나요?",
+  vendor: "업체에 반납했나요?",
+  cardRequested: "PG사에 카드취소 요청했나요?",
+  cardDone: "카드취소 됐나요?",
+};
+
+/** 돌려받을 물건이 없는 이슈(품절·재고없음·주문취소·챙기기 전) — 메모 첫 줄 기준(사유 칩이 메모 첫머리를 정함) */
+export function issueNoReturn(task: IssueTaskLike): boolean {
   const first = splitIssueBody(String(task.body ?? "")).memo.split("\n")[0].trim();
-  if (/품절|주문\s?취소|챙기기 전/.test(first)) return null; // 돌려받을 물건이 없는 환불
-  if (!clean(ledger.return_requested_on) && !clean(ledger.return_received_on)) return "requested";
-  if (!clean(ledger.return_received_on)) return "received";
+  return /품절|재고\s?없|주문\s?취소|챙기기 전/.test(first);
+}
+
+/** 등록 때 「업체에 반납해야 해요」 체크(admin_tasks.raw_payload.vendor_return) */
+export function issueVendorReturn(task: IssueTaskLike): { needed: boolean; name: string } {
+  const v = task.raw_payload && typeof task.raw_payload === "object" ? (task.raw_payload as Record<string, unknown>).vendor_return : null;
+  if (!v || typeof v !== "object") return { needed: false, name: "" };
+  const o = v as Record<string, unknown>;
+  return { needed: o.needed === true, name: clean(o.name).slice(0, 40) };
+}
+
+/** 다음 기록 단계 — 회수 신청 → 도착 → (업체 반납) → (카드면 카드취소 요청 → 확인). 그다음은 돈 보내기·교환품 보내기·해결완료(기존 버튼).
+ *  돌려받을 물건이 없으면 회수·도착·반납을 건너뛴다. 고객이슈 탭·주문상세·할 일이 같은 규칙. */
+export function issueNextStep(task: IssueTaskLike, ledger: IssueLedgerLike | null | undefined, opts?: { representative?: boolean; deleted?: boolean }): IssueStep | null {
+  if (isIssueResolved(task) || opts?.deleted || !isRefundKindTask(task) || opts?.representative === false || !ledger || !clean(ledger.id)) return null;
+  if (["완료", "거절·취소"].includes(clean(ledger.stage)) || clean(ledger.done_at)) return null;
+  if (clean(ledger.transferred_at) && clean(ledger.method) !== "카드취소") return null; // 돈 보낸 기록이면 남은 건 해결완료뿐(예전 규칙)
+  if (!issueNoReturn(task)) {
+    if (!clean(ledger.return_requested_on) && !clean(ledger.return_received_on)) return "requested";
+    if (!clean(ledger.return_received_on)) return "received";
+    if (issueVendorReturn(task).needed && !clean(ledger.vendor_returned_on)) return "vendor";
+  }
+  if (clean(ledger.method) === "카드취소") {
+    if (!clean(ledger.card_cancel_requested_on) && !clean(ledger.card_cancel_done_on)) return "cardRequested";
+    if (!clean(ledger.card_cancel_done_on)) return "cardDone";
+  }
   return null;
 }
 
@@ -75,16 +117,20 @@ function kstToday(): string {
 }
 
 /** 「회수 신청함」/「도착」 — 오늘 날짜로 환불 기록의 날짜·단계만 바꾼다. 성공하면 true(안내 토스트 포함). */
-export async function markIssueLedgerStep(ledgerId: string, step: "requested" | "received", who = "손님"): Promise<boolean> {
+export async function markIssueLedgerStep(ledgerId: string, step: IssueStep, who = "손님"): Promise<boolean> {
   const today = kstToday();
-  const body = step === "requested"
-    ? { id: ledgerId, stage: "회수 대기", return_requested_on: today }
-    : { id: ledgerId, stage: "도착·검수", return_received_on: today };
+  const body: Record<string, unknown> =
+    step === "requested" ? { id: ledgerId, stage: "회수 대기", return_requested_on: today }
+      : step === "received" ? { id: ledgerId, stage: "도착·검수", return_received_on: today }
+        : step === "vendor" ? { id: ledgerId, vendor_returned_on: today }
+          : step === "cardRequested" ? { id: ledgerId, card_cancel_requested_on: today }
+            : { id: ledgerId, card_cancel_done_on: today };
   try {
     const res = await fetch("/api/admin-live/refund-ledger", { method: "PATCH", headers: { "Content-Type": "application/json" }, cache: "no-store", body: JSON.stringify(body) });
     const p = await res.json().catch(() => null);
     if (!res.ok || !p?.ok) { showAdminToast("기록하지 못했어요: " + (clean(p?.message) || `오류 ${res.status}`), "error"); return false; }
-    showAdminToast(`${who || "손님"} ${step === "requested" ? "회수 신청" : "상품 도착"} ${today.slice(5).replace("-", ".")} 기록`, "success");
+    const what = step === "requested" ? "회수 신청" : step === "received" ? "상품 도착" : step === "vendor" ? "업체 반납" : step === "cardRequested" ? "카드취소 요청" : "카드취소 확인";
+    showAdminToast(`${who || "손님"} ${what} ${today.slice(5).replace("-", ".")} 기록`, "success");
     return true;
   } catch {
     showAdminToast("기록하지 못했어요: 네트워크 오류", "error");

@@ -18,7 +18,7 @@ const cleanMultiline = (v: unknown) =>
 
 export async function patchIssueTask(
   task: IssueTaskLike,
-  { issueTypeKey, memo: memoRaw, items, extraItems }: { issueTypeKey: string; memo: string; items?: IssueTaskItem[]; extraItems?: IssueExtraItem[] },
+  { issueTypeKey, memo: memoRaw, items, extraItems, vendorReturn }: { issueTypeKey: string; memo: string; items?: IssueTaskItem[]; extraItems?: IssueExtraItem[]; /** [2026-12-10] 업체에 반납해야 하는지(raw_payload.vendor_return) */ vendorReturn?: { needed: boolean; name: string } },
 ): Promise<{ ok: boolean; message?: string }> {
   const id = clean(task.id);
   if (!id) return { ok: false, message: "고객이슈 ID가 없습니다." };
@@ -42,6 +42,7 @@ export async function patchIssueTask(
     }
     rawExtra.extra_items = extraItems.map((i) => ({ source: i.source, productId: i.productId, productName: i.productName, color: i.color, size: i.size, qty: i.qty, unitPrice: i.unitPrice }));
   }
+  if (vendorReturn) rawExtra.vendor_return = { needed: vendorReturn.needed === true, name: clean(vendorReturn.name).slice(0, 40) };
   const nextBody = mergeIssueBody(metaLines, memo);
   const titleFallback = `[고객이슈] ${clean(task.customer_nickname) || clean(task.customer_name) || "고객"}`;
   try {

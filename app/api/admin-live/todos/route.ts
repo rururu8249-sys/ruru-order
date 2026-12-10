@@ -20,7 +20,9 @@ function admin() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-const LEDGER_COLS = "id,created_at,admin_task_id,order_lookup_code,stage,method,amount_final,done_at,transferred_at,return_requested_on,return_received_on,kind";
+const LEDGER_COLS_OLD = "id,created_at,admin_task_id,order_lookup_code,stage,method,amount_final,done_at,transferred_at,return_requested_on,return_received_on,kind";
+// [2026-12-10] 카드취소 요청·확인, 업체 반납 날짜 칸 — SQL(refund_ledger_steps_20261210) 실행 전이면 옛 칸만 읽는다(할 일 목록이 멈추지 않게)
+const LEDGER_COLS = `${LEDGER_COLS_OLD},card_cancel_requested_on,card_cancel_done_on,vendor_returned_on`;
 
 export async function GET(request: NextRequest) {
   try {
@@ -52,17 +54,20 @@ export async function GET(request: NextRequest) {
     const ledgers: Row[] = [];
     const seen = new Set<string>();
     const push = (rows: Row[] | null) => { for (const r of rows || []) { const k = String(r.id ?? ""); if (k && !seen.has(k)) { seen.add(k); ledgers.push(r); } } };
+    let cols = LEDGER_COLS;
+    const probe = await sb.from("refund_ledger").select(cols).limit(1);
+    if (probe.error) cols = LEDGER_COLS_OLD;
     const codeList = [...codes];
     for (let i = 0; i < codeList.length; i += 100) {
-      const { data, error } = await sb.from("refund_ledger").select(LEDGER_COLS).in("order_lookup_code", codeList.slice(i, i + 100));
+      const { data, error } = await sb.from("refund_ledger").select(cols).in("order_lookup_code", codeList.slice(i, i + 100));
       if (error) throw new Error(error.message);
-      push(data as Row[]);
+      push(data as unknown as Row[]);
     }
     const idList = ids.filter(Boolean);
     for (let i = 0; i < idList.length; i += 100) {
-      const { data, error } = await sb.from("refund_ledger").select(LEDGER_COLS).in("admin_task_id", idList.slice(i, i + 100));
+      const { data, error } = await sb.from("refund_ledger").select(cols).in("admin_task_id", idList.slice(i, i + 100));
       if (error) throw new Error(error.message);
-      push(data as Row[]);
+      push(data as unknown as Row[]);
     }
 
     const items = buildTodoItems({ tasks, ledgers, memos, aiMemos });

@@ -4,13 +4,16 @@
 //   기준은 «고객이슈 상태»(이슈가 끝났으면 장부가 남아 있어도 안 뜸). 다음 단계 규칙은 lib/issueActions 그대로 씀.
 //   순수 함수 — 읽은 행을 받아 줄을 만든다. 돈·주문·장부 쓰기 없음.
 import { isCustomerIssueDeleted, isCustomerIssueResolved, isCustomerIssueTask } from "./customerIssueStatus";
-import { issueBodyField, issueNextStep, isRefundKindTask } from "./issueActions";
+import { ISSUE_STEP_LABEL, ISSUE_STEP_QUESTION, issueBodyField, issueNextStep, isRefundKindTask } from "./issueActions";
 import { splitIssueBody } from "./issueBodyMeta";
 import { pickPrimaryLedger } from "./refundLedger";
 
 export type TodoAction =
   | "requested"   // 회수 신청함 — 장부 날짜·단계만
   | "received"    // 도착했어요 — 장부 날짜·단계만
+  | "vendor"      // 업체 반납함 — 장부 날짜만(2026-12-10)
+  | "cardRequested" // 카드취소 요청함 — 장부 날짜만(2026-12-10)
+  | "cardDone"    // 카드취소 확인 — 장부 날짜만(2026-12-10)
   | "process"     // 고객이슈 처리 창 열기(환불 처리·처리 시작)
   | "pull"        // 출고 넘기기 창 열기(교환품 보내기)
   | "resolve"     // 해결완료(기존 규칙 — 확인창)
@@ -122,8 +125,9 @@ export function issueTodo(task: Row, ledgersForTask: Row[], now: number): TodoIt
     return { ...base, kind, question: "기록은 끝났어요 — 해결완료만 남았어요", action: "resolve", actionLabel: "해결완료", ledgerId: s(primary.id) };
   }
   const step = issueNextStep(task, primary, { representative: true });
-  if (step === "requested") return { ...base, kind, question: "회수 신청했나요?", action: "requested", actionLabel: "회수 신청함", ledgerId: s(primary.id) };
-  if (step === "received") return { ...base, kind, question: "물건 도착했나요?", action: "received", actionLabel: "도착했어요", ledgerId: s(primary.id) };
+  if (step) return { ...base, kind, question: ISSUE_STEP_QUESTION[step], action: step, actionLabel: ISSUE_STEP_LABEL[step], ledgerId: s(primary.id) };
+  // 카드취소까지 확인했으면 남은 건 해결완료뿐
+  if (s(primary.method) === "카드취소" && s(primary.card_cancel_done_on)) return { ...base, kind, question: "카드취소 끝 — 해결완료만 남았어요", action: "resolve", actionLabel: "해결완료", ledgerId: s(primary.id) };
   if (exchange) return { ...base, kind, question: "교환품 보냈나요?", action: "pull", actionLabel: "주문 옮기기", canResolve: true, ledgerId: s(primary.id) };
   return { ...base, kind, question: "돈 보냈나요?", action: "process", actionLabel: "환불 처리", canResolve: true, ledgerId: s(primary.id) };
 }

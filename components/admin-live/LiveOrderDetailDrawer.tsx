@@ -21,7 +21,7 @@ import { resolveOrderItemPhoto } from "@/lib/orderItemPhoto";
 import AdminLiveCustomerBlockReasonModal from "./AdminLiveCustomerBlockReasonModal";
 import { requestAdminCustomerBlock } from "@/lib/adminCustomerBlock";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
-import { issueKindTaskType, pickPrimaryLedger, ledgerSummaryLine, returnStagePrefix } from "@/lib/refundLedger";
+import { issueKindTaskType, pickPrimaryLedger, ledgerSummaryLine, returnStagePrefix, issueStepTrail } from "@/lib/refundLedger";
 import { bankDisplayName } from "@/lib/parseBankAccount";
 import { splitIssueBody, fieldFromIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
@@ -30,7 +30,7 @@ import { pickPullMovedToText, pullReasonForScreen, pulledForOf } from "@/lib/ord
 import { fetchExchangeMarks } from "@/lib/exchangeMarks";
 import CardRepayModal from "./CardRepayModal";
 import { issueMarkKind, issueTargetItemIds, isStrikeKind, targetTextFromReturnReason, type IssueMarkKind } from "@/lib/orderIssueMarks";
-import { isIssueResolved, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, unresolveIssue, type IssueLedgerLike } from "@/lib/issueActions";
+import { ISSUE_STEP_LABEL, isIssueResolved, issueNextStep, issueVendorReturn, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, unresolveIssue, type IssueLedgerLike } from "@/lib/issueActions";
 
 type Props = {
   order: LiveOrder;
@@ -2205,7 +2205,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                   const ledger = representative ? primary : null;
                   const nextStep = task ? issueNextStep(task, ledger, { representative }) : null;
                   const transferText = task ? issueTransferText(task, ledger, { representative, nickname: who, name: clean(orderForView.name), products: target || clean(task.related_product) }) : "";
-                  const ledgerLine = ledger ? [returnStagePrefix(ledger.return_requested_on, ledger.return_received_on), ledgerSummaryLine(ledger as never, bankDisplayName(clean(ledger.bank)))].filter(Boolean).join(" · ").replace(/📦\s?/gu, "") : "";
+                  const ledgerLine = ledger ? [issueStepTrail(ledger) || returnStagePrefix(ledger.return_requested_on, ledger.return_received_on), ledgerSummaryLine(ledger as never, bankDisplayName(clean(ledger.bank)))].filter(Boolean).join(" · ").replace(/📦\s?/gu, "") : "";
                   const isLatestReturn = !task || String(task.id ?? "") === latestId;
                   return (
                     <div key={String(task?.id ?? `r${idx}`)} className={`rounded-xl border border-line p-3 ${resolved ? "bg-surface-2" : "bg-surface"}`}>
@@ -2232,7 +2232,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                               onClick={async () => { setIssueBusy(true); try { if (await markIssueLedgerStep(String(ledger.id), nextStep, who)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
                               title="누르면 오늘 날짜로 기록돼요(날짜는 「열기」 › 「정보 수정」에서 고칠 수 있어요)"
                               className="h-9 rounded-lg border border-ink bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
-                              {nextStep === "requested" ? "회수 신청함" : "도착"}
+                              {ISSUE_STEP_LABEL[nextStep]}
                             </button>
                           ) : null}
                           {!resolved && transferText ? (
@@ -2470,9 +2470,10 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
           issueTypesInitial={[String(issueProcessTask.task_type ?? "")]}
           issueBodyMemo={splitIssueBody(String(issueProcessTask.body ?? "")).memo}
           extraInitial={((issueProcessTask.raw_payload as Record<string, unknown> | null)?.extra_items as IssueExtraItem[]) || []}
-          onSaveIssue={async ({ issueType, memo, items, extraItems }) => {
+          vendorReturnInitial={issueVendorReturn(issueProcessTask)}
+          onSaveIssue={async ({ issueType, memo, items, extraItems, vendorReturn }) => {
             const issueTypeKey = issueKindTaskType(issueType);
-            const r = await patchIssueTask(issueProcessTask, { issueTypeKey, memo, items, extraItems });
+            const r = await patchIssueTask(issueProcessTask, { issueTypeKey, memo, items, extraItems, vendorReturn });
             if (!r.ok) showAdminToast("고객이슈 저장 실패\n\n" + (r.message || "알 수 없는 오류"), "error");
             return r.ok;
           }}

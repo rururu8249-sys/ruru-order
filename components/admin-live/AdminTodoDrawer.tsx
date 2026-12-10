@@ -25,11 +25,13 @@ const KIND_TONE: Record<string, string> = {
   메모: "bg-surface-2 text-ink-soft",
 };
 
-type Cat = "all" | "requested" | "received" | "pull" | "money" | "start" | "etc" | "memo";
+type Cat = "all" | "requested" | "received" | "vendor" | "card" | "pull" | "money" | "start" | "etc" | "memo";
 const CATS: { id: Cat; label: string }[] = [
   { id: "all", label: "전체" },
   { id: "requested", label: "회수 신청" },
   { id: "received", label: "도착 확인" },
+  { id: "vendor", label: "업체 반납" },
+  { id: "card", label: "카드취소" },
   { id: "pull", label: "교환품 보내기" },
   { id: "money", label: "돈 보내기" },
   { id: "start", label: "처리 시작" },
@@ -40,6 +42,8 @@ function catOf(it: TodoItem): Cat {
   if (it.action === "memo" || it.action === "ai") return "memo";
   if (it.action === "requested") return "requested";
   if (it.action === "received") return "received";
+  if (it.action === "vendor") return "vendor";
+  if (it.action === "cardRequested" || it.action === "cardDone") return "card";
   if (it.action === "pull") return "pull";
   if (it.action === "process" && it.canResolve) return "money";
   if (it.action === "process" || it.action === "open") return "start";
@@ -109,11 +113,10 @@ export default function AdminTodoDrawer({ onClose, onGoIssues, onSearch, onWrite
     if (it.action === "process" || it.action === "pull" || it.action === "open") { openIssue(it, it.action); return; }
     setBusy(it.key);
     try {
-      if (it.action === "requested" || it.action === "received") {
+      if (it.action === "requested" || it.action === "received" || it.action === "vendor" || it.action === "cardRequested" || it.action === "cardDone") {
         if (!it.ledgerId) throw new Error("환불·교환 기록을 못 찾았어요");
-        const ok = await markIssueLedgerStep(it.ledgerId, it.action);
-        if (!ok) throw new Error("저장 실패");
-        showAdminToast(it.action === "requested" ? "회수 신청함으로 적었어요" : "도착으로 적었어요", "success");
+        const ok = await markIssueLedgerStep(it.ledgerId, it.action, it.nickname || "손님");
+        if (!ok) return; // 실패 안내는 markIssueLedgerStep 이 띄움
         window.dispatchEvent(new Event("ruru-admin-task-updated"));
         done();
       } else if (it.action === "resolve") {
