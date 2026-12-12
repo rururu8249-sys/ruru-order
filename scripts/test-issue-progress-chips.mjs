@@ -10,6 +10,7 @@ eq(t(issueProgressChips({ kind: "반품", method: "계좌이체", amount_final: 
   "done:회수 신청 12/3 | done:도착 12/9 | result:364,000원 보냄 12/11 · 토스뱅크 ****4686", "환불 끝");
 eq(t(issueProgressChips({ kind: "반품", method: "계좌이체", amount_final: 69000 }, "")), "next:69,000원 · 계좌 입력 전", "계좌 없음");
 eq(t(issueProgressChips({ kind: "반품", method: "계좌이체", amount_final: 69000, account_number: "46130204112708", account_holder: "홍채윤" }, "국민은행")), "next:69,000원 보내기 전 · 국민은행 46130204112708 홍채윤", "계좌 있음");
-eq(t(issueProgressChips({ kind: "반품", method: "계좌이체", amount_final: 69000 }, "", { pendingButton: true })), "", "버튼 있으면 주황 칩 없음");
+eq(t(issueProgressChips({ kind: "반품", method: "계좌이체", amount_final: 69000 }, "", { pendingButton: true })), "next:69,000원 · 계좌 입력 전", "버튼 있어도 남은 돈·계좌는 보임");
+eq(t(issueProgressChips({ kind: "반품", method: "없음" }, "", { pendingButton: true })), "", "버튼 있으면 「해결완료만 남음」은 숨김");
 eq(t(issueProgressChips({ kind: "반품", method: "계좌이체", amount_final: 69000, transferred_at: "2026-12-10T01:00:00Z" }, "")), "next:69,000원 보냄 · 해결완료만 남음", "보냈는데 해결 전");
 console.log(`✅ issue-progress-chips ${n}건 통과`);

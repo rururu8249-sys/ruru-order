@@ -165,10 +165,16 @@ export async function resolveIssueWithLedger(task: IssueTaskLike, opts?: { resol
     }
   }
   const primaryIncomplete = !!primary && !clean(primary.done_at) && clean(primary.stage) !== "완료" && clean(primary.stage) !== "거절·취소";
-  const confirmation = primary && clean(primary.id) && primaryIncomplete
-    ? `${clean(primary.method) || "처리 방법 미등록"} · ${Number(primary.amount_final).toLocaleString("ko-KR")}원\n\n실제 환불·교환 처리를 마쳤나요?\n확인하면 연결된 장부와 고객이슈를 완료로 기록합니다. 이 버튼은 송금·카드취소·포인트 지급·재발송을 실행하지 않습니다.`
-    : "이 고객이슈를 해결완료 처리할까요?\n고객이슈 상태만 변경하며 실제 환불·교환을 실행하지 않습니다.";
-  const ok = await showAdminConfirm(confirmation, { title: "처리완료 확인", confirmText: "처리 확인 후 완료", cancelText: "돌아가기", tone: "warning" });
+  // [2026-12-13 사장님 「문장 헷갈림」] 확인창은 «무엇을 끝냈는지» 한 줄로. 동작(장부 완료 → 이슈 해결) 무변경.
+  const m = clean(primary?.method);
+  const amt = Number(primary?.amount_final) || 0;
+  const q = !primaryIncomplete ? { body: "이 고객이슈를 끝낼까요?", ok: "해결완료" }
+    : m === "계좌이체" ? { body: `${amt.toLocaleString("ko-KR")}원 보냈나요?`, ok: "보냈어요 · 해결완료" }
+      : m === "카드취소" ? { body: "페이스터에서 카드 취소했나요?", ok: "취소했어요 · 해결완료" }
+        : m === "포인트" ? { body: `포인트 ${amt.toLocaleString("ko-KR")}원 지급했나요?`, ok: "지급했어요 · 해결완료" }
+          : m === "교환재발송" ? { body: "교환품 보냈나요?", ok: "보냈어요 · 해결완료" }
+            : { body: "이 고객이슈를 끝낼까요?", ok: "해결완료" };
+  const ok = await showAdminConfirm(`${q.body}\n\n돈·포인트·출고는 여기서 실행되지 않아요(끝났다고 기록만).`, { title: "해결완료", confirmText: q.ok, cancelText: "아직이요", tone: "info" });
   if (!ok) return false;
   if (primary && clean(primary.id) && primaryIncomplete) {
     try {

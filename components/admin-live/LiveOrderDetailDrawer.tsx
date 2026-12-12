@@ -1329,7 +1329,12 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
     customer_name: clean(orderForView.name), customer_phone: clean(orderForView.phone),
     order_lookup_code: orderCode, reason: splitIssueBody(String(task.body ?? "")).memo,
   } as LedgerDetail);
+  // [2026-12-13 실화면] 열 때 환불 기록을 두 번 읽어 2~3초 걸림 → 그동안 「여는 중…」(두 번 누름 방지)
+  const [openingIssueId, setOpeningIssueId] = useState("");
   const openExistingIssue = async (task: Record<string, unknown>) => {
+    if (openingIssueId) return;
+    setOpeningIssueId(String(task.id ?? "x"));
+    try {
     const orderCode = String((order as LiveOrder).orderNo || (order as Record<string, unknown>).order_lookup_code || "").trim();
     let item = synthIssueItem(task, orderCode);
     try {
@@ -1344,6 +1349,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
     } catch { /* 조회 실패 시 task 합성본으로 */ }
     setIssueProcessTask(task);
     setIssueProcessItem(item);
+    } finally { setOpeningIssueId(""); }
   };
 
   // 기록 지우기 — return_* 컬럼 null(기존) + [2026-10-22 사장님] 이 주문의 고객이슈 카드도 「삭제함」으로(되살릴 수 있음).
@@ -2218,7 +2224,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                           : <span className="rounded bg-warn-bg px-1.5 py-0.5 text-[12px] font-semibold text-warn-tx">미해결</span>}
                         {task?.created_at ? <span className="text-[12px] text-ink-mute">{mdOf(task.created_at)} 등록</span> : null}
                         {task ? (
-                          <button type="button" onClick={() => void openExistingIssue(task)} className="ml-auto h-8 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2">열기</button>
+                          <button type="button" disabled={!!openingIssueId} onClick={() => void openExistingIssue(task)} className="ml-auto h-9 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-60">{openingIssueId === String(task.id ?? "") ? "여는 중…" : "열기"}</button>
                         ) : null}
                       </div>
                       <div className="mt-2 space-y-1 text-[13px] leading-5">

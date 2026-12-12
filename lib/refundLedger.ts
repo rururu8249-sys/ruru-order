@@ -304,16 +304,16 @@ export function issueProgressChips(li: (LedgerSummaryInput & { return_requested_
     else { const last4 = s(li.account_last4); out.push({ tone: "result", text: `${won} 보냄 ${dd}`.trim() + (last4 ? ` · ${s(bankName) ? `${s(bankName)} ` : ""}****${last4}` : "") }); }
     return out;
   }
-  if (opts?.pendingButton) return out;
+  // [2026-12-13 실화면] 다음 단계 버튼이 있어도 «남은 일»(보낼 돈·계좌·교환품 출고)은 보여 준다 — 숨기면 계좌가 안 보였음. pendingButton 은 «해결완료만 남음»만 숨김.
   if (isExchange) {
     const opt = s(li.exchange_option);
     out.push({ tone: "next", text: `교환품 출고 전${opt ? ` · ${opt}` : ""}` });
   } else if (method === "카드취소") {
-    out.push({ tone: "next", text: "해결완료만 남음" });
+    if (!opts?.pendingButton) out.push({ tone: "next", text: "해결완료만 남음" });
   } else if (method === "포인트") {
     out.push({ tone: "next", text: amt > 0 ? `포인트 ${won} 지급 전` : "포인트 금액 입력 전" });
   } else if (method === "없음") {
-    out.push({ tone: "next", text: "해결완료만 남음" });
+    if (!opts?.pendingButton) out.push({ tone: "next", text: "해결완료만 남음" });
   } else {
     const acct = s(li.account_number);
     if (s(li.transferred_at)) out.push({ tone: "next", text: `${won} 보냄 · 해결완료만 남음` });
