@@ -19,7 +19,7 @@ import PickingPullModal from "./PickingPullModal";
 import { ISSUE_OPEN_EVENT, clearIssueOpenRequest, peekIssueOpenRequest, type IssueOpenRequest } from "@/lib/issueOpenRequest";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
 import IssueRegisterModal, { type IssueRegisterSubmit } from "./IssueRegisterModal";
-import { issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix, issueStepTrail } from "@/lib/refundLedger";
+import { issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix, issueStepTrail, issueProgressChips, type IssueChip } from "@/lib/refundLedger";
 
 // [2026-09-26] refund_ledger 목록 요약 행(대표 선택·표시용). 같은 주문에 여러 개면 pickPrimaryLedger 로 1개.
 type LedgerRow = {
@@ -367,6 +367,10 @@ export function IssueCard({
   // [2026-12-03 고객이슈 재설계 4단계] 다음 단계 버튼 — 대표 환불·교환 기록이 있고 진행 중일 때만.
   //   회수가 없는 환불(품절·주문 취소 사유)에는 안 보인다. 날짜·단계만 기록, 금액·포인트 무접촉.
   const nextStep: IssueStep | null = issueNextStep(task, ledgerInfo, { representative: !!isRepresentativeIssue, deleted });
+  // [2026-12-13] 「처리」 칸 = 칩(한 단계 회색 ✓ / 아직 안 한 일 주황 / 끝 초록). 다음 단계 버튼이 있으면 그 버튼이 «아직 안 한 일».
+  const chips: IssueChip[] = !isRefund || !ledgerInfo ? []
+    : isRepresentativeIssue ? issueProgressChips(ledgerInfo, bankDisplayName(clean(ledgerInfo?.bank)), { pendingButton: !!nextStep })
+      : (() => { const d = new Date(String(repIssueDate).includes("T") ? String(repIssueDate) : String(repIssueDate).replace(" ", "T")); const m = Number.isNaN(d.getTime()) ? "" : `${d.getMonth() + 1}/${d.getDate()} `; return [{ tone: "done" as const, text: `같은 주문 ${m}이슈에서 처리` }]; })();
   const issueTypes = getIssueTypes(task);
   const nickname = getNickname(task);
   const name = getName(task);
@@ -545,10 +549,16 @@ export function IssueCard({
             </div>
           ) : null}
           {/* 💳 상태 1줄 */}
-          {ledgerLine ? (
-            <div className="mt-0.5 flex min-w-0 items-start gap-1.5 text-[13px]">
+          {chips.length > 0 || nextStep ? (
+            <div className="mt-1 flex min-w-0 items-start gap-1.5 text-[13px]">
               <span className="shrink-0 text-ink-mute" aria-hidden>처리</span>
-              <span className="min-w-0 xl:truncate font-semibold text-ink" title={ledgerLine}>{String(ledgerLine).replace(/📦\s?/gu, "")}</span>
+              <span className="flex min-w-0 flex-wrap items-center gap-1" title={String(ledgerLine).replace(/📦\s?/gu, "")}>
+                {chips.map((c, i) => (
+                  <span key={i} className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${c.tone === "done" ? "bg-surface-2 text-ink-soft" : c.tone === "next" ? "bg-warn-bg text-warn-tx" : "bg-ok-bg text-ok-tx"}`}>
+                    {c.tone === "done" ? "✓ " : ""}{c.text}
+                  </span>
+                ))}
+              </span>
               {nextStep && onStep && ledgerInfo?.id ? (
                 <button type="button" onClick={(e) => { e.stopPropagation(); void onStep(task, String(ledgerInfo.id), nextStep); }} disabled={busy}
                   title="누르면 오늘 날짜로 기록돼요(날짜는 처리창 「정보 수정」에서 고칠 수 있어요)"
@@ -561,7 +571,7 @@ export function IssueCard({
               ) : null}
             </div>
           ) : null}
-          {!product && !extra && !memoShown && !ledgerLine ? <span className="font-bold text-ink-mute">내용 없음</span> : null}
+          {!product && !extra && !memoShown && chips.length === 0 && !nextStep ? <span className="font-bold text-ink-mute">내용 없음</span> : null}
         </div>
       </div>
 

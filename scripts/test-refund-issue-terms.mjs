@@ -412,13 +412,13 @@ ok2(buildKakaoCopy(kakaoBase).includes("\n"), "복사 텍스트에 줄바꿈 포
 
 // ── [③] listAmountParts — head/sub 두 줄(값은 listAmountLine 과 동일 공식) ──
 { const a = listAmountParts({ productSum: 79000, shippingFee: 4000, allLineSum: 79000, cardTotal: 0, isCard: false, matchedCount: 1, lineCount: 1 });
-  eq(a.head, "83,000원", "전부+배송비 head"); eq(a.sub, "상품 79,000 + 배송비 4,000", "전부+배송비 sub"); }
+  eq(a.head, "83,000원", "전부+배송비 head"); eq(a.sub, "배송비 4,000 포함", "전부+배송비 sub"); }
 { const a = listAmountParts({ productSum: 79000, shippingFee: 0, allLineSum: 79000, cardTotal: 0, isCard: false, matchedCount: 1, lineCount: 1 });
-  eq(a.head, "79,000원", "무료배송 head"); eq(a.sub, "무료배송", "무료배송 sub"); }
+  eq(a.head, "79,000원", "무료배송 head"); eq(a.sub, "", "무료배송 sub"); }
 { const a = listAmountParts({ productSum: 259000, shippingFee: 0, allLineSum: 1052980, cardTotal: 0, isCard: false, matchedCount: 1, lineCount: 4 });
-  eq(a.head, "259,000원", "부분 head"); eq(a.sub, "주문 4개 중 1개 · 총 결제 1,052,980원", "부분 sub"); }
+  eq(a.head, "259,000원", "부분 head"); eq(a.sub, "주문 4개 중 1개", "부분 sub"); }
 { const a = listAmountParts({ productSum: 255000, shippingFee: 0, allLineSum: 255000, cardTotal: 272850, isCard: true, matchedCount: 1, lineCount: 4 });
-  eq(a.head, "255,000원", "카드 head"); eq(a.sub, "주문 4개 중 1개 · 총 결제 272,850원", "카드 sub(총결제=카드총액)"); }
+  eq(a.head, "255,000원", "카드 head"); eq(a.sub, "주문 4개 중 1개", "카드 부분 sub"); }
 
 // ── [③] dateShortLabel — 올해 M/D(요일) · 다른 해 YYYY.M/D(요일) · 빈값 "" ──
 const nowFixed = new Date("2026-06-15T00:00:00");

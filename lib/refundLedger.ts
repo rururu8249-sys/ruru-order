@@ -276,6 +276,54 @@ export function issueStepTrail(l: { return_requested_on?: unknown; return_receiv
   return parts.map(([k, v]) => { const d = dateShortKo(v); return d ? `${k} ${d}` : ""; }).filter(Boolean).join(" · ");
 }
 
+/** [2026-12-13 사장님 「반납했지만 아직 출고 안 한 것 표시·문장 헷갈림」] 목록 「처리」 칸을 칩으로.
+ *  done = 한 단계(회색 ✓) / next = 아직 안 한 일(주황) / result = 끝난 결과(초록). 표시 전용 — 계산·저장 무관.
+ *  pendingButton=true 면(다음 단계 버튼이 따로 있으면) next 칩은 만들지 않는다(버튼과 중복). */
+export type IssueChip = { tone: "done" | "next" | "result"; text: string };
+export function issueProgressChips(li: (LedgerSummaryInput & { return_requested_on?: unknown; return_received_on?: unknown; vendor_returned_on?: unknown; card_cancel_requested_on?: unknown; card_cancel_done_on?: unknown; transferred_at?: unknown }) | null | undefined, bankName: string, opts?: { pendingButton?: boolean }): IssueChip[] {
+  if (!li) return [];
+  const s = (v: unknown) => String(v ?? "").trim();
+  const md = (v: unknown) => { const d = ymdToDate(v); return d ? `${d.getMonth() + 1}/${d.getDate()}` : ""; };
+  const mdAt = (v: unknown) => { const raw = s(v); if (!raw) return ""; const d = new Date(raw.includes("T") ? raw : raw.replace(" ", "T")); return Number.isNaN(d.getTime()) ? "" : `${d.getMonth() + 1}/${d.getDate()}`; };
+  const out: IssueChip[] = [];
+  const steps: Array<[string, unknown]> = [["회수 신청", li.return_requested_on], ["도착", li.return_received_on], ["업체 반납", li.vendor_returned_on], ["카드취소 요청", li.card_cancel_requested_on], ["카드취소 확인", li.card_cancel_done_on]];
+  for (const [k, v] of steps) { const d = md(v); if (d) out.push({ tone: "done", text: `${k} ${d}` }); }
+  const stage = s(li.stage);
+  const completed = !!s(li.done_at) || stage === "완료" || stage === "거절·취소";
+  const isExchange = s(li.kind) === "교환" || s(li.kind) === "재발송";
+  const method = s(li.method);
+  const amt = Math.round(Number(li.amount_final)) || 0;
+  const won = `${amt.toLocaleString("ko-KR")}원`;
+  const dd = mdAt(li.done_at);
+  if (completed) {
+    if (stage === "거절·취소") out.push({ tone: "result", text: "종료" });
+    else if (isExchange) out.push({ tone: "result", text: `재발송 ${dd}`.trim() });
+    else if (method === "없음") out.push({ tone: "result", text: "환불 없이 종료" });
+    else if (method === "카드취소") out.push({ tone: "result", text: `카드취소 끝 ${dd}`.trim() });
+    else if (method === "포인트") out.push({ tone: "result", text: `포인트 ${won} 지급 ${dd}`.trim() });
+    else { const last4 = s(li.account_last4); out.push({ tone: "result", text: `${won} 보냄 ${dd}`.trim() + (last4 ? ` · ${s(bankName) ? `${s(bankName)} ` : ""}****${last4}` : "") }); }
+    return out;
+  }
+  if (opts?.pendingButton) return out;
+  if (isExchange) {
+    const opt = s(li.exchange_option);
+    out.push({ tone: "next", text: `교환품 출고 전${opt ? ` · ${opt}` : ""}` });
+  } else if (method === "카드취소") {
+    out.push({ tone: "next", text: "해결완료만 남음" });
+  } else if (method === "포인트") {
+    out.push({ tone: "next", text: amt > 0 ? `포인트 ${won} 지급 전` : "포인트 금액 입력 전" });
+  } else if (method === "없음") {
+    out.push({ tone: "next", text: "해결완료만 남음" });
+  } else {
+    const acct = s(li.account_number);
+    if (s(li.transferred_at)) out.push({ tone: "next", text: `${won} 보냄 · 해결완료만 남음` });
+    else if (amt <= 0) out.push({ tone: "next", text: "환불 금액 입력 전" });
+    else if (!acct) out.push({ tone: "next", text: `${won} · 계좌 입력 전` });
+    else out.push({ tone: "next", text: `${won} 보내기 전 · ${[s(bankName), acct, isExcludedHolder(li.account_holder) ? "예금주 확인" : s(li.account_holder)].filter(Boolean).join(" ")}` });
+  }
+  return out;
+}
+
 export function returnStagePrefix(requestedOn: unknown, receivedOn: unknown): string {
   const recv = dateShortKo(receivedOn);
   if (recv) return `📦 도착 ${recv}`;
@@ -317,15 +365,15 @@ export function listAmountParts(o: {
   productSum: number; shippingFee: number; allLineSum: number; cardTotal: number;
   isCard: boolean; matchedCount: number; lineCount: number; orderCode?: string;
 }): { head: string; sub: string } {
+  // [2026-12-13 사장님 「문장 헷갈림」] 아래 줄은 꼭 필요한 한 가지만: 배송비 포함 / 주문 N개 중 M개 / 카드 결제액. 무료배송은 안 씀.
   const w = (n: number) => `${Math.round(Number(n) || 0).toLocaleString("ko-KR")}원`;
-  const c = (n: number) => Math.round(Number(n) || 0).toLocaleString("ko-KR");
   const prod = Math.round(Number(o.productSum) || 0);
   const ship = Math.max(0, Math.round(Number(o.shippingFee) || 0));
   const isFull = o.matchedCount === o.lineCount && o.lineCount > 0;
-  const orderTotal = o.isCard ? (Math.round(Number(o.cardTotal) || 0) || Math.round(Number(o.allLineSum) || 0)) : (Math.round(Number(o.allLineSum) || 0) + ship);
-  if (isFull && ship > 0 && !o.isCard) return { head: w(prod + ship), sub: `상품 ${c(prod)} + 배송비 ${c(ship)}` };
-  if (isFull && ship === 0 && !o.isCard) return { head: w(prod), sub: `무료배송` };
-  return { head: w(prod), sub: `주문 ${o.lineCount}개 중 ${o.matchedCount}개 · 총 결제 ${w(orderTotal)}` };
+  if (!isFull) return { head: w(prod), sub: `주문 ${o.lineCount}개 중 ${o.matchedCount}개` };
+  if (o.isCard) return { head: w(prod), sub: `카드 결제 ${w(Math.round(Number(o.cardTotal) || 0) || Math.round(Number(o.allLineSum) || 0))}` };
+  if (ship > 0) return { head: w(prod + ship), sub: `배송비 ${ship.toLocaleString("ko-KR")} 포함` };
+  return { head: w(prod), sub: "" };
 }
 
 // [③ 2026-09-27] 목록 등록일 짧게 — 올해면 M/D(요일), 다른 해면 YYYY.M/D(요일). 유효하지 않으면 "".

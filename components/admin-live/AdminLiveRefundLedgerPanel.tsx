@@ -492,6 +492,28 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
     </div>
   );
 
+  // [2026-12-13 사장님 「환불 등록할 때 계좌 입력」] 등록 창(환불·무통장)에 계좌 칸만 — 비워도 등록됨. 저장은 같은 doPatch(bank·account_number·account_holder).
+  const accountQuick = createMode && !isExchange && !isCardOrder && method === "계좌이체" ? (
+    <div className="mb-4">
+      <div className={SUB_LABEL}>환불 계좌 (선택)</div>
+      <textarea value={paste} onChange={(e) => applyPaste(e.target.value)} onPaste={(e) => { e.preventDefault(); applyPaste(e.clipboardData.getData("text")); }} rows={2} aria-label="계좌 정보 붙여넣기" placeholder="손님이 보낸 계좌를 그대로 붙여넣기 (예: 국민 46130204112708 홍채윤)" className="w-full resize-none rounded-lg border border-dashed border-line bg-surface-2 p-2.5 text-[16px] leading-6 text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink" />
+      <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-[132px_1fr_112px]">
+        <label className="grid gap-1 text-[12px] font-semibold text-ink-mute">은행
+          <select value={BANK_OPTIONS.includes(bank as typeof BANK_OPTIONS[number]) ? bank : (bank ? "기타" : "")} onChange={(e) => setBank(e.target.value === "기타" ? "" : e.target.value)} className={INPUT}>
+            <option value="">선택</option>
+            {BANK_OPTIONS.map((b) => <option key={b} value={b}>{bankDisplayName(b)}</option>)}
+          </select>
+        </label>
+        <label className="grid gap-1 text-[12px] font-semibold text-ink-mute">계좌번호
+          <input value={account} onChange={(e) => setAccount(e.target.value.replace(/[^0-9]/g, ""))} placeholder="숫자만" inputMode="numeric" className={`min-w-0 tabular-nums ${INPUT}`} />
+        </label>
+        <label className="grid gap-1 text-[12px] font-semibold text-ink-mute">예금주
+          <input value={holder} onChange={(e) => setHolder(e.target.value)} placeholder="이름" className={`min-w-0 ${INPUT}`} />
+        </label>
+      </div>
+    </div>
+  ) : null;
+
   return (
     <div className="fixed inset-0 z-[120] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4" onClick={onClose}>
       <div className="flex h-[min(92vh,880px)] w-full max-w-[600px] flex-col overflow-hidden rounded-t-xl bg-surface sm:rounded-xl" style={{ boxShadow: "0 8px 24px rgba(0,0,0,.08)" }} onClick={(e) => e.stopPropagation()}>
@@ -785,7 +807,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
           ) : null}
 
           {/* [2026-12-03] 등록할 땐 금액·방법·계좌를 숨긴다(환불 처리 때 같은 창 「정보 수정」에서). 계산·저장 로직은 그대로 — 손대지 않고 등록한 것과 같음 */}
-          {!isExchange && createMode ? null : !isExchange ? (
+          {!isExchange && createMode ? accountQuick : !isExchange ? (
             <>
               <div className="mb-4">
                 <div className={SUB_LABEL}>환불 금액</div>
