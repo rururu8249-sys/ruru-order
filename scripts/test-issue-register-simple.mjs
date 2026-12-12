@@ -16,7 +16,7 @@ assert.match(panel, /const okLedger = await doPatch\(\{ admin_task_id: created\.
 const reg = fs.readFileSync('components/admin-live/IssueRegisterModal.tsx', 'utf8');
 assert.ok(!/chatgpt\.com/.test(reg), 'ChatGPT 상자 삭제');
 assert.ok(!/우선순위:/.test(reg), '우선순위 칸 삭제');
-assert.match(reg, /const reasonLabelsFor = \(mode: "refund" \| "exchange"\) => ISSUE_MEMO_PRESETS\[mode\]/, '[2026-12-10] 등록 창도 처리창과 같은 칩');
+assert.match(reg, /const reasonLabelsFor = \(mode: "refund" \| "exchange" \| "etc"\) => ISSUE_MEMO_PRESETS\[mode\]/, '[2026-12-10] 등록 창도 처리창과 같은 칩');
 const presets = fs.readFileSync('lib/refundLedger.ts', 'utf8');
 assert.match(presets, /label: "불량·오배송", memo: "상품불량 환불", reason: "상품문제"/, '불량·오배송 = 반품비 0 판정 그대로(메모 첫머리 예전 그대로)');
 console.log('test-issue-register-simple OK');

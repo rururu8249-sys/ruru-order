@@ -7,6 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { showAdminToast } from "@/lib/adminToast";
+import IssueProgressChips from "./IssueProgressChips";
 import { ISSUE_STEP_LABEL, issueVendorReturn, isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, type IssueStep } from "@/lib/issueActions";
 import { splitIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
@@ -552,17 +553,11 @@ export function IssueCard({
           {chips.length > 0 || nextStep ? (
             <div className="mt-1 flex min-w-0 items-start gap-1.5 text-[13px]">
               <span className="shrink-0 text-ink-mute" aria-hidden>처리</span>
-              <span className="flex min-w-0 flex-wrap items-center gap-1" title={String(ledgerLine).replace(/📦\s?/gu, "")}>
-                {chips.map((c, i) => (
-                  <span key={i} className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${c.tone === "done" ? "bg-surface-2 text-ink-soft" : c.tone === "next" ? "bg-warn-bg text-warn-tx" : "bg-ok-bg text-ok-tx"}`}>
-                    {c.tone === "done" ? "✓ " : ""}{c.text}
-                  </span>
-                ))}
-              </span>
+              <span className="min-w-0" title={String(ledgerLine).replace(/📦\s?/gu, "")}><IssueProgressChips chips={chips} /></span>
               {nextStep && onStep && ledgerInfo?.id ? (
                 <button type="button" onClick={(e) => { e.stopPropagation(); void onStep(task, String(ledgerInfo.id), nextStep); }} disabled={busy}
                   title="누르면 오늘 날짜로 기록돼요(날짜는 처리창 「정보 수정」에서 고칠 수 있어요)"
-                  className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-ink bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
+                  className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-warn-tx bg-warn-bg px-2.5 text-[12px] font-bold text-warn-tx hover:opacity-90 disabled:opacity-50">
                   {ISSUE_STEP_LABEL[nextStep]}
                 </button>
               ) : null}
@@ -622,7 +617,8 @@ export function IssueCard({
         ) : (
           <>
             {/* [11-26 리뉴얼] 「열기」 버튼 삭제 — 줄 아무 데나 누르면 열린다(같은 onProcess). 버튼 = 출고 넘기기(있을 때) + 해결완료 */}
-            {onPull ? (
+            {/* [2026-12-13] 주문 옮기기 = 다시 보낼 물건이 있는 교환·기타만(환불·해결완료엔 필요 없음). 빈 자리는 남겨 줄 맞춤 */}
+            {onPull && !done && !issueTypes.includes("refund") && !issueTypes.includes("return") ? (
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onPull(task); }}
@@ -632,7 +628,7 @@ export function IssueCard({
               >
                 주문 옮기기
               </button>
-            ) : null}
+            ) : onPull ? <span className="hidden w-[76px] shrink-0 xl:block" aria-hidden /> : null}
             {done ? (
               <button
                 type="button"
@@ -1802,6 +1798,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
           issueBodyMemo={processTask ? getFullMemo(processTask) : ""}
           extraInitial={processTask ? (((processTask.raw_payload as Record<string, unknown> | null)?.extra_items as IssueExtraItem[]) || []) : []}
           vendorReturnInitial={processTask ? issueVendorReturn(processTask) : undefined}
+          stepTask={processTask as unknown as Record<string, unknown> | null}
           onSaveIssue={processTask ? async ({ issueType, memo, items, extraItems, vendorReturn }) => {
             const key = issueKindTaskType(issueType);
             return patchIssueFields(processTask, key, memo, items, extraItems, vendorReturn);

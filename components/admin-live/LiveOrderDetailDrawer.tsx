@@ -21,7 +21,8 @@ import { resolveOrderItemPhoto } from "@/lib/orderItemPhoto";
 import AdminLiveCustomerBlockReasonModal from "./AdminLiveCustomerBlockReasonModal";
 import { requestAdminCustomerBlock } from "@/lib/adminCustomerBlock";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
-import { issueKindTaskType, pickPrimaryLedger, ledgerSummaryLine, returnStagePrefix, issueStepTrail } from "@/lib/refundLedger";
+import { issueKindTaskType, pickPrimaryLedger, issueProgressChips } from "@/lib/refundLedger";
+import IssueProgressChips from "./IssueProgressChips";
 import { bankDisplayName } from "@/lib/parseBankAccount";
 import { splitIssueBody, fieldFromIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
@@ -1350,7 +1351,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
   const handleClearReturn = async () => {
     if (returnSaving) return;
     const latestTaskId = String((issueLatest?.task as Record<string, unknown> | null)?.id ?? "").trim();
-    if (!(await showAdminConfirm("반품/교환 기록을 지울까요?\n\n고객이슈 탭의 이 이슈도 「삭제함」으로 옮겨져요(되살릴 수 있어요).\n이미 회수된 포인트는 되돌리지 않습니다."))) return;
+    if (!(await showAdminConfirm("이 고객이슈를 삭제할까요?\n\n고객이슈 탭 「삭제함」으로 옮겨져요(되살릴 수 있어요).\n회수한 포인트는 그대로예요.", { title: "이슈 삭제", confirmText: "삭제", cancelText: "그만두기", tone: "warning" }))) return;
     const rowIds = items.map((item) => Number(item.id)).filter((id) => Number.isFinite(id) && id > 0);
     if (rowIds.length === 0 && !latestTaskId) return;
     setReturnSaving(true);
@@ -1361,7 +1362,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
           .update({ return_status: null, return_reason: null, return_amount: null, return_updated_at: null })
           .in("id", rowIds);
         if (error) {
-          showAdminToast("기록 지우기 실패\n\n" + error.message, "error");
+          showAdminToast("이슈 삭제 실패\n\n" + error.message, "error");
           return;
         }
       }
@@ -1374,7 +1375,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
           if (res.ok && payload?.ok) window.dispatchEvent(new Event("ruru-admin-task-updated"));
         } catch { issueNote = " (고객이슈 카드는 못 옮겼어요 — 고객이슈 탭에서 삭제해 주세요)"; }
       }
-      showAdminToast("반품/교환 기록을 지웠습니다." + issueNote, "success");
+      showAdminToast("이슈를 삭제했어요." + issueNote, "success");
       setFindTaskTick((v) => v + 1);
       await onAfterStatusChange?.();
     } finally {
@@ -1400,22 +1401,22 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
       // 2) preview 로 돌려줄 포인트 확인(아무것도 안 바뀜)
       const pv = await fetch("/api/admin-live/order-return/undo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ taskId, preview: true }) });
       const pvp = await pv.json().catch(() => null);
-      if (!pv.ok || !pvp?.ok) { showAdminToast("반품 취소 실패: " + (pvp?.message || `오류 ${pv.status}`), "error"); return; }
+      if (!pv.ok || !pvp?.ok) { showAdminToast("등록 취소 실패: " + (pvp?.message || `오류 ${pv.status}`), "error"); return; }
       const refund = Number(pvp.willRefund || 0);
       const ok = await showAdminConfirm(
         `이 주문의 반품을 없던 일로 되돌릴까요?` + (refund > 0 ? `\n회수했던 포인트 ${refund.toLocaleString("ko-KR")}원이 손님께 돌아갑니다.` : `\n(돌려줄 포인트는 없어요.)`),
-        { title: "반품 취소", confirmText: "반품 취소", cancelText: "그만두기", tone: "warning" },
+        { title: "등록 취소", confirmText: "등록 취소", cancelText: "그만두기", tone: "warning" },
       );
       if (!ok) return;
       // 3) 실제 되돌림(포인트 반환 + 반품기록 정리 + 이슈 삭제함 이동) — 기존 함수 그대로
       const res = await fetch("/api/admin-live/order-return/undo", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ taskId }) });
       const rp = await res.json().catch(() => null);
-      if (!res.ok || !rp?.ok) { showAdminToast("반품 취소 실패: " + (rp?.message || `오류 ${res.status}`), "error"); return; }
+      if (!res.ok || !rp?.ok) { showAdminToast("등록 취소 실패: " + (rp?.message || `오류 ${res.status}`), "error"); return; }
       showAdminToast(String(rp.message || "반품을 취소했습니다."), "success");
       window.dispatchEvent(new Event("ruru-admin-task-updated"));
       await onAfterStatusChange?.();
     } catch (e) {
-      showAdminToast("반품 취소 실패: " + (e instanceof Error ? e.message : "네트워크 오류"), "error");
+      showAdminToast("등록 취소 실패: " + (e instanceof Error ? e.message : "네트워크 오류"), "error");
     } finally {
       setReturnSaving(false);
     }
@@ -2205,7 +2206,8 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                   const ledger = representative ? primary : null;
                   const nextStep = task ? issueNextStep(task, ledger, { representative }) : null;
                   const transferText = task ? issueTransferText(task, ledger, { representative, nickname: who, name: clean(orderForView.name), products: target || clean(task.related_product) }) : "";
-                  const ledgerLine = ledger ? [issueStepTrail(ledger) || returnStagePrefix(ledger.return_requested_on, ledger.return_received_on), ledgerSummaryLine(ledger as never, bankDisplayName(clean(ledger.bank)))].filter(Boolean).join(" · ").replace(/📦\s?/gu, "") : "";
+                  // [2026-12-13] 처리 = 고객이슈 목록과 같은 칩(회색 한 단계 / 주황 아직 안 한 일 / 초록 끝). 다음 단계 버튼이 있으면 그게 «아직 안 한 일».
+                  const chips = ledger ? issueProgressChips(ledger as never, bankDisplayName(clean(ledger.bank)), { pendingButton: !resolved && !!nextStep }) : [];
                   const isLatestReturn = !task || String(task.id ?? "") === latestId;
                   return (
                     <div key={String(task?.id ?? `r${idx}`)} className={`rounded-xl border border-line p-3 ${resolved ? "bg-surface-2" : "bg-surface"}`}>
@@ -2223,7 +2225,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                         {task && !hideTarget ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">상품</span><span className="min-w-0 whitespace-pre-wrap text-ink">{target || "상품 지정 없음"}</span></div> : null}
                         {add ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">추가</span><span className="min-w-0 whitespace-pre-wrap text-ink">{add}</span></div> : null}
                         <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">메모</span><span className="min-w-0 whitespace-pre-wrap text-ink">{memo || "없음"}</span></div>
-                        {ledgerLine ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">처리</span><span className="min-w-0 whitespace-pre-wrap font-semibold text-ink">{ledgerLine}</span></div> : null}
+                        {chips.length > 0 ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">처리</span><IssueProgressChips chips={chips} /></div> : null}
                       </div>
                       {task ? (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
@@ -2231,7 +2233,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                             <button type="button" disabled={issueBusy}
                               onClick={async () => { setIssueBusy(true); try { if (await markIssueLedgerStep(String(ledger.id), nextStep, who)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
                               title="누르면 오늘 날짜로 기록돼요(날짜는 「열기」 › 「정보 수정」에서 고칠 수 있어요)"
-                              className="h-9 rounded-lg border border-ink bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">
+                              className="h-9 rounded-lg border border-warn-tx bg-warn-bg px-2.5 text-[12px] font-bold text-warn-tx hover:opacity-90 disabled:opacity-50">
                               {ISSUE_STEP_LABEL[nextStep]}
                             </button>
                           ) : null}
@@ -2239,7 +2241,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                             <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }}
                               title={transferText} className="h-9 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
                           ) : null}
-                          {!resolved && !isCanceled && items.length > 0 ? (
+                          {!resolved && !isCanceled && items.length > 0 && !typeText.includes("환불") ? (
                             <button type="button" disabled={issueBusy} onClick={() => setIssuePullTask(task)}
                               title="이 이슈 상품을 다른 방송·날짜 주문서로 옮겨 그때 같이 챙겨 보내기(주문·금액 무변경)"
                               className="h-9 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">주문 옮기기</button>
@@ -2252,14 +2254,14 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                           ) : (
                             <button type="button" disabled={issueBusy}
                               onClick={async () => { setIssueBusy(true); try { if (await resolveIssueWithLedger(task, { resolvedNote: "주문상세에서 해결완료 처리" })) await afterIssueChange(); } finally { setIssueBusy(false); } }}
-                              className="ml-auto h-9 rounded-lg bg-ink px-3.5 text-[12px] font-semibold text-white hover:opacity-90 disabled:opacity-50">{issueBusy ? "처리중…" : "해결완료"}</button>
+                              className={`ml-auto h-9 rounded-lg px-3.5 text-[12px] font-semibold disabled:opacity-50 ${nextStep ? "border border-line bg-surface text-ok-tx hover:bg-surface-2" : "bg-ink text-white hover:opacity-90"}`}>{issueBusy ? "처리중…" : "해결완료"}</button>
                           )}
                         </div>
                       ) : null}
                       {isLatestReturn && ((order as any).returnStatus || latestId) ? (
                         <div className="mt-2 flex items-center justify-end gap-3">
-                          <button type="button" disabled={returnSaving} onClick={() => void handleClearReturn()} title="기록만 지웁니다 — 정산·입금·재고 숫자는 바뀌지 않아요." className="text-[12px] text-ink-mute hover:text-ink disabled:opacity-50">기록 지우기</button>
-                          {issueLatest?.isResolved ? null : <button type="button" disabled={returnSaving} onClick={() => handleUndoReturn()} title="반품을 되돌려요(회수한 포인트 돌려줌)" className="text-[12px] text-ink-mute hover:text-ink disabled:opacity-50">반품 취소</button>}
+                          <button type="button" disabled={returnSaving} onClick={() => void handleClearReturn()} title="이슈를 삭제함으로 옮겨요(되살릴 수 있음) — 포인트·정산·입금·재고는 그대로" className="min-h-9 text-[12px] text-ink-mute hover:text-ink disabled:opacity-50">이슈 삭제</button>
+                          {issueLatest?.isResolved ? null : <button type="button" disabled={returnSaving} onClick={() => handleUndoReturn()} title="잘못 등록했을 때 — 이슈 삭제 + 회수한 적립 포인트를 손님에게 돌려줘요" className="min-h-9 text-[12px] text-ink-mute hover:text-ink disabled:opacity-50">등록 취소(포인트 되돌림)</button>}
                         </div>
                       ) : null}
                     </div>
@@ -2360,20 +2362,22 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
       </div>
 
       {/* [2026-11-26 VER3 시안 AdminOrderDetail] 아래 고정 줄 — 복사·쪽지·위험 작업(⋯ = 맨 아래로)·고객이슈 등록(주버튼). 핸들러 그대로 */}
-      <footer className="flex shrink-0 flex-wrap items-center gap-2 border-t border-line px-4 py-3">
+      {/* [2026-12-13] 두 줄로 고정 — 예전엔 버튼이 넘쳐 「고객이슈 등록」만 혼자 아랫줄 오른쪽에 떨어졌음. 1줄 복사·기록, 2줄 고객이슈 등록(가로 꽉) */}
+      <footer className="shrink-0 space-y-2 border-t border-line px-4 py-3">
+        <div className="flex items-center gap-2">
             <button
               type="button"
               title="상품·옵션·수량만 복사"
               onClick={() => { void navigator.clipboard.writeText(buildOrderItemsCopyText(orderForView)).then(() => showAdminToast("주문내용이 복사됐어요.", "success"), () => showAdminToast("복사에 실패했어요. 다시 눌러 주세요.", "error")); }}
-              className="h-11 shrink-0 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-surface-2"
+              className="h-11 min-w-0 flex-1 whitespace-nowrap rounded-[10px] border border-line bg-surface px-2 text-[13px] font-semibold text-ink hover:bg-surface-2"
             >
-              주문내용 복사
+              내용 복사
             </button>
             <button
               type="button"
               title="주소·금액·입금 안내까지 복사"
               onClick={() => void copyCustomerOrderSummary()}
-              className="h-11 shrink-0 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-surface-2"
+              className="h-11 min-w-0 flex-1 whitespace-nowrap rounded-[10px] border border-line bg-surface px-2 text-[13px] font-semibold text-ink hover:bg-surface-2"
             >
               상세 복사
             </button>
@@ -2384,7 +2388,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                 aria-label="결제요청 쪽지 보내기"
                 disabled={payRequestSending}
                 onClick={() => void sendPaymentRequest()}
-                className="h-11 shrink-0 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-35"
+                className="h-11 min-w-0 flex-1 whitespace-nowrap rounded-[10px] border border-line bg-surface px-2 text-[13px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-35"
               >
                 쪽지
               </button>
@@ -2393,7 +2397,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
               type="button"
               title="이 손님 유튜브 채팅 기록 보기"
               onClick={() => openChatLog(clean(orderForView.nickname), orderForView.broadcastId, orderForView.kakao_id, orderForView.phone)}
-              className="h-11 shrink-0 rounded-[10px] border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-surface-2"
+              className="h-11 min-w-0 flex-1 whitespace-nowrap rounded-[10px] border border-line bg-surface px-2 text-[13px] font-semibold text-ink hover:bg-surface-2"
             >
               채팅 기록
             </button>
@@ -2406,10 +2410,11 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
         >
           ⋯
         </button>
+        </div>
         <button
           type="button"
           onClick={() => void openIssueRegister()}
-          className="ml-auto h-11 shrink-0 rounded-[10px] bg-ink px-4 text-[14px] font-bold text-white hover:opacity-90"
+          className="h-11 w-full rounded-[10px] bg-ink px-4 text-[14px] font-bold text-white hover:opacity-90"
         >
           고객이슈 등록
         </button>
@@ -2471,6 +2476,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
           issueBodyMemo={splitIssueBody(String(issueProcessTask.body ?? "")).memo}
           extraInitial={((issueProcessTask.raw_payload as Record<string, unknown> | null)?.extra_items as IssueExtraItem[]) || []}
           vendorReturnInitial={issueVendorReturn(issueProcessTask)}
+          stepTask={issueProcessTask as unknown as Record<string, unknown>}
           onSaveIssue={async ({ issueType, memo, items, extraItems, vendorReturn }) => {
             const issueTypeKey = issueKindTaskType(issueType);
             const r = await patchIssueTask(issueProcessTask, { issueTypeKey, memo, items, extraItems, vendorReturn });

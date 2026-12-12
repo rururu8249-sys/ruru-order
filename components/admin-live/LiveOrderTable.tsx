@@ -348,10 +348,13 @@ function subscribeBadge(order: LiveOrder) {
 
 function returnBadge(order: LiveOrder) {
   // 반품/교환 기록 배지 (기록 전용 표시 — 정산/입금/상태 판정 무관)
-  const s = String(order.returnStatus || "").trim();
-  if (!s) return null;
+  const raw = String(order.returnStatus || "").trim();
+  if (!raw) return null;
+  // [2026-12-13] 고객이슈와 같은 이름·색: 「반품(환불)」→환불(빨강) · 「반품(교환)」→교환(주황) · 그 밖 회색
+  const s = raw.replace("반품(환불)", "환불").replace("반품(교환)", "교환");
+  const tone = s.includes("환불") || s.includes("반품") ? "border-danger-tx bg-danger-bg text-danger-tx" : s.includes("교환") ? "border-warn-tx bg-warn-bg text-warn-tx" : "border-line bg-surface-2 text-ink-soft";
   return (
-    <span className="inline-flex shrink-0 items-center rounded-full border border-warn-tx bg-warn-bg px-2 py-0.5 text-[11px] font-black text-warn-tx" title={order.returnReason || undefined}>
+    <span className={`inline-flex shrink-0 items-center rounded-full border px-2 py-0.5 text-[12px] font-semibold ${tone}`} title={order.returnReason || undefined}>
       {s}
     </span>
   );

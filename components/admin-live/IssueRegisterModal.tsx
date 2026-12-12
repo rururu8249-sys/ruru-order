@@ -11,7 +11,7 @@ import type { IssueExtraItem } from "@/lib/issueTaskPatch";
 import { ISSUE_MEMO_PRESETS } from "@/lib/refundLedger";
 
 // [2026-12-10] 사유 칩 = 주문상세 처리창과 같은 목록(lib/refundLedger ISSUE_MEMO_PRESETS) — 「기타」는 「직접입력」으로 보임.
-const reasonLabelsFor = (mode: "refund" | "exchange") => ISSUE_MEMO_PRESETS[mode].map((p) => (p.label === "기타" ? "직접입력" : p.label));
+const reasonLabelsFor = (mode: "refund" | "exchange" | "etc") => ISSUE_MEMO_PRESETS[mode].map((p) => (p.label === "기타" ? "직접입력" : p.label));
 
 export type CustomerIssueCustomerOption = { key: string; nickname: string; name: string; phone: string };
 
@@ -90,7 +90,7 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
   const submit = () => {
     // 탭 저장(admin-tasks)은 taskTypes[0] 을 task_type 으로 씀 → 기타=general, 나머지는 mode 그대로.
     const taskTypes = [mode === "etc" ? "general" : mode];
-    const preset = mode !== "etc" && reason && reason !== "직접입력" ? ISSUE_MEMO_PRESETS[mode].find((p) => p.label === reason)?.memo || "" : "";
+    const preset = reason && reason !== "직접입력" ? ISSUE_MEMO_PRESETS[mode].find((p) => p.label === reason)?.memo || "" : "";
     const body = cleanMultiline(memo);
     void onSubmit({ nickname: clean(nickname), name: clean(name), phone: clean(phone), taskTypes, priority, memo: preset ? (body ? `${preset} · ${body}` : preset) : body, mode, extraItems: mode === "etc" ? extra : undefined });
   };
@@ -153,9 +153,9 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
               </div>
             </div>
 
-            {mode !== "etc" ? (
+            {reasonLabelsFor(mode).length > 0 ? (
               <div className="mt-3">
-                <div className="mb-2 text-xs font-black text-ink-soft">사유</div>
+                <div className="mb-2 text-xs font-black text-ink-soft">{mode === "etc" ? "무슨 일인가요?" : "사유"}</div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {reasonLabelsFor(mode).map((r) => (
                     <button key={r} type="button" aria-pressed={reason === r} onClick={() => setReason(reason === r ? "" : r)}

@@ -7,7 +7,8 @@ assert.equal(transferCopyText('신한은행', '91304888454', '입니다', 5000),
 assert.equal(transferCopyText('', '123', '', 0), '123');
 // [2026-10-25] 자주 쓰는 내용 + 사유 → «사유» 칩 한 줄. 환불·교환 칩은 모두 사유(반품비 판정)를 갖고, 출고는 사유 없음, 기타는 칩 없음.
 for (const k of ['refund', 'exchange', 'ship']) assert.ok(ISSUE_MEMO_PRESETS[k].length >= 3, k);
-assert.equal(ISSUE_MEMO_PRESETS.etc.length, 0, '기타는 사유 칩 없음');
+assert.deepEqual(ISSUE_MEMO_PRESETS.etc.map((p) => p.label), ['누락 상품 출고', '늦은 입금 출고', '반품 오면 출고', '기타'], '기타 = 나중에 보낼 것 칩(2026-12-13)');
+assert.ok(ISSUE_MEMO_PRESETS.etc.every((p) => !p.reason), '기타 칩은 반품비 사유 안 건드림');
 for (const k of ['refund', 'exchange']) assert.ok(ISSUE_MEMO_PRESETS[k].every((p) => ['단순변심', '상품문제', '기타'].includes(p.reason)), `${k} 칩은 사유도 맞춤`);
 assert.ok(ISSUE_MEMO_PRESETS.ship.every((p) => !p.reason), '출고 칩 = 사유 없음');
 for (const k of ['refund', 'exchange', 'ship']) { const labels = ISSUE_MEMO_PRESETS[k].map((p) => p.label); assert.equal(new Set(labels).size, labels.length, `${k} 칩 이름 중복 없음`); }

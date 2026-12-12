@@ -8,6 +8,8 @@ import { useEffect, useRef, useState } from "react";
 import { showAdminToast } from "@/lib/adminToast";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
 import IssueExtraItems from "./IssueExtraItems";
+import IssueProgressChips from "./IssueProgressChips";
+import { ISSUE_STEP_LABEL, issueNextStep, markIssueLedgerStep } from "@/lib/issueActions";
 import LiveOrderRegisteredProductPicker from "./LiveOrderRegisteredProductPicker";
 import { parseBankAccount, bankDisplayName, isExcludedHolder } from "@/lib/parseBankAccount";
 import {
@@ -29,6 +31,7 @@ import {
   baseSummaryLine,
   cardBaseSummaryLine,
   dateShortKo,
+  issueProgressChips,
   dateLongKo,
   computeAmountFinal,
   computeRefundBase,
@@ -97,11 +100,11 @@ function visiblePresets(kind: IssueKind, _current: string) {
   return ISSUE_MEMO_PRESETS[kind] || [];
 }
 function presetDisplay(kind: IssueKind, label: string) {
-  return (kind === "refund" || kind === "exchange") && label === "기타" ? "직접입력" : label;
+  return (kind === "refund" || kind === "exchange" || kind === "etc") && label === "기타" ? "직접입력" : label;
 }
 
 // ── 시안 ③ 처리 창 ──
-export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssue = false, repIssueDate = "", issueTypesInitial = [], issueBodyMemo = "", onSaveIssue, onDelete, createMode = false, earnedPoints = 0, extraInitial = [], onCreateIssue, onResolve, vendorReturnInitial }: { item: LedgerDetail; onResolve?: () => void; onClose: () => void; onSaved: () => void; openedFromOtherIssue?: boolean; repIssueDate?: string; issueTypesInitial?: string[]; issueBodyMemo?: string; onSaveIssue?: (d: { issueType: IssueKind; memo: string; items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>; extraItems?: IssueExtraItem[]; vendorReturn?: { needed: boolean; name: string } }) => Promise<boolean>; vendorReturnInitial?: { needed: boolean; name: string }; onDelete?: () => void; createMode?: boolean; earnedPoints?: number; extraInitial?: IssueExtraItem[]; onCreateIssue?: (d: { issueType: IssueKind; memo: string; selectedRowIds: number[]; rowQty: Record<string, number> }) => Promise<{ taskId: string } | null> }) {
+export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssue = false, repIssueDate = "", issueTypesInitial = [], issueBodyMemo = "", onSaveIssue, onDelete, createMode = false, earnedPoints = 0, extraInitial = [], onCreateIssue, onResolve, vendorReturnInitial, stepTask }: { item: LedgerDetail; onResolve?: () => void; stepTask?: Record<string, unknown> | null; onClose: () => void; onSaved: () => void; openedFromOtherIssue?: boolean; repIssueDate?: string; issueTypesInitial?: string[]; issueBodyMemo?: string; onSaveIssue?: (d: { issueType: IssueKind; memo: string; items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>; extraItems?: IssueExtraItem[]; vendorReturn?: { needed: boolean; name: string } }) => Promise<boolean>; vendorReturnInitial?: { needed: boolean; name: string }; onDelete?: () => void; createMode?: boolean; earnedPoints?: number; extraInitial?: IssueExtraItem[]; onCreateIssue?: (d: { issueType: IssueKind; memo: string; selectedRowIds: number[]; rowQty: Record<string, number> }) => Promise<{ taskId: string } | null> }) {
   const orderCode = clean(item.order_lookup_code);
   // [2026-12-10 사장님 「반품 들어온 거 업체에 반납해야 하는지」] 체크하면 도착 뒤 할 일에 「업체에 반납했나요?」
   const [vendorNeeded, setVendorNeeded] = useState(vendorReturnInitial?.needed === true);
@@ -405,7 +408,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
         } catch { showAdminToast("업체 반납 표시는 저장하지 못했어요. 고객이슈를 열어 다시 체크해 주세요.", "warning"); }
       }
       if (!okLedger) { showAdminToast("고객이슈는 등록됐지만 환불 기록 저장에 실패했어요. 고객이슈 탭 「처리」에서 이어서 저장해 주세요.", "warning"); onSaved(); return; }
-      showAdminToast("등록됐어요", "success"); onSaved(); return;
+      onSaved(); return; // 「등록 완료」 안내는 주문상세(onCreateIssue)가 한 번만 띄움
     }
     // 1) 고객이슈(admin-tasks) 저장 — 기존 수정 경로(메타줄 보존). 호출은 rail 이 넘긴 onSaveIssue.
     //   [⑰] 이슈의 대상상품·수량은 «화면 선택»과 같아야 하므로 유형 상관없이 items 를 넘긴다(환불·교환 기록은 doPatch 가 별도 저장).
@@ -481,6 +484,17 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   const CHIP = (on: boolean) => `h-9 rounded-full border px-3 text-[13px] font-semibold ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-soft hover:bg-surface-2"}`;
   const AMOUNT_INPUT = "h-9 w-24 rounded-lg border border-line px-2 text-right text-[14px] font-bold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink";
   const methodNote = isExchange ? "" : method === "카드취소" ? "카드 취소는 페이스터에서 · 여기는 기록만" : method === "계좌이체" ? "이체는 은행 앱에서 · 여기는 기록만" : method === "포인트" ? "포인트 지급은 회원 상세 › 포인트 지급에서" : "환불 없이 기록만";
+  // [2026-12-13] 읽기 화면 「진행」 — 목록·주문상세와 같은 칩 + 다음 단계 버튼(아래 주버튼). 저장값(item) 기준, 표시·날짜 기록만(돈 무접촉).
+  const itemRec = item as unknown as Record<string, unknown>;
+  const stepNext = !createMode && stepTask && item.id ? issueNextStep(stepTask as never, itemRec as never, { representative: !openedFromOtherIssue }) : null;
+  const progressChips = !createMode && item.id && !isEtc ? issueProgressChips(itemRec as never, bankDisplayName(clean(item.bank)), { pendingButton: !!stepNext }) : [];
+  const [stepBusy, setStepBusy] = useState(false);
+  const runStep = async () => {
+    if (!stepNext || !item.id) return;
+    setStepBusy(true);
+    try { if (await markIssueLedgerStep(String(item.id), stepNext, clean(item.nickname) || "손님")) onSaved(); } finally { setStepBusy(false); }
+  };
+  const simpleChangeNoFee = !isExchange && !isEtc && !isCardCancel && reasonChip === "단순변심" && deductTotal === 0 && method !== "없음";
   // [2026-10-26 사장님] 메모 칸 — 환불·교환·출고는 사유 칩 바로 아래, 기타는 상품 아래
   const memoBlock = (
     <div className="mb-2">
@@ -591,6 +605,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                   <span className="text-[13px] text-ink-soft">{method === "없음" ? "" : method === "카드취소" ? "페이스터에서 취소" : method}</span>
                 </div>
                 {!isCardCancel && deductTotal > 0 ? <div className="mt-0.5 text-[13px] text-ink-mute">{deductRowLabel} {won(deductTotal)} 뺀 금액</div> : null}
+                {simpleChangeNoFee ? <button type="button" onClick={() => setEditing(true)} className="mt-1 min-h-9 text-left text-[13px] font-semibold text-warn-tx">단순변심인데 반품비 0원 — 빼려면 눌러서 입력</button> : null}
                 {isCardCancel && cardRefundBack > 0 ? <div className="mt-0.5 text-[13px] text-ink-mute">반품비 {won(cardRefundBack)}은 손님에게 따로 받기</div> : null}
                 {method === "계좌이체" ? (
                   account && !item.account_hidden ? (
@@ -612,12 +627,12 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               </section>
             ) : null}
 
-            {/* 반품 날짜 — [2026-11-29] 둘 다 비었으면(주문취소·품절 환불처럼 받을 물건이 없는 건) 줄 자체를 숨김. 「정보 수정」 에서 넣을 수 있음 */}
-            {!isEtc && (returnRequestedOn || returnReceivedOn) ? (
-              <section className="py-3 text-[13px] text-ink-soft">
-                반품 접수 <b className="text-ink">{returnRequestedOn ? dateShortKo(returnRequestedOn) : "—"}</b>
-                <span className="mx-2 text-line">|</span>
-                도착 <b className="text-ink">{returnReceivedOn ? dateShortKo(returnReceivedOn) : "—"}</b>
+            {/* 진행 — [2026-12-13] 회색 ✓ 한 단계 · 주황 아직 안 한 일 · 초록 끝(목록과 같은 칩). 다음 단계는 아래 주버튼 */}
+            {progressChips.length > 0 || stepNext ? (
+              <section className="py-3">
+                <div className="mb-1.5 text-[13px] font-semibold text-ink-mute">진행</div>
+                {progressChips.length > 0 ? <IssueProgressChips chips={progressChips} /> : null}
+                {stepNext ? <div className="mt-1.5 text-[13px] font-semibold text-warn-tx">다음: {ISSUE_STEP_LABEL[stepNext].replace(/함$|했어요$/, "")}</div> : null}
               </section>
             ) : null}
           </div>
@@ -724,9 +739,9 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
 
           {/* 3. 사유 — [2026-10-25 사장님 「자주 쓰는 내용·사유 중복」] 칩 한 줄로 합침. 칩 하나가 메모 첫머리 + 사유(반품비 판정)를 같이 정한다.
                reason 값(단순변심/상품문제/기타)·반품비 규칙은 예전 사유 칩과 같다. 기타 유형은 사유 없음. */}
-          {issueType !== "etc" ? (
+          {(ISSUE_MEMO_PRESETS[issueType] || []).length > 0 ? (
             <div className="mb-5">
-              <div className={SUB_LABEL}>{isShip ? "출고 이유" : "사유"}</div>
+              <div className={SUB_LABEL}>{isShip ? "출고 이유" : isEtc ? "무슨 일인가요?" : "사유"}</div>
               <div className="flex flex-wrap gap-2">
                 {visiblePresets(issueType, presetLabel).map((p) => {
                   const on = presetLabel === p.label;
@@ -919,7 +934,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
             /* [2026-10-23 사장님] 교환 — «무엇으로 바꿀까요?» 같은 상품 다른 옵션 / 다른 등록상품을 골라 exchange_option 에 「원래 → 새 상품」으로 기록(재고·주문 무접촉).
                송장 칸은 [A3]에서 삭제(reship_tracking 저장값 보존). */
             <div className="mb-4">
-              <div className={SUB_LABEL}>무엇으로 바꿀까요?</div>
+              <div className={SUB_LABEL}>바꿀 상품</div>
               {/* [2026-10-25] 고른 값이 상자와 입력칸에 두 번 보이던 것 → 입력칸 하나(고르면 여기에 채워지고, 직접 고쳐도 됨) */}
               <div className="flex flex-wrap gap-2">
                 <button type="button" disabled={selectedCount === 0} onClick={() => setExPicker("same")} className="h-10 rounded-lg border border-line bg-surface px-3 text-[14px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-40">같은 상품 · 옵션 바꾸기</button>
@@ -949,8 +964,13 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
           <span className="flex-1" />
           {!editing ? (
             <>
-              {onResolve ? (
-                <button type="button" disabled={saving} onClick={onResolve} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">{method === "계좌이체" && !isEtc && !isExchange ? "보냈어요 · 해결완료" : "해결완료"}</button>
+              {stepNext ? (
+                <>
+                  {onResolve ? <button type="button" disabled={saving || stepBusy} onClick={onResolve} className="h-12 shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-[15px] font-bold text-ok-tx hover:bg-surface-2 disabled:opacity-50">해결완료</button> : null}
+                  <button type="button" disabled={saving || stepBusy} onClick={() => void runStep()} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">{stepBusy ? "기록 중…" : `${ISSUE_STEP_LABEL[stepNext]} · 오늘`}</button>
+                </>
+              ) : onResolve ? (
+                <button type="button" disabled={saving} onClick={onResolve} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">{method === "계좌이체" && !isEtc && !isExchange ? "보냈어요 · 해결완료" : isExchange ? "보냈어요 · 해결완료" : "해결완료"}</button>
               ) : (
                 <button type="button" onClick={onClose} className="h-12 rounded-xl bg-ink px-6 text-[16px] font-bold text-white">닫기</button>
               )}

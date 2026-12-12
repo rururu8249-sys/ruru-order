@@ -19,8 +19,9 @@ import { notifyTodosChanged, TODOS_CHANGED } from "@/lib/adminTodoClient";
 //   묶음(늦은 것/오늘/진행 중) 폐지 → «할 일 종류» 칩(회수 신청·도착 확인·교환품 보내기·돈 보내기·처리 시작·기타·메모) + 오래된 순 한 줄 목록, 7일↑ 빨강.
 //   카드 = 2~3줄(종류·닉네임·며칠째 / 상품 / 질문 + 오른쪽 작은 버튼). 줄 누르면 고객이슈 열기.
 const KIND_TONE: Record<string, string> = {
-  교환: "bg-info-bg text-info-tx",
-  환불: "bg-warn-bg text-warn-tx",
+  // [2026-12-13] 고객이슈 목록·주문상세와 같은 색: 환불 빨강 · 교환 주황
+  환불: "bg-danger-bg text-danger-tx",
+  교환: "bg-warn-bg text-warn-tx",
   기타: "bg-surface-2 text-ink-soft",
   메모: "bg-surface-2 text-ink-soft",
 };
