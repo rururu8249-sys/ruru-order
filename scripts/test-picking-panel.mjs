@@ -238,6 +238,14 @@ assert.equal(mod.includedNote(issueRows.filter(r => r.color === '블랙')), '환
   assert.equal(writes.at(-1).payload.office_stock_at, null); assert.equal(writes.at(-1).payload.picked_at, null);
   txt = flat(t4.toJSON());
   assert.ok(!txt.includes('(사무실'), '해제하면 사무실 표시 사라짐');
+  // [23:14 사장님] 창고에서 챙겨 체크한 줄엔 「사무실」 버튼이 없어야(사무실 물건처럼 보임) — 체크 풀면 다시
+  assert.equal(all(n => nodeText(n) === '사무실').length, 3, '체크 전엔 3줄 모두 사무실');
+  const pick = all(n => n.props['aria-label'] === '챙김')[0];
+  await act(async () => { await pick.props.onClick(); });
+  assert.equal(all(n => nodeText(n) === '사무실').length, 2, '체크한 줄은 사무실 버튼 숨김');
+  const unpick = all(n => n.props['aria-label'] === '챙김 해제')[0];
+  await act(async () => { await unpick.props.onClick(); });
+  assert.equal(all(n => nodeText(n) === '사무실').length, 3, '체크 풀면 사무실 버튼 다시');
   t4.unmount();
 }
 // [2026-12-13] 품절 — 누르면 order-return(환불·그 줄만) 등록, 그 줄은 «환불 · 챙기지 마세요»로 빠짐

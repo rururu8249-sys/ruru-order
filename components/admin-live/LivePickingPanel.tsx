@@ -670,7 +670,8 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
           <span className={`min-w-0 flex-1 ${on ? "text-ink-mute" : "text-ink"}`}>{children}{isOffice ? <span className="mt-0.5 block text-[12px] font-bold text-info-tx">사무실 재고에서 보냄 · 창고에서 안 가져와요</span> : null}</span>
           {/* 수량 2개↑ = 빨간 큰 배지(더 챙기거나 덜 챙기는 것 방지) */}
           <span className={`shrink-0 tabular-nums ${r.qty > 1 && !on ? "rounded-lg bg-danger-tx px-2 py-0.5 text-[16px] font-black text-white" : `text-[16px] font-bold ${on ? "text-ink-mute" : "text-ink"}`}`}>{r.qty}개</span>
-          {officeOk ? (
+          {/* [12-13 23:14 사장님] 창고에서 챙겨 체크한 줄엔 「사무실」 숨김(사무실 물건처럼 보임) — 잘못 체크했으면 체크를 풀면 다시 보임 */}
+          {officeOk && (isOffice || !on) ? (
             <button type="button" disabled={blocked} onClick={() => void setOfficeFor([r.id], !isOffice)} aria-pressed={isOffice} title={isOffice ? "사무실 재고가 아니면 — 다시 창고에서 챙길 물건으로" : "사무실에 재고가 있어 창고에서 안 가져올 때"} className={`h-9 shrink-0 rounded-lg border px-2 text-[12px] font-bold disabled:cursor-wait ${isOffice ? "border-info-tx bg-surface text-info-tx hover:bg-info-bg" : "border-line bg-surface text-ink-soft hover:bg-surface-2"}`}>{isOffice ? "창고로" : "사무실"}</button>
           ) : null}
           {!on ? <button type="button" disabled={blocked} onClick={() => void markSoldOut(r)} title="재고가 없어 못 보내는 상품 — 환불로 고객이슈 등록" className="h-9 shrink-0 rounded-lg border border-line bg-surface px-2 text-[12px] font-bold text-danger-tx hover:bg-danger-bg disabled:cursor-wait">품절</button> : null}
