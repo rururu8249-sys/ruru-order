@@ -409,9 +409,9 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   // Cancellation and refund/return exclusions have already been removed from eligibleRows.
   // Keep the headline total stable when the unpaid rows are visually hidden.
   const qtyOf = (rows: readonly PickRow[]) => rows.reduce((s, r) => s + r.qty, 0);
-  // [2026-12-13 22:55 사장님 「사무실 재고는 총 챙길 개수에 넣지 마 — 창고에서 또 챙김」] 사무실 줄은 창고 숫자에서 빼고 괄호로 따로
+  // [2026-12-14 00:18 사장님 「사무실 누른다고 총 챙길 개수 줄이지 마」] 총 개수는 그대로 — 사무실 줄은 «챙김»으로 셈(picked_at 같이 찍힘), 옆에 (사무실 N)만 표시
   const officeAll = qtyOf(allRows.filter((r) => !r.skip && office.has(r.id)));
-  const eligibleRows = allRows.filter((r) => !r.skip && !office.has(r.id));
+  const eligibleRows = allRows.filter((r) => !r.skip);
   const unpaidAll = qtyOf(eligibleRows.filter((r) => !r.paid));
   const totalAll = qtyOf(eligibleRows);
   const paidAll = totalAll - unpaidAll;
@@ -451,7 +451,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
 
   // 장·옵션 숫자 — 미결제 포함(total·got), 미결제 몫은 unpaid·unpaidLeft 로 괄호 표시
   const countLine = (rows: readonly PickRow[]) => {
-    const live = rows.filter((r) => !r.skip && !office.has(r.id));
+    const live = rows.filter((r) => !r.skip);
     const total = live.reduce((s, r) => s + r.qty, 0);
     const got = live.filter((r) => picked.has(r.id)).reduce((s, r) => s + r.qty, 0);
     const unpaid = live.filter((r) => !r.paid).reduce((s, r) => s + r.qty, 0);
@@ -761,13 +761,13 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
               {loading ? <p className="text-[13px] font-semibold text-ink">챙김 상태 확인 중…</p> : (
                 <section aria-label="물건챙기기 상품 수량 현황" className="rounded-lg border border-line bg-surface-2 px-2.5 py-1.5">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] text-ink tabular-nums">
-                    <strong className="text-[20px] font-black">총 챙길 물건 {totalAll}개{officeAll > 0 ? <span className="ml-1 text-[14px] font-bold text-info-tx">(사무실 재고 {officeAll}개 따로)</span> : null}</strong>
+                    <strong className="text-[20px] font-black">총 챙길 물건 {totalAll}개{officeAll > 0 ? <span className="ml-1 text-[14px] font-bold text-info-tx">(창고 {totalAll - officeAll}개 · 사무실 {officeAll}개)</span> : null}</strong>
                     <span>결제완료 <b className="font-black">{paidAll}개</b></span>
                     <span className={unpaidAll>0?'font-bold text-danger-tx':'text-ink-soft'}>미결제 <b>{unpaidAll}개</b>{!showUnpaid?' (목록 숨김)':''}</span>
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] text-ink-soft tabular-nums">
                     <strong className="text-[13px] font-black text-ink">남은 물건 {remainAll}개</strong>
-                    <span>챙긴 물건 {gotAll}개</span>
+                    <span>챙긴 물건 {gotAll}개{officeAll > 0 ? <b className="ml-1 font-bold text-info-tx">(사무실 {officeAll}개 포함)</b> : null}</span>
                   </div>
                   <div className="mt-1 h-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-ink transition-[width]" style={{width:`${pct}%`}} /></div>
                 </section>
@@ -845,7 +845,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
                       <h3 className="break-words text-[18px] font-bold leading-snug text-white">{page.title}{page.sub ? <span className="ml-1.5 text-[14px] font-semibold text-white/75">{page.sub}</span> : null}</h3>
                       {view === "customer" && page.rows[0] ? <div className="mt-1"><ChatLogMatchChip bc={page.rows[0].chatBc || ""} nick={page.rows[0].chatNick || ""} kakao={page.rows[0].kakao} phone={page.rows[0].phone} map={chatMap} /></div> : null}
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] tabular-nums text-white/75">
-                        <span>{view === "product" ? "총 " : "상품 "}{c.all > 0 ? withUnpaid(c.all, c.unpaid) : zeroLabel(c)}{c.all > 0 && c.office > 0 ? ` · 사무실 ${c.office}개 따로` : ""}{c.done ? "" : c.total ? ` · 챙긴 ${c.got}/${c.total}${offTag(c.office)}` : ""}</span>
+                        <span>{view === "product" ? "총 " : "상품 "}{c.all > 0 ? withUnpaid(c.all, c.unpaid) : zeroLabel(c)}{c.done ? "" : c.total ? ` · 챙긴 ${c.got}/${c.total}${offTag(c.office)}` : ""}</span>
                         {c.done ? <span className="rounded bg-white px-1.5 py-0.5 text-[12px] font-bold text-ink">{c.total > 0 ? "✓ 다 챙김" : "창고에서 챙길 것 없음"}</span> : null}
                       </div>
                       {view === "product" && page.options ? optionSummaryLine(page.options) : null}
