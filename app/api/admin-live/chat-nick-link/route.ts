@@ -6,9 +6,9 @@ import { paidGroupRowIds } from "@/lib/chatNickLink";
 // [2026-11-29 사장님 「닉네임 바꿨다는데 연결해 주는 기능 · 연결하면 사이트 닉네임도 유튜브와 같게」]
 //   채팅 기록 창에서 «이 채팅 닉네임 = 이 주문 손님»이라고 연결하면:
 //   ① 회원정보(customers.youtube_nickname)를 유튜브 채팅 닉네임으로 바꾸고 변경 이력을 남김
-//   ② 그 손님의 «결제가 끝난» 주문서만 표시 닉네임을 같이 바꿈
-//   ⚠️ 입금 전 주문서(미입금·매칭필요·카드미결제 등)는 절대 안 바꿈 — youtube_nickname 은 자동입금매칭 키(사장님 선택 「회원정보만 바꿈」).
-//      주문서 안에 결제 안 된 줄이 하나라도 있으면 그 주문서 전체를 안 건드림.
+//   ② 그 손님 주문서 닉네임을 같이 바꿈
+//   [2026-12-13 사장님 「입금확인 매칭 전에 연결하면 안 바뀜 — 바뀌게」] 입금 전 주문서도 바꿈(11/29 «결제 끝난 것만» 규칙 폐기).
+//      자동입금확인은 입금자명=주문 닉네임 완전일치라, 손님이 옛 닉네임으로 입금하면 자동 대신 입금매칭 «추천»으로 뜸(잘못 연결되는 일은 없음).
 //   돈·금액·상태·입금·포인트 칸 무접촉. 관리자 로그인 + same-origin.
 
 export const dynamic = "force-dynamic";
@@ -90,30 +90,31 @@ export async function POST(request: NextRequest) {
     const cp = digits(cur.customer_phone);
     if (ck) {
       const { data, error } = await sb.from("orders").select(orderCols).eq("kakao_id", ck).limit(2000);
-      if (error) return NextResponse.json({ ok: true, customerChanged, ordersUpdated: 0, unpaidLeft: 0, warning: "회원 닉네임은 바꿨지만 주문서 조회에 실패했어요: " + error.message });
+      if (error) return NextResponse.json({ ok: true, customerChanged, ordersUpdated: 0, unpaidChanged: 0, warning: "회원 닉네임은 바꿨지만 주문서 조회에 실패했어요: " + error.message });
       for (const r of (data as Row[]) || []) rowsById.set(text(r.id), r);
     }
     if (cp) {
       const { data, error } = await sb.from("orders").select(orderCols).in("customer_phone", phoneVariants(cp)).limit(2000);
-      if (error) return NextResponse.json({ ok: true, customerChanged, ordersUpdated: 0, unpaidLeft: 0, warning: "회원 닉네임은 바꿨지만 주문서 조회에 실패했어요: " + error.message });
+      if (error) return NextResponse.json({ ok: true, customerChanged, ordersUpdated: 0, unpaidChanged: 0, warning: "회원 닉네임은 바꿨지만 주문서 조회에 실패했어요: " + error.message });
       for (const r of (data as Row[]) || []) rowsById.set(text(r.id), r);
     }
     const all = [...rowsById.values()];
-    const ids = paidGroupRowIds(all).filter((id) => text(rowsById.get(id)?.youtube_nickname) !== newNick);
+    const ids = all.filter((r) => r.is_deleted !== true && text(r.youtube_nickname) !== newNick).map((r) => text(r.id)).filter(Boolean);
     const paidSet = new Set(paidGroupRowIds(all));
-    const unpaidCodes = new Set(all.filter((r) => !paidSet.has(text(r.id)) && !isCanceledRow(r)).map((r) => text(r.order_lookup_code) || text(r.id)));
+    // 바뀐 입금 전 주문서 수(안내용)
+    const unpaidCodes = new Set(all.filter((r) => ids.includes(text(r.id)) && !paidSet.has(text(r.id)) && !isCanceledRow(r)).map((r) => text(r.order_lookup_code) || text(r.id)));
 
     let ordersUpdated = 0;
     for (let i = 0; i < ids.length; i += 200) {
       const part = ids.slice(i, i + 200);
       const { error } = await sb.from("orders").update({ youtube_nickname: newNick }).in("id", part);
       if (error) {
-        return NextResponse.json({ ok: true, customerChanged, ordersUpdated, unpaidLeft: unpaidCodes.size, warning: "회원 닉네임은 바꿨지만 주문서 일부를 못 바꿨어요: " + error.message });
+        return NextResponse.json({ ok: true, customerChanged, ordersUpdated, unpaidChanged: unpaidCodes.size, warning: "회원 닉네임은 바꿨지만 주문서 일부를 못 바꿨어요: " + error.message });
       }
       ordersUpdated += part.length;
     }
 
-    return NextResponse.json({ ok: true, customerChanged, oldNick, newNick, ordersUpdated, unpaidLeft: unpaidCodes.size });
+    return NextResponse.json({ ok: true, customerChanged, oldNick, newNick, ordersUpdated, unpaidChanged: unpaidCodes.size });
   } catch (e) {
     return fail(e instanceof Error ? e.message : String(e), 500);
   }

@@ -257,7 +257,7 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
           ) : (
             <div className="space-y-2">
               <p className="text-[13px] text-ink">회원 닉네임을 「{orderQ}」 → 「{q}」로 바꿔요. 손님 사이트 닉네임도 같이 바뀌어요.</p>
-              <p className="text-xs text-ink-mute">결제 끝난 주문서 이름도 같이 바뀌고, 입금 전 주문서는 그대로 둬요(입금 자동매칭이 깨지지 않게).</p>
+              <p className="text-xs text-ink-mute">이 손님 주문서 닉네임도 전부 같이 바뀌어요. 손님이 예전 닉네임으로 입금하면 입금매칭에서 «추천»으로 떠요.</p>
               {link.err ? <p className="text-[13px] text-danger-tx">{link.err}</p> : null}
               <div className="flex justify-end gap-2">
                 <button type="button" disabled={link.busy} onClick={() => setLink((v) => ({ ...v, open: false, err: "" }))} className="h-9 rounded-full border border-line px-4 text-sm text-ink">취소</button>
@@ -268,8 +268,8 @@ export default function YoutubeChatLogPanel({ initialNick = "", initialBroadcast
                       body: JSON.stringify({ kakaoId: initialKakaoId, phone: initialPhone, nickname: q }) });
                     const j = await res.json().catch(() => ({}));
                     if (!res.ok || !j?.ok) throw new Error(j?.message || `연결 실패(${res.status})`);
-                    const left = Number(j.unpaidLeft) || 0;
-                    const msg = `연결했어요 · 회원 닉네임 「${q}」${Number(j.ordersUpdated) ? ` · 결제 끝난 주문서 ${j.ordersUpdated}줄도 바꿈` : ""}${left ? ` · 입금 전 주문서 ${left}건은 「${orderQ}」 그대로(입금자명이 다르면 입금매칭에서 연결)` : ""}${j.warning ? ` · ${j.warning}` : ""}`;
+                    const left = Number(j.unpaidChanged) || 0;
+                    const msg = `연결했어요 · 회원 닉네임 「${q}」${Number(j.ordersUpdated) ? ` · 주문서 ${j.ordersUpdated}줄도 바꿈` : ""}${left ? `(입금 전 ${left}건 포함)` : ""}${j.warning ? ` · ${j.warning}` : ""}`;
                     setLink({ open: false, busy: false, done: msg, err: "", doneNick: q });
                   } catch (e) {
                     setLink((v) => ({ ...v, busy: false, err: String((e as Error).message || e) }));
