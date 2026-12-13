@@ -6,6 +6,7 @@ import { readPaymentMatchRows, PAYMENT_MATCH_ORDER_FIELDS, PAYMENT_MATCH_DEPOSIT
 import { filterPaymentMatchEligibleOrders } from "../lib/admin-v2/paymentMatchTestOrderGuard.ts";
 import { canAutoMatchDepositDate } from "../lib/admin-v2/paymentMatchDateGuard.ts";
 import { confirmVerifiedBankMatch } from "../lib/admin-v2/confirmVerifiedBankMatch.ts";
+import { koreanOnlyMatchName } from "../lib/autoMatchKoreanName.ts";
 
 const source = fs.readFileSync(new URL("../app/api/admin-v2/auto-payment-match/run/route.ts", import.meta.url), "utf8");
 // Guard against later matching changes silently omitting required fields.
@@ -79,6 +80,7 @@ function post(db, reader) {
       if (name.endsWith("paymentMatchRead")) return { readPaymentMatchRows: reader };
       if (name.endsWith("paymentMatchDateGuard")) return { canAutoMatchDepositDate };
       if (name.endsWith("confirmVerifiedBankMatch")) return { confirmVerifiedBankMatch };
+      if (name.endsWith("autoMatchKoreanName")) return { koreanOnlyMatchName };
       throw new Error(name);
     },
   });

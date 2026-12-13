@@ -4,6 +4,7 @@ import { filterPaymentMatchEligibleOrders } from "@/lib/admin-v2/paymentMatchTes
 import { readPaymentMatchRows } from "@/lib/admin-v2/paymentMatchRead";
 import { canAutoMatchDepositDate } from "@/lib/admin-v2/paymentMatchDateGuard";
 import { confirmVerifiedBankMatch } from "@/lib/admin-v2/confirmVerifiedBankMatch";
+import { koreanOnlyMatchName } from "@/lib/autoMatchKoreanName";
 
 export const dynamic = "force-dynamic";
 
@@ -30,7 +31,7 @@ type MatchCandidate = {
   deposit_depositor: string;
   deposit_amount: number;
   match_name: string;
-  match_basis: "닉네임" | "고객명";
+  match_basis: "닉네임" | "고객명" | "닉네임 한글";
   reason: string;
 };
 
@@ -306,13 +307,13 @@ function buildCandidates(orders: AnyRow[], deposits: AnyRow[]) {
     Array<{
       group: OrderGroupCandidate;
       matchName: string;
-      matchBasis: "닉네임" | "고객명";
+      matchBasis: "닉네임" | "고객명" | "닉네임 한글";
     }>
   >();
   const depositsByKey = new Map<string, AnyRow[]>();
 
   for (const group of eligibleOrderGroups) {
-    const matchNames: Array<{ name: string; basis: "닉네임" | "고객명" }> = [];
+    const matchNames: Array<{ name: string; basis: "닉네임" | "고객명" | "닉네임 한글" }> = [];
 
     const nickname = autoMatchName(group.nickname);
     const customerName = autoMatchName(group.customerName);
@@ -323,6 +324,12 @@ function buildCandidates(orders: AnyRow[], deposits: AnyRow[]) {
 
     if (customerName && customerName !== nickname) {
       matchNames.push({ name: customerName, basis: "고객명" });
+    }
+
+    // 추가: 닉네임 한글 부분만(구르미oo-oo → 구르미). 겹치면 아래 1:1 규칙이 막아 «추천»으로 남음.
+    const koreanName = koreanOnlyMatchName(group.nickname);
+    if (koreanName && koreanName !== nickname && koreanName !== customerName) {
+      matchNames.push({ name: koreanName, basis: "닉네임 한글" });
     }
 
     for (const match of matchNames) {
