@@ -9,6 +9,8 @@ import { buildPickingExportRows, type PickingAttentionExportRow } from "@/lib/or
 
 type ExportMeta = {
   filterLabel: string;
+  /** [2026-12-13] 사무실·별도 재고로 챙긴 줄 — 「챙김」 칸에 ✓ 대신 「사무실」(창고 판매분과 구분) */
+  officeItemIds?: Set<string>;
   /** [2026-10-23] 진행 중 교환 — 주문 행 id → 「교환: A XS → S」(lib/exchangeMarks). 송장 상품명에 붙인다 */
   exchangeByItemId?: Map<string, string>;
   /** [2026-12-08] 이 주문 메모 — 주문 열쇠(묶음 id·주문번호) → 메모 한 줄. 송장 상품명 맨 끝에 「[메모: …]」 */
@@ -564,7 +566,7 @@ export async function exportLiveOrdersForPicking(orders: LiveOrder[], meta: Expo
       ];
       if (hasUnpaid) row.push(unpaid ? "미입금" : "완료");
       row.push(""); // 비고 — 사장님이 손으로 적는 빈칸
-      row.push(pickedIds?.has(String(order.id)) ? "✓" : "");
+      row.push(meta.officeItemIds?.has(String(order.id)) ? "사무실" : pickedIds?.has(String(order.id)) ? "✓" : "");
       const groupNoItem = ranges ? pickBroadcastGroup(order, ranges) : null;
       if (groupNoItem) row.push(groupNoItem.label);
       keyedRows.push({ row, unpaid, attention: false, product: clean(order.orderSummary) || "상품명없음", color: "", size: "", time: orderTime(order), orderKey: String(order.groupId || order.id), gift: false, group: groupNoItem });
@@ -590,7 +592,7 @@ export async function exportLiveOrdersForPicking(orders: LiveOrder[], meta: Expo
         ? `이전 주문 상품 변경 · 다시 챙기기\n변경 전: ${attention.before || "기록 없음"}\n변경 후: ${attention.current}`
         : attention ? "결제 후 추가 챙기기" : pullKind);
       const picked = pickedIds ? pickedIds.has(String(item.id)) : Boolean(item.pickedAt) && built.kind !== "상품 변경 · 다시 챙기기";
-      row.push(picked ? "✓" : "");
+      row.push(meta.officeItemIds?.has(String(item.id)) ? "사무실" : picked ? "✓" : "");
       const group = ranges ? pickBroadcastGroup(order, ranges) : null;
       if (group) row.push(group.label);
       keyedRows.push({ row, unpaid, attention: built.kind !== "일반" && !pullKind, product: itemName(item), color: clean(item.color), size: clean(item.size), time: orderTime(order), orderKey: String(order.groupId || order.id), gift: isEventGiftItem(item), group });

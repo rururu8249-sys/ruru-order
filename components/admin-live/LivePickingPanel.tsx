@@ -259,6 +259,50 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
     } finally { busyRef.current = false; setSaving(false); }
   };
 
+  // ── [2026-12-13 사장님] 사무실·별도 재고 — 창고에서 안 챙기고 사무실 재고로 보낸 줄. 챙김(picked_at)과 함께 office_stock_at 을 찍어
+  //   누락 숫자엔 «챙김»으로 들어가고, 엑셀 「챙김」 칸엔 「사무실」로 따로 보인다(창고 정산과 구분). 칸이 없는 DB 면 버튼을 숨김.
+  const [office, setOffice] = useState<Set<string>>(new Set());
+  const [officeOk, setOfficeOk] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    const ids = idKey ? idKey.split(",") : [];
+    if (!ids.length) return;
+    void (async () => {
+      try {
+        const next = new Set<string>();
+        for (let i = 0; i < ids.length; i += 500) {
+          const { data, error } = await supabase.from("orders").select("id, office_stock_at").in("id", ids.slice(i, i + 500).map(Number));
+          if (error) throw error;
+          for (const row of (data || []) as Array<{ id: number; office_stock_at: string | null }>) if (row.office_stock_at) next.add(String(row.id));
+        }
+        if (alive) { setOffice(next); setOfficeOk(true); }
+      } catch { if (alive) setOfficeOk(false); }
+    })();
+    return () => { alive = false; };
+  }, [idKey]);
+  const setOfficeFor = async (ids: string[], value: boolean): Promise<boolean> => {
+    if (!officeOk || busyRef.current || loading || loadError || ids.length === 0) return false;
+    const known = new Set(allRows.map((r) => r.id));
+    if (ids.some((id) => !known.has(id))) return false;
+    busyRef.current = true;
+    setSaving(true);
+    try {
+      const now = value ? new Date().toISOString() : null;
+      const nums = ids.map(Number);
+      const { data, error } = await supabase.from("orders").update({ office_stock_at: now, picked_at: now }).in("id", nums).select("id, office_stock_at, picked_at");
+      if (error) throw error;
+      const rows = (data || []) as Array<{ id: number; office_stock_at: string | null; picked_at: string | null }>;
+      if (rows.length !== nums.length || rows.some((r) => Boolean(r.office_stock_at) !== value || Boolean(r.picked_at) !== value)) throw new Error("저장을 확인하지 못했어요. 다시 열어 확인해 주세요.");
+      const nextO = new Set(office); const nextP = new Set(pickedRef.current);
+      for (const id of ids) { if (value) { nextO.add(id); nextP.add(id); } else { nextO.delete(id); nextP.delete(id); } }
+      setOffice(nextO); pickedRef.current = nextP; setPicked(nextP);
+      return true;
+    } catch (e) {
+      showAdminToast("사무실재고 저장 실패\n" + (e instanceof Error ? e.message : String(e)), "error");
+      return false;
+    } finally { busyRef.current = false; setSaving(false); }
+  };
+
   // ── 사진(보조) ──
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const photoIds = useMemo(() => Array.from(new Set(allRows.map((r) => r.productId).filter(Boolean))).sort().join(","), [allRows]);
@@ -298,6 +342,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   const paidAll = totalAll - unpaidAll;
   const gotAll = qtyOf(eligibleRows.filter((r) => picked.has(r.id)));
   const remainAll = totalAll - gotAll;
+  const officeAll = qtyOf(eligibleRows.filter((r) => office.has(r.id)));
   const pct = totalAll > 0 ? Math.round((gotAll / totalAll) * 100) : 0;
 
   const q = search.trim();
@@ -414,14 +459,22 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
       const color = stripNoneOptionParts(rows[0].color);
       const size = stripNoneOptionParts(rows[0].size);
       const label = [color, size].filter(Boolean).join("/") || (rows[0].optionText || "").trim();
-      const n = countLine(rows).all;
-      return label && n > 0 ? { label, n } : null;
-    }).filter((x): x is { label: string; n: number } => Boolean(x));
+      const cl = countLine(rows);
+      const n = cl.all;
+      return label && n > 0 ? { label, n, color, done: cl.done } : null;
+    }).filter((x): x is { label: string; n: number; color: string; done: boolean } => Boolean(x));
     if (!parts.length) return null;
+    // [2026-12-13 사장님 「가로로 일렬 말고 세로로」] 옵션 하나 = 한 줄(색 점 · 옵션 · 개수 · 다 챙기면 ✓)
     return (
-      <div className={`mt-1 text-[13px] font-semibold leading-snug ${dark ? "text-white/85" : "text-ink-soft"}`}>
-        {parts.map((p, i) => <span key={i}>{i > 0 ? ", " : ""}<span className="whitespace-nowrap">{p.label} <span className="tabular-nums">{p.n}개</span></span></span>)}
-      </div>
+      <ul className={`mt-1.5 divide-y text-[14px] font-semibold leading-snug ${dark ? "divide-white/15 text-white" : "divide-line text-ink"}`}>
+        {parts.map((p, i) => (
+          <li key={i} className="flex items-center gap-2 py-1">
+            {p.color ? swatchDot(p.color) : <span className="inline-block h-3.5 w-3.5 shrink-0" />}
+            <span className="min-w-0 flex-1 break-words">{p.label}</span>
+            <span className={`shrink-0 tabular-nums ${p.done ? (dark ? "text-white/60" : "text-ok-tx") : "font-bold"}`}>{p.done ? "✓ " : ""}{p.n}개</span>
+          </li>
+        ))}
+      </ul>
     );
   };
 
@@ -470,7 +523,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
         return items.length ? [{ ...o, items }] : [];
       });
       const extraIds = new Set(allRows.filter((r) => r.kind === "late" || r.kind === "repick").map((r) => r.id));
-      await exportLiveOrdersForPicking(exportOrders, { filterLabel: `${String(filterLabel || "").replace(/^방송:\s*/, "")} · 물건챙기기`, rowOrder: view === "product" ? "product" : "nickname", visibleItemIds: [...visible], attentionItemIds: [...extraIds], colorMultiBuyers: colorMulti, broadcastRanges, exceptions: p.exceptions, cancellations: p.cancellations }, new Set(picked));
+      await exportLiveOrdersForPicking(exportOrders, { filterLabel: `${String(filterLabel || "").replace(/^방송:\s*/, "")} · 물건챙기기`, rowOrder: view === "product" ? "product" : "nickname", visibleItemIds: [...visible], attentionItemIds: [...extraIds], colorMultiBuyers: colorMulti, broadcastRanges, exceptions: p.exceptions, cancellations: p.cancellations, officeItemIds: new Set(office) }, new Set(picked));
       const printed = eligibleRows.filter((r) => r.paid).map((r) => Number(r.id));
       const now = new Date().toISOString();
       for (let i = 0; i < printed.length; i += 500) {
@@ -502,6 +555,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   // 한 줄(손님 줄 또는 상품 줄) — 줄 전체가 챙김 버튼(44px+)
   const lineButton = (r: PickRow, children: React.ReactNode) => {
     const on = picked.has(r.id);
+    const isOffice = office.has(r.id);
     if (r.skip) {
       // 환불·반품 이슈가 걸린 줄 — 누를 수 없고 숫자에서 빠진다
       return (
@@ -513,14 +567,18 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
       );
     }
     return (
-      <div key={r.id} className={`flex items-center gap-2 border-t border-line first:border-t-0 ${on ? "bg-ok-bg" : "bg-surface"}`}>
+      <div key={r.id} className={`flex items-center gap-2 border-t border-line first:border-t-0 ${isOffice ? "bg-info-bg" : on ? "bg-ok-bg" : "bg-surface"}`}>
         {/* 체크는 □ 칸만 눌러야 된다(줄 나머지는 안 눌림) — 누르는 범위는 칸 둘레 44px */}
         <div className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 py-2 pl-1 pr-3">
-          <button type="button" disabled={blocked} onClick={() => void setPickedFor([r.id], !on)} aria-pressed={on} aria-label={on ? "챙김 해제" : "챙김"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:cursor-wait">
+          <button type="button" disabled={blocked} onClick={() => void (isOffice ? setOfficeFor([r.id], false) : setPickedFor([r.id], !on))} aria-pressed={on} aria-label={on ? "챙김 해제" : "챙김"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:cursor-wait">
             {checkBox(on)}
           </button>
-          <span className={`min-w-0 flex-1 ${on ? "text-ink-mute" : "text-ink"}`}>{children}</span>
-          <span className={`shrink-0 text-[16px] font-bold tabular-nums ${on ? "text-ink-mute" : r.qty > 1 ? "text-danger-tx" : "text-ink"}`}>{r.qty}개</span>
+          <span className={`min-w-0 flex-1 ${on ? "text-ink-mute" : "text-ink"}`}>{children}{isOffice ? <span className="mt-0.5 block text-[12px] font-bold text-info-tx">사무실·별도 재고로 챙김</span> : null}</span>
+          {/* 수량 2개↑ = 빨간 큰 배지(더 챙기거나 덜 챙기는 것 방지) */}
+          <span className={`shrink-0 tabular-nums ${r.qty > 1 && !on ? "rounded-lg bg-danger-tx px-2 py-0.5 text-[16px] font-black text-white" : `text-[16px] font-bold ${on ? "text-ink-mute" : "text-ink"}`}`}>{r.qty}개</span>
+          {officeOk ? (
+            <button type="button" disabled={blocked} onClick={() => void setOfficeFor([r.id], !isOffice)} aria-pressed={isOffice} title="창고가 아니라 사무실·별도 재고에서 챙겼을 때" className={`h-9 shrink-0 rounded-lg border px-2 text-[12px] font-bold disabled:cursor-wait ${isOffice ? "border-info-tx bg-info-tx text-white" : "border-line bg-surface text-ink-soft hover:bg-surface-2"}`}>사무실</button>
+          ) : null}
         </div>
         {r.pulled ? <button type="button" onClick={() => void unpull(r)} className="mr-2 h-8 shrink-0 rounded-lg border border-line px-2 text-[12px] font-semibold text-ink-soft hover:bg-surface-2">옮기기 취소</button> : null}
       </div>
@@ -539,6 +597,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   // 옵션 머리 줄(상품별 장)
   const optionHead = (rows: PickRow[]) => {
     const oc = countLine(rows);
+    const optTargets = bulkTargets(rows);
     const note = includedNote(rows);
     const color = stripNoneOptionParts(rows[0].color);
     const size = stripNoneOptionParts(rows[0].size);
@@ -554,7 +613,13 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
           </span>
           {note ? <span className="mt-0.5 block text-[12px] font-semibold text-ink-soft">{note}</span> : null}
         </span>
-        {oc.done ? <span className="shrink-0 text-[13px] font-bold text-ok-tx">✓ 다 챙김</span> : <span className="shrink-0 text-[13px] font-bold text-info-tx tabular-nums">남은 {withUnpaid(oc.total - oc.got, oc.unpaidLeft)}</span>}
+        <span className="flex shrink-0 flex-col items-end gap-1">
+          {oc.done ? <span className="text-[13px] font-bold text-ok-tx">✓ 다 챙김</span> : <span className="text-[13px] font-bold text-info-tx tabular-nums">챙긴 {oc.got}/{oc.total} · 남은 {withUnpaid(oc.total - oc.got, oc.unpaidLeft)}</span>}
+          {/* [2026-12-13 사장님 「그레이 S 5개 한 번에」] 이 옵션 결제완료 남은 줄이 2줄↑이면 한 번에 */}
+          {optTargets.length >= 2 ? (
+            <button type="button" disabled={blocked} onClick={() => void setPickedFor(optTargets.map((r) => r.id), true)} className="h-9 rounded-lg bg-ink px-3 text-[13px] font-bold text-white disabled:cursor-wait disabled:opacity-60">이 옵션 {optTargets.reduce((n, r) => n + r.qty, 0)}개 다 챙김</button>
+          ) : null}
+        </span>
       </div>
     );
   };
@@ -607,6 +672,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
                   <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] text-ink-soft tabular-nums">
                     <strong className="text-[13px] font-black text-ink">남은 물건 {remainAll}개</strong>
                     <span>챙긴 물건 {gotAll}개</span>
+                    {officeAll > 0 ? <span className="font-bold text-info-tx">그중 사무실·별도 재고 {officeAll}개</span> : null}
                   </div>
                   <div className="mt-1 h-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-ink transition-[width]" style={{width:`${pct}%`}} /></div>
                 </section>

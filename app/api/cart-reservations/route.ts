@@ -140,7 +140,7 @@ export async function GET(request: NextRequest) {
     const supabase = getSupabaseAdmin();
     const { data, error } = await supabase
       .from("cart_reservations")
-      .select("session_key, product_id, color, size, qty, expires_at")
+      .select("session_key, product_id, color, size, qty, expires_at, created_at")
       .in("product_id", ids)
       .gt("expires_at", new Date().toISOString())
       .limit(5000);
@@ -152,6 +152,7 @@ export async function GET(request: NextRequest) {
     //   byProduct 는 수량 합계라 한 사람이 3개 담아도 3이 된다. 사람 수는 따로 세야 정확하다.
     //   같은 조회 결과를 한 번 더 훑는 것뿐이라 DB 비용은 늘지 않는다.
     const peopleSet: Record<string, Set<string>> = {};
+    const heldAt: Record<string, Array<[number, number]>> = {};
     for (const row of data || []) {
       if (exclude && String((row as any).session_key) === exclude) continue;
       const pid = String((row as any).product_id);
@@ -160,6 +161,8 @@ export async function GET(request: NextRequest) {
       byProduct[pid] = (byProduct[pid] || 0) + qty;
       const vKey = `${pid}|${normOpt((row as any).color)}|${normOpt((row as any).size)}`;
       byVariant[vKey] = (byVariant[vKey] || 0) + qty;
+      // [2026-12-13] 담은 시각 — 관리자 상품 폼이 «수량 입력 뒤 담긴 장바구니»만 빼서 보여 주려고(DB 계산과 같게)
+      (heldAt[vKey] ||= []).push([qty, Date.parse(String((row as any).created_at || "")) || 0]);
       (peopleSet[pid] ||= new Set()).add(String((row as any).session_key || ""));
     }
     const byProductPeople: Record<string, number> = {};
@@ -186,7 +189,7 @@ export async function GET(request: NextRequest) {
         }
       }
     } catch { /* 표시용 — 실패해도 담기·제출 검사는 DB 가 한다 */ }
-    return NextResponse.json({ ok: true, byProduct, byVariant, byProductPeople, limitSoldOut });
+    return NextResponse.json({ ok: true, byProduct, byVariant, byProductPeople, limitSoldOut, heldAt });
   } catch (e: any) {
     return NextResponse.json({ ok: false, error: String(e?.message ?? e) }, { status: 500 });
   }

@@ -836,6 +836,8 @@ function getRegisteredOptionMode(product: BroadcastProduct, field: "color" | "si
   // [2026-09-03 사장님 요청] 사장님이 칸 제목을 정해둔 상품(예: 상품숫자)은
   //   색상·사이즈를 "없음"으로 꺼놨어도 그 제목의 직접입력 칸을 반드시 띄운다.
   if (field === "color" && getCustomInputLabel(product)) return "input";
+  // [2026-12-13 사장님 「직접 적기 켜면 칸이 두 개」] 직접 적기 상품은 칸 하나에 상품명·색상·사이즈를 다 적는다 → 사이즈 칸은 안 띄움
+  if (field === "size" && getCustomInputLabel(product)) return "none";
   // field별 독립 판단: color는 color_option_enabled, size는 size_option_enabled
   const record = product as unknown as Record<string, unknown>;
   const note = (parseProductSuggestionNote(product.product_note) || {}) as Record<string, unknown>;
@@ -10320,11 +10322,13 @@ export default function OrderPage() {
 
                   {registeredOptionDetailSelected && registeredOptionColorMode === "input" ? (() => {
                     // [2026-09-03 사장님 요청] 칸 제목은 사장님이 정한 라벨(예: 상품숫자), 없으면 기존대로 "색상"
-                    const inputLabel = getCustomInputLabel(registeredOptionResolvedProduct || registeredOptionSelectProduct) || "색상";
+                    const rawLabel = getCustomInputLabel(registeredOptionResolvedProduct || registeredOptionSelectProduct);
+                    // 예전 기본 제목(상품번호 · 옵션(색상·사이즈))으로 저장된 상품도 새 제목으로 보여 줌
+                    const inputLabel = !rawLabel ? "색상" : /상품번호.*옵션/.test(rawLabel) ? "상품명(상품번호) · 색상 · 사이즈" : rawLabel;
                     return (
                     <CustomerManualField tone={uiV2 ? "v2" : undefined} id="registered-product-options" label={inputLabel} value={registeredOptionColor} onChange={setRegisteredOptionColor}
-                      placeholder={inputLabel === "색상" ? "예: 베이지" : /상품번호.*옵션/.test(inputLabel) ? "예: BB-60 / 베이지 / M" : "방송에서 안내한 내용을 입력"}
-                      help={inputLabel === "색상" ? "방송에서 안내한 색상을 직접 입력해 주세요." : /상품번호.*옵션/.test(inputLabel) ? "방송에서 확인한 상품번호와 옵션을 직접 입력해 주세요." : "방송에서 확인한 내용을 직접 입력해 주세요."}
+                      placeholder={inputLabel === "색상" ? "예: 베이지" : "예: 나이키후드티 블랙 S"}
+                      help={inputLabel === "색상" ? "방송에서 안내한 색상을 직접 입력해 주세요." : "방송에서 본 상품명(상품번호)·색상·사이즈를 한 줄로 적어 주세요."}
                       error={registeredOptionAttempted && !registeredOptionColor.trim() ? (inputLabel === "색상" ? "색상을 입력해 주세요." : "주문 내용을 입력해 주세요.") : ""} />
                     );
                   })() : null}

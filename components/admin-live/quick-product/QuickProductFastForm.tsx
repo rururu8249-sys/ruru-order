@@ -853,7 +853,7 @@ export default function QuickProductFastForm({
   // [2026-09-03 사장님 요청] 손님 직접입력 칸의 제목(예: 상품숫자) — 비우면 기존대로 "색상". note.custom_input_label 로 저장.
   const [customInputLabel, setCustomInputLabel] = useState("");
   const [customInputEnabled, setCustomInputEnabled] = useState(false);
-  const effectiveCustomInputLabel = customInputEnabled ? customInputLabel.trim() || "상품번호 · 옵션(색상·사이즈)" : "";
+  const effectiveCustomInputLabel = customInputEnabled ? customInputLabel.trim() || "상품명(상품번호) · 색상 · 사이즈" : "";
   // [2026-09-03 사장님 요청] 색상별 사진(선택) — 색상 옵션마다 작은 사진 1장.
   //   note.color_photos 새 키로만 저장(ADD only) — 기존 저장 형식·다른 키는 무변경.
   const [colorPhotos, setColorPhotos] = useState<Record<string, string>>({});
@@ -1009,6 +1009,7 @@ export default function QuickProductFastForm({
   // [2026-08-16 사장님 요청] 재고를 3가지로 나눠 보여준다 — 실재고 / 담김(주문서 제출 전 선점) / 지금 판매가능
   //   담김은 cart_reservations(표시용 선점)에서 읽는다. 읽기 전용 — 재고·주문·돈 로직 무접촉.
   const [heldByVariant, setHeldByVariant] = useState<Record<string, number>>({});
+  const [heldAtByVariant, setHeldAtByVariant] = useState<Record<string, Array<[number, number]>>>({});
   const limitLoadedRef = useRef<Record<string, { qty: number; at: string | null }>>({});
   // [2026-12-04 사장님 「1개 팔렸는데 왜 1로 보여」] 칸에는 «남은 수량»을 보여 준다. 사장님이 칸을 직접 고친 줄만 여기 기록 —
   //   고친 줄은 저장 때 «지금부터 그 숫자만큼»(입력 시각 = 지금)으로 저장(예전 수량과 같은 숫자를 넣어도 새로 시작).
@@ -1028,6 +1029,12 @@ export default function QuickProductFastForm({
           by[`${parts[1] || ""}|${parts[2] || ""}`] = Number(v) || 0;
         }
         setHeldByVariant(by);
+        const at: Record<string, Array<[number, number]>> = {};
+        for (const [k, v] of Object.entries((json.heldAt || {}) as Record<string, Array<[number, number]>>)) {
+          const parts = String(k).split("|");
+          at[`${parts[1] || ""}|${parts[2] || ""}`] = Array.isArray(v) ? v : [];
+        }
+        setHeldAtByVariant(at);
         setHeldTotal(Number((json.byProduct || {})[editingProductId] || 0));
       } catch { /* 표시 전용 — 실패해도 재고 편집에 영향 없음 */ }
     };
@@ -1079,6 +1086,13 @@ export default function QuickProductFastForm({
   const heldOf = (color: string, size: string) => {
     const nm = (v: string) => { const t = String(v ?? "").trim(); return t === "없음" ? "" : t; };
     return Number(heldByVariant[`${nm(color)}|${nm(size)}`] || 0);
+  };
+  // [2026-12-13 사장님 「입력하는 순간부터 1개」] 수량 입력 시각 뒤에 담긴 장바구니만(DB 함수와 같은 기준)
+  const heldSinceOf = (color: string, size: string, sinceIso: string | null) => {
+    const since = sinceIso ? Date.parse(sinceIso) : NaN;
+    if (!Number.isFinite(since)) return heldOf(color, size);
+    const nm = (v: string) => { const t = String(v ?? "").trim(); return t === "없음" ? "" : t; };
+    return (heldAtByVariant[`${nm(color)}|${nm(size)}`] || []).reduce((sum, [q, t]) => (t >= since ? sum + q : sum), 0);
   };
 
   const orderExposureMode =
@@ -2446,7 +2460,8 @@ export default function QuickProductFastForm({
                               const sinceAt = limitAt && limitAt.qty === row.limit_qty ? limitAt.at : null;
                               const sold = soldOf(String(group.detail || ""), String(row.color ?? row.colorOnly ?? ""), String(row.size ?? ""), sinceAt);
                               const limitQty = row.limit_qty as number;
-                              return { limitQty, sold, left: Math.max(0, limitQty - sold - heldQty) };
+                              const heldLimit = heldSinceOf(String(row.color ?? row.colorOnly ?? ""), String(row.size ?? ""), sinceAt);
+                              return { limitQty, sold, held: heldLimit, left: Math.max(0, limitQty - sold - heldLimit) };
                             })() : null;
                             const autoSoldOut = (stockManagementEnabled && sellable <= 0) || (limitInfo !== null && limitInfo.left <= 0);
                             const soldOut = row.manual_soldout === true || autoSoldOut;
@@ -2467,12 +2482,12 @@ export default function QuickProductFastForm({
                                   <span style={{ gridColumn: "1 / -1", fontSize: "12px", color: "var(--color-ink-mute)", paddingLeft: group.detail ? "12px" : "2px" }}>저장하면 지금부터 {row.limit_qty}개 판매</span>
                                 ) : null}
                                 {limitInfo ? (() => {
-                                  const { limitQty, sold, left } = limitInfo;
+                                  const { limitQty, sold, held, left } = limitInfo;
                                   const byCart = left <= 0 && sold < limitQty;
                                   const text = left > 0
-                                    ? `수량 ${limitQty}개 · 팔림 ${sold}개${heldQty > 0 ? ` · 장바구니 ${heldQty}개` : ""} · 지금 판매가능 ${left}개`
+                                    ? `수량 ${limitQty}개 · 팔림 ${sold}개${held > 0 ? ` · 장바구니 ${held}개` : ""} · 지금 판매가능 ${left}개`
                                     : byCart
-                                      ? `장바구니에 담김 (수량 ${limitQty}개 · 팔림 ${sold}개 · 장바구니 ${heldQty}개) — 장바구니 손님 몫은 그대로라, 1개 더 팔려면 수량 칸을 ${limitQty - sold + 1}로`
+                                      ? `장바구니에 담김 (수량 ${limitQty}개 · 팔림 ${sold}개 · 장바구니 ${held}개) — 더 팔려면 수량 칸에 숫자를 넣으면 그 순간부터 그만큼 팔려요`
                                       : `다 팔림 (수량 ${limitQty}개 · 팔림 ${sold}개) — 더 팔려면 수량 칸에 숫자를 넣어 주세요`;
                                   return (
                                     <span style={{ gridColumn: "1 / -1", fontSize: "12px", fontWeight: left <= 0 ? 700 : 400, color: left <= 0 ? "var(--color-danger-tx)" : "var(--color-ink-mute)", paddingLeft: group.detail ? "12px" : "2px" }}>
@@ -2666,7 +2681,7 @@ export default function QuickProductFastForm({
                     <input type="checkbox" aria-label="고객 직접입력 사용" checked={customInputEnabled} onChange={(e) => {
                       setFormTouched(true);
                       setCustomInputEnabled(e.target.checked);
-                      if (e.target.checked && !customInputLabel.trim()) setCustomInputLabel("상품번호 · 옵션(색상·사이즈)");
+                      if (e.target.checked && !customInputLabel.trim()) setCustomInputLabel("상품명(상품번호) · 색상 · 사이즈");
                       if (!e.target.checked && colorText.trim() === "") setColorText("없음");
                     }} />
                     고객 직접입력
@@ -2674,7 +2689,7 @@ export default function QuickProductFastForm({
                   <div style={{ fontSize: "12px", color: "var(--color-ink-mute)", marginTop: "6px", lineHeight: 1.6 }}>상품번호와 옵션을 고객이 한 칸에 적습니다. 색상 선택칸과는 별도입니다.</div>
                   {customInputEnabled ? <div style={{ display: "grid", gap: "6px", marginTop: "8px" }}>
                     <label htmlFor="product-custom-input-label" style={{ fontSize: "12px", fontWeight: 700 }}>입력칸 제목</label>
-                    <input id="product-custom-input-label" aria-label="직접입력 칸 제목" style={optInput} type="text" placeholder="상품번호 · 옵션(색상·사이즈)" value={customInputLabel} onChange={(e) => { setFormTouched(true); setCustomInputLabel(e.target.value); }} />
+                    <input id="product-custom-input-label" aria-label="직접입력 칸 제목" style={optInput} type="text" placeholder="상품명(상품번호) · 색상 · 사이즈" value={customInputLabel} onChange={(e) => { setFormTouched(true); setCustomInputLabel(e.target.value); }} />
                     <span style={{ fontSize: "12px", color: "var(--color-ink-mute)" }}>고객 입력 예: BB-60 / 베이지 / M · 입력 내용은 주문서에 저장됩니다.</span>
                   </div> : null}
                 </div>
@@ -3481,11 +3496,11 @@ export default function QuickProductFastForm({
 
             {realColors.length === 0 ? (
               <section className={v2Section}>
-                {v2Row("손님이 상품번호·옵션 직접 적기", "색상 칸 대신 글로 적음 · 주문서 옵션 칸에 저장", v2Switch(customInputEnabled, () => {
+                {v2Row("손님이 상품번호·옵션 직접 적기", "손님이 칸 하나에 「나이키후드티 블랙 S」처럼 적음 · 주문서 옵션 칸에 저장", v2Switch(customInputEnabled, () => {
                   const next = !customInputEnabled;
                   setFormTouched(true);
                   setCustomInputEnabled(next);
-                  if (next && !customInputLabel.trim()) setCustomInputLabel("상품번호 · 옵션(색상·사이즈)");
+                  if (next && !customInputLabel.trim()) setCustomInputLabel("상품명(상품번호) · 색상 · 사이즈");
                   if (!next && colorText.trim() === "") setColorText("없음");
                 }, "손님이 상품번호·옵션 직접 적기"))}
               </section>
