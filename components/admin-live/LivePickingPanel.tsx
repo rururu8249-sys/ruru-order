@@ -455,23 +455,27 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
 
   // [10-25 사장님 「옵션별 수량 몇 개인지 요약」] 상품 머리줄 한 줄: 「블랙/L 1 · 화이트/M 2」 — 표시 전용(숫자는 옵션 줄과 같은 countLine.all)
   const optionSummaryLine = (options: readonly (readonly PickRow[])[], dark = true) => {
-    const parts = options.map((rows) => {
+    const parts = options.map((rows, idx) => {
       const color = stripNoneOptionParts(rows[0].color);
       const size = stripNoneOptionParts(rows[0].size);
       const label = [color, size].filter(Boolean).join("/") || (rows[0].optionText || "").trim();
       const cl = countLine(rows);
       const n = cl.all;
-      return label && n > 0 ? { label, n, color, done: cl.done } : null;
-    }).filter((x): x is { label: string; n: number; color: string; done: boolean } => Boolean(x));
+      return label && n > 0 ? { label, n, color, done: cl.done, got: cl.got, idx } : null;
+    }).filter((x): x is { label: string; n: number; color: string; done: boolean; got: number; idx: number } => Boolean(x));
     if (!parts.length) return null;
     // [2026-12-13 사장님 「가로로 일렬 말고 세로로」] 옵션 하나 = 한 줄(색 점 · 옵션 · 개수 · 다 챙기면 ✓)
     return (
       <ul className={`mt-1.5 divide-y text-[14px] font-semibold leading-snug ${dark ? "divide-white/15 text-white" : "divide-line text-ink"}`}>
         {parts.map((p, i) => (
-          <li key={i} className="flex items-center gap-2 py-1">
-            {p.color ? swatchDot(p.color) : <span className="inline-block h-3.5 w-3.5 shrink-0" />}
-            <span className="min-w-0 flex-1 break-words">{p.label}</span>
-            <span className={`shrink-0 tabular-nums ${p.done ? (dark ? "text-white/60" : "text-ok-tx") : "font-bold"}`}>{p.done ? "✓ " : ""}{p.n}개</span>
+          <li key={i}>
+            {/* [2026-12-13 11:16] 요약 줄 = 그 옵션으로 바로 이동 · 챙긴 수/전체 수를 같이(덜·더 챙김 바로 보이게) */}
+            <button type="button" onClick={() => { if (dark) document.getElementById(`pick-opt-${p.idx}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className={`flex w-full items-center gap-2 py-1 text-left ${dark ? "cursor-pointer" : "cursor-default"}`}>
+              {p.color ? swatchDot(p.color) : <span className="inline-block h-3.5 w-3.5 shrink-0" />}
+              <span className="min-w-0 flex-1 break-words">{p.label}</span>
+              {!p.done && p.got > 0 ? <span className={`shrink-0 text-[12px] tabular-nums ${dark ? "text-white/70" : "text-ink-mute"}`}>챙김 {p.got}/{p.n}</span> : null}
+              <span className={`shrink-0 tabular-nums ${p.done ? (dark ? "text-white/60" : "text-ok-tx") : "font-bold"}`}>{p.done ? "✓ " : ""}{p.n}개</span>
+            </button>
           </li>
         ))}
       </ul>
@@ -617,7 +621,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
           {oc.done ? <span className="text-[13px] font-bold text-ok-tx">✓ 다 챙김</span> : <span className="text-[13px] font-bold text-info-tx tabular-nums">챙긴 {oc.got}/{oc.total} · 남은 {withUnpaid(oc.total - oc.got, oc.unpaidLeft)}</span>}
           {/* [2026-12-13 사장님 「그레이 S 5개 한 번에」] 이 옵션 결제완료 남은 줄이 2줄↑이면 한 번에 */}
           {optTargets.length >= 2 ? (
-            <button type="button" disabled={blocked} onClick={() => void setPickedFor(optTargets.map((r) => r.id), true)} className="h-9 rounded-lg bg-ink px-3 text-[13px] font-bold text-white disabled:cursor-wait disabled:opacity-60">이 옵션 {optTargets.reduce((n, r) => n + r.qty, 0)}개 다 챙김</button>
+            <button type="button" disabled={blocked} onClick={() => void setPickedFor(optTargets.map((r) => r.id), true)} className="h-9 rounded-lg border-2 border-ink bg-surface px-3 text-[13px] font-bold text-ink disabled:cursor-wait disabled:opacity-60">이 옵션 {optTargets.reduce((n, r) => n + r.qty, 0)}개 다 챙김</button>
           ) : null}
         </span>
       </div>
@@ -757,8 +761,8 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
                     </div>
                   </div>
                   {view === "product" && page.options
-                    ? page.options.map((rows) => (
-                      <div key={optionKey(rows[0])}>
+                    ? page.options.map((rows, oi) => (
+                      <div key={optionKey(rows[0])} id={`pick-opt-${oi}`} className="scroll-mt-2">
                         {optionHead(rows)}
                         <div className="pl-3">{rows.map((r) => lineButton(r, buyerContent(r)))}</div>
                       </div>
