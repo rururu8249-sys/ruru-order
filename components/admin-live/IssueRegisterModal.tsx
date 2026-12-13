@@ -102,30 +102,24 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
           <div className="min-w-0">
             <h3 className="text-lg font-black text-ink">고객이슈 등록</h3>
           </div>
-          <button type="button" onClick={onClose} className="shrink-0 rounded-xl border border-line bg-surface px-3 py-2 text-xs font-black text-ink-soft hover:bg-surface-2">닫기</button>
         </div>
 
         {(
           <>
             {/* 고객 검색 */}
             <div className="mt-4">
-              <div className="text-xs font-black text-ink-soft">고객 검색</div>
-              <div className="mt-2 grid gap-2 md:grid-cols-[1fr_96px]">
-                <input value={searchDraft} onChange={(e) => { setSearchDraft(e.target.value); setSearchKeyword(""); }}
-                  onKeyDown={(e) => { if (e.key === "Enter") setSearchKeyword(searchDraft); }}
-                  placeholder="닉네임 / 이름 / 전화번호 검색" className={INPUT_TAB} />
-                <button type="button" onClick={() => setSearchKeyword(searchDraft)} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm font-black text-ink transition hover:bg-surface-2">검색</button>
-              </div>
-              <div className="mt-2 rounded-2xl border border-dashed border-line bg-surface-2 p-2">
-                {!clean(searchDraft) ? (
-                  <div className="px-3 py-4 text-center text-xs font-black text-ink-mute">닉네임·이름·전화번호를 검색하면 고객 추천이 표시됩니다.</div>
-                ) : searchResults.length === 0 ? (
-                  <div className="px-3 py-4 text-center text-xs font-black text-ink-mute">검색 결과가 없습니다. 직접 입력도 가능합니다.</div>
+              <div className="text-xs font-black text-ink-soft">손님</div>
+              <input value={searchDraft} onChange={(e) => { setSearchDraft(e.target.value); setSearchKeyword(""); }}
+                type="search" placeholder="닉네임 · 이름 · 전화번호로 찾기" className={`mt-2 w-full ${INPUT_TAB}`} />
+              {clean(searchDraft) ? (
+              <div className="mt-2 rounded-2xl border border-line bg-surface-2 p-2">
+                {searchResults.length === 0 ? (
+                  <div className="px-3 py-3 text-center text-xs font-black text-ink-mute">없어요 · 아래에 직접 적어 주세요</div>
                 ) : (
                   <div className="space-y-1">
                     {searchResults.map((c) => (
-                      <button key={c.key} type="button" onClick={() => { setNickname(c.nickname); setName(c.name); setPhone(c.phone); }}
-                        className="grid w-full grid-cols-[1fr_auto] gap-2 rounded-xl bg-surface px-3 py-2 text-left text-xs font-bold text-ink-soft hover:bg-surface-2">
+                      <button key={c.key} type="button" onClick={() => { setNickname(c.nickname); setName(c.name); setPhone(c.phone); setSearchDraft(""); }}
+                        className="grid min-h-11 w-full grid-cols-[1fr_auto] items-center gap-2 rounded-xl bg-surface px-3 py-2 text-left text-[13px] font-bold text-ink-soft hover:bg-surface-2">
                         <span className="min-w-0 truncate"><b className="text-ink">{c.nickname || "-"}</b> · {c.name || "-"}</span>
                         <span className="font-black text-ink-soft">{formatPhone(c.phone)}</span>
                       </button>
@@ -133,6 +127,7 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
                   </div>
                 )}
               </div>
+              ) : null}
             </div>
 
             <div className="mt-4 grid gap-2 md:grid-cols-3">
@@ -184,9 +179,9 @@ export default function IssueRegisterModal({ open, onClose, onSubmit, saving = f
         )}
 
         <div className="mt-4 grid grid-cols-2 gap-2">
-          <button type="button" onClick={onClose} className="h-11 rounded-xl border border-line bg-surface text-sm font-black text-ink-soft hover:bg-surface-2">취소</button>
+          <button type="button" onClick={onClose} className="h-11 rounded-xl border border-line bg-surface text-sm font-black text-ink-soft hover:bg-surface-2">닫기</button>
           <button type="button" onClick={submit} disabled={saving} className="h-11 rounded-xl bg-ink text-sm font-black text-white hover:opacity-90 disabled:opacity-50">
-            {saving ? "접수중…" : "등록"}
+            {saving ? "등록 중…" : "등록"}
           </button>
         </div>
       </div>

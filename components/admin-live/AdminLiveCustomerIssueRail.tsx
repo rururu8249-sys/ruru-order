@@ -534,7 +534,7 @@ export function IssueCard({
           {extra ? (
             <div className="mt-0.5 flex min-w-0 items-baseline gap-1.5">
               <span className="shrink-0 text-ink-mute" aria-hidden>추가</span>
-              <span className="min-w-0 xl:truncate font-bold text-ink-soft" title={extra}>추가: {extra}</span>
+              <span className="min-w-0 xl:truncate font-bold text-ink-soft" title={extra}>{extra}</span>
             </div>
           ) : null}
           {/* 💬 메모 2줄 clamp + 넘치면 「…더보기」(처리창) */}

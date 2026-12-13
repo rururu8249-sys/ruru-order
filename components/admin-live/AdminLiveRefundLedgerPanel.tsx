@@ -18,7 +18,6 @@ import {
   issueKindTaskType,
   presetFromSaved,
   type IssueKind,
-  transferCopyText,
   transferCopyBlock,
   reasonChipFromStored,
   type ReasonChip,
@@ -483,7 +482,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   const SUB_LABEL = "mb-1.5 text-[13px] font-semibold text-ink-mute";
   const CHIP = (on: boolean) => `h-9 rounded-full border px-3 text-[13px] font-semibold ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-ink-soft hover:bg-surface-2"}`;
   const AMOUNT_INPUT = "h-9 w-24 rounded-lg border border-line px-2 text-right text-[14px] font-bold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink";
-  const methodNote = isExchange ? "" : method === "카드취소" ? "카드 취소는 페이스터에서 · 여기는 기록만" : method === "계좌이체" ? "이체는 은행 앱에서 · 여기는 기록만" : method === "포인트" ? "포인트 지급은 회원 상세 › 포인트 지급에서" : "환불 없이 기록만";
+  const methodNote = !isExchange && method === "포인트" ? "포인트 지급은 회원 상세에서" : "";
   // [2026-12-13] 읽기 화면 「진행」 — 목록·주문상세와 같은 칩 + 다음 단계 버튼(아래 주버튼). 저장값(item) 기준, 표시·날짜 기록만(돈 무접촉).
   const itemRec = item as unknown as Record<string, unknown>;
   const stepNext = !createMode && stepTask && item.id ? issueNextStep(stepTask as never, itemRec as never, { representative: !openedFromOtherIssue }) : null;
@@ -591,10 +590,12 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
             </section>
 
             {/* 메모 */}
+            {clean(issueMemo) ? (
             <section className="border-b border-line py-3">
               <div className="mb-2 text-[13px] font-semibold text-ink-mute">메모</div>
-              <div className={`whitespace-pre-wrap rounded-xl bg-surface-2 px-3 py-2.5 text-[14px] leading-6 ${clean(issueMemo) ? "text-ink" : "text-ink-mute"}`}>{clean(issueMemo) || "메모 없음"}</div>
+              <div className="whitespace-pre-wrap rounded-xl bg-surface-2 px-3 py-2.5 text-[14px] leading-6 text-ink">{clean(issueMemo)}</div>
             </section>
+            ) : null}
 
             {/* 돈 (환불) / 바꿀 상품 (교환) */}
             {!isEtc && !isExchange ? (
@@ -605,7 +606,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                   <span className="text-[13px] text-ink-soft">{method === "없음" ? "" : method === "카드취소" ? "페이스터에서 취소" : method}</span>
                 </div>
                 {!isCardCancel && deductTotal > 0 ? <div className="mt-0.5 text-[13px] text-ink-mute">{deductRowLabel} {won(deductTotal)} 뺀 금액</div> : null}
-                {simpleChangeNoFee ? <button type="button" onClick={() => setEditing(true)} className="mt-1 min-h-9 text-left text-[13px] font-semibold text-warn-tx">단순변심인데 반품비 0원 — 빼려면 눌러서 입력</button> : null}
+                {simpleChangeNoFee ? <button type="button" onClick={() => setEditing(true)} className="mt-1 min-h-9 text-left text-[13px] font-semibold text-warn-tx">반품비 0원 · 입력하기</button> : null}
                 {isCardCancel && cardRefundBack > 0 ? <div className="mt-0.5 text-[13px] text-ink-mute">반품비 {won(cardRefundBack)}은 손님에게 따로 받기</div> : null}
                 {method === "계좌이체" ? (
                   account && !item.account_hidden ? (
@@ -616,7 +617,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                   ) : item.account_hidden ? (
                     <div className="mt-2 text-[13px] text-ink-mute">{[bankDisplayName(bank), holder].filter(Boolean).join(" · ")} · 계좌번호는 30일이 지나 가려졌어요</div>
                   ) : (
-                    <button type="button" onClick={() => setEditing(true)} className="mt-3 w-full rounded-xl border-[1.5px] border-dashed border-line px-3 py-3 text-left text-[14px] text-ink-mute">손님 계좌 넣기 (문자 그대로 붙여넣기)</button>
+                    <button type="button" onClick={() => setEditing(true)} className="mt-3 w-full rounded-xl border-[1.5px] border-dashed border-line px-3 py-3 text-left text-[14px] text-ink-mute">계좌 넣기</button>
                   )
                 ) : null}
               </section>
@@ -632,7 +633,6 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               <section className="py-3">
                 <div className="mb-1.5 text-[13px] font-semibold text-ink-mute">진행</div>
                 {progressChips.length > 0 ? <IssueProgressChips chips={progressChips} /> : null}
-                {stepNext ? <div className="mt-1.5 text-[13px] font-semibold text-warn-tx">다음: {ISSUE_STEP_LABEL[stepNext].replace(/함$|했어요$/, "")}</div> : null}
               </section>
             ) : null}
           </div>
@@ -731,7 +731,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               <div className="mt-1.5 text-[12px] text-danger-tx">저장된 상품을 주문에서 못 찾았어요 — 상품을 다시 선택해 주세요.</div>
             ) : null}
             {!isExchange && !isEtc && pointUsed > 0 ? (
-              <div className="mt-1.5 text-[12px] text-warn-tx">포인트 {formatComma(pointUsed)}원 사용 주문 — 환불액에서 자동 차감하지 않아요</div>
+              <div className="mt-1.5 text-[12px] text-warn-tx">포인트 {formatComma(pointUsed)}원 쓴 주문 · 환불액에 안 빠져요</div>
             ) : null}
             {/* [⑱] 기타 이슈 — 관련 상품 따로 추가(등록상품/직접). 환불·교환에선 숨김(값 유지). */}
             {isEtc ? <IssueExtraItems value={extra} onChange={setExtra} /> : null}
@@ -792,7 +792,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               {!isEtc && !createMode ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="text-[12px] text-ink-mute">반품 날짜</span>
-                {([["req", "접수", returnRequestedOn, setReturnRequestedOn], ["recv", "도착", returnReceivedOn, setReturnReceivedOn]] as const).map(([key, label, val, setVal]) => {
+                {([["req", "회수 신청", returnRequestedOn, setReturnRequestedOn], ["recv", "도착", returnReceivedOn, setReturnReceivedOn]] as const).map(([key, label, val, setVal]) => {
                   const on = !!clean(val);
                   return editingReturnDate === key ? (
                     <span key={key} className="flex items-center gap-1">
@@ -922,7 +922,6 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <button type="button" onClick={() => void copyTransferShort()} className="h-10 rounded-lg bg-ink px-4 text-[14px] font-bold text-white">이체정보 복사</button>
                           <button type="button" onClick={copyTransferInfo} className="h-10 rounded-lg border border-line bg-surface px-3 text-[14px] font-semibold text-ink hover:bg-surface-2">카톡 안내 복사</button>
-                          {account ? <span className="min-w-0 truncate text-[12px] text-ink-mute">{transferCopyText(bankDisplayName(bank), account, holder, amountFinal)}</span> : null}
                         </div>
                       </div>
                     )}
@@ -966,11 +965,11 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
             <>
               {stepNext ? (
                 <>
-                  {onResolve ? <button type="button" disabled={saving || stepBusy} onClick={onResolve} className="h-12 shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-[15px] font-bold text-ok-tx hover:bg-surface-2 disabled:opacity-50">해결완료</button> : null}
-                  <button type="button" disabled={saving || stepBusy} onClick={() => void runStep()} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">{stepBusy ? "기록 중…" : `${ISSUE_STEP_LABEL[stepNext]} · 오늘`}</button>
+                  {onResolve ? <button type="button" disabled={saving || stepBusy} onClick={onResolve} className="h-12 shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-[16px] font-bold text-ok-tx hover:bg-surface-2 disabled:opacity-50">해결완료</button> : null}
+                  <button type="button" disabled={saving || stepBusy} onClick={() => void runStep()} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">{stepBusy ? "기록 중…" : ISSUE_STEP_LABEL[stepNext]}</button>
                 </>
               ) : onResolve ? (
-                <button type="button" disabled={saving} onClick={onResolve} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">{method === "계좌이체" && !isEtc && !isExchange ? "보냈어요 · 해결완료" : isExchange ? "보냈어요 · 해결완료" : "해결완료"}</button>
+                <button type="button" disabled={saving} onClick={onResolve} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">해결완료</button>
               ) : (
                 <button type="button" onClick={onClose} className="h-12 rounded-xl bg-ink px-6 text-[16px] font-bold text-white">닫기</button>
               )}

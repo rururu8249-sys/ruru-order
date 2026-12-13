@@ -7,7 +7,7 @@ export default function IssueProgressChips({ chips, className = "" }: { chips: I
   return (
     <span className={`flex min-w-0 flex-wrap items-center gap-1 ${className}`}>
       {chips.map((c, i) => (
-        <span key={i} className={`whitespace-nowrap rounded-md px-1.5 py-0.5 text-[12px] font-semibold ${c.tone === "done" ? "bg-surface-2 text-ink-soft" : c.tone === "next" ? "bg-warn-bg text-warn-tx" : "bg-ok-bg text-ok-tx"}`}>
+        <span key={i} className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold ${c.tone === "done" ? "bg-surface-2 text-ink-soft" : c.tone === "next" ? "bg-warn-bg text-warn-tx" : "bg-ok-bg text-ok-tx"}`}>
           {c.tone === "done" ? "✓ " : ""}{c.text}
         </span>
       ))}

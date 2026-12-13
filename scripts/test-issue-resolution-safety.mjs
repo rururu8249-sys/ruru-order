@@ -65,8 +65,8 @@ const env = {...base,
 await resolveVia(env)(refund);
 assert.equal(writes.length,0,'cancelled confirmation must never write');
 assert.match(confirms[0],/119,000/,'confirmation identifies amount being recorded');
-assert.match(confirms[0],/계좌이체/);
-assert.match(confirms[0],/실행하지 않/,'confirmation does not imply money is moved');
+assert.match(confirms[0],/119,000원 보냈나요/);
+assert.match(confirms[0],/보냈나요\?$/,'confirmation asks whether the admin sent it (system moves no money)');
 
 confirms=[]; writes=[];
 await resolveVia({...env,showAdminConfirm:async(m)=>{confirms.push(m);return true;}})(refund);

@@ -2221,16 +2221,16 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                         <span className={`rounded px-1.5 py-0.5 text-[12px] font-semibold ${tone}`}>{typeText}</span>
                         {resolved
                           ? <span className="rounded bg-ok-bg px-1.5 py-0.5 text-[12px] font-semibold text-ok-tx">해결완료{resolvedMd ? ` ${resolvedMd}` : ""}</span>
-                          : <span className="rounded bg-warn-bg px-1.5 py-0.5 text-[12px] font-semibold text-warn-tx">미해결</span>}
+                          : null}
                         {task?.created_at ? <span className="text-[12px] text-ink-mute">{mdOf(task.created_at)} 등록</span> : null}
                         {task ? (
                           <button type="button" disabled={!!openingIssueId} onClick={() => void openExistingIssue(task)} className="ml-auto h-9 rounded-lg border border-line bg-surface px-3 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-60">{openingIssueId === String(task.id ?? "") ? "여는 중…" : "열기"}</button>
                         ) : null}
                       </div>
                       <div className="mt-2 space-y-1 text-[13px] leading-5">
-                        {task && !hideTarget ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">상품</span><span className="min-w-0 whitespace-pre-wrap text-ink">{target || "상품 지정 없음"}</span></div> : null}
+                        {task && !hideTarget && target && target !== "상품 지정 없음" ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">상품</span><span className="min-w-0 whitespace-pre-wrap text-ink">{target}</span></div> : null}
                         {add ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">추가</span><span className="min-w-0 whitespace-pre-wrap text-ink">{add}</span></div> : null}
-                        <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">메모</span><span className="min-w-0 whitespace-pre-wrap text-ink">{memo || "없음"}</span></div>
+                        {memo ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">메모</span><span className="min-w-0 whitespace-pre-wrap text-ink">{memo}</span></div> : null}
                         {chips.length > 0 ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">처리</span><IssueProgressChips chips={chips} /></div> : null}
                       </div>
                       {task ? (

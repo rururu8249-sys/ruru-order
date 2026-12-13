@@ -164,7 +164,7 @@ export default function AdminTodoDrawer({ onClose, onGoIssues, onSearch, onWrite
         <label className="flex h-11 items-center gap-2 rounded-xl border border-line bg-surface px-3 focus-within:border-ink">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} className="shrink-0 text-ink-mute" aria-hidden="true"><circle cx="11" cy="11" r="7" /><path d="m20 20-3.5-3.5" /></svg>
           <input value={query} onChange={(e) => setQuery(e.target.value)} type="search" inputMode="search" aria-label="할 일·메모 찾기"
-            placeholder="닉네임 · 상품 · 주문번호 · 내용" className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-mute sm:text-[15px]" />
+            placeholder="닉네임 · 상품 · 주문번호 · 내용" className="min-w-0 flex-1 bg-transparent text-[16px] text-ink outline-none placeholder:text-ink-mute" />
           {query ? <button type="button" onClick={() => setQuery("")} className="-mr-2 h-11 shrink-0 px-2 text-[13px] text-ink-mute">지우기</button> : null}
         </label>
         <div className="-mx-4 mt-2 flex gap-1.5 overflow-x-auto px-4 [scrollbar-width:none]">
@@ -202,7 +202,7 @@ export default function AdminTodoDrawer({ onClose, onGoIssues, onSearch, onWrite
                     {it.product ? <span className="mt-1 block break-words text-[13px] leading-snug text-ink-soft [overflow-wrap:anywhere]">{it.product}</span> : null}
                   </button>
                   <div className="flex items-center gap-2 px-3 pb-2.5 pt-1">
-                    <p className="min-w-0 flex-1 break-words text-[14px] font-semibold text-ink [overflow-wrap:anywhere] max-sm:text-[15px]">{it.question}</p>
+                    <p className="min-w-0 flex-1 break-words text-[14px] font-semibold text-ink [overflow-wrap:anywhere] max-sm:text-[16px]">{it.question}</p>
                     {it.canResolve ? (
                       <button type="button" disabled={busy === it.key} onClick={() => void resolveOnly(it)}
                         className="h-10 shrink-0 rounded-lg border border-line px-2.5 text-[13px] text-ink-soft hover:bg-surface-2 disabled:opacity-40 max-sm:h-11">

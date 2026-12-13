@@ -122,12 +122,12 @@ export function issueTodo(task: Row, ledgersForTask: Row[], now: number): TodoIt
   }
   const stage = s(primary.stage);
   if (s(primary.done_at) || stage === "완료" || stage === "거절·취소" || s(primary.transferred_at)) {
-    return { ...base, kind, question: "기록은 끝났어요 — 해결완료만 남았어요", action: "resolve", actionLabel: "해결완료", ledgerId: s(primary.id) };
+    return { ...base, kind, question: "해결완료만 남음", action: "resolve", actionLabel: "해결완료", ledgerId: s(primary.id) };
   }
   const step = issueNextStep(task, primary, { representative: true });
   if (step) return { ...base, kind, question: ISSUE_STEP_QUESTION[step], action: step, actionLabel: ISSUE_STEP_LABEL[step], ledgerId: s(primary.id) };
   // 카드취소까지 확인했으면 남은 건 해결완료뿐
-  if (s(primary.method) === "카드취소" && s(primary.card_cancel_done_on)) return { ...base, kind, question: "카드취소 끝 — 해결완료만 남았어요", action: "resolve", actionLabel: "해결완료", ledgerId: s(primary.id) };
+  if (s(primary.method) === "카드취소" && s(primary.card_cancel_done_on)) return { ...base, kind, question: "해결완료만 남음", action: "resolve", actionLabel: "해결완료", ledgerId: s(primary.id) };
   if (exchange) return { ...base, kind, question: "교환품 보냈나요?", action: "pull", actionLabel: "주문 옮기기", canResolve: true, ledgerId: s(primary.id) };
   return { ...base, kind, question: "돈 보냈나요?", action: "process", actionLabel: "환불 처리", canResolve: true, ledgerId: s(primary.id) };
 }

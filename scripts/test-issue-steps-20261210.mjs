@@ -27,12 +27,12 @@ assert.deepEqual(run(task('주문 취소 환불'), {}), []);
 // 8) 완료·해결 → 없음 / 무통장 돈 보낸 뒤(transferred_at) → 없음
 assert.equal(issueNextStep(task('상품불량 환불'), L({ stage: '완료', done_at: 'x' }), { representative: true }), null);
 assert.equal(issueNextStep(task('상품불량 환불'), L({ transferred_at: 'x' }), { representative: true }), null);
-assert.equal(ISSUE_STEP_LABEL.cardRequested, '카드취소 요청함');
+assert.equal(ISSUE_STEP_LABEL.cardRequested, '카드취소 요청했어요');
 
 // 할 일 문장 — 카드취소·업체 반납이 할 일에 뜬다
 const items = (t, l) => buildTodoItems({ tasks: [t], ledgers: [l], memos: [], aiMemos: [], now: Date.parse('2026-12-10T12:00:00+09:00') });
 let it = items(task('단순변심 환불', 'refund', { needed: true, name: '' }), L({ return_requested_on: '2026-12-06', return_received_on: '2026-12-07' }))[0];
-assert.equal(it.question, '업체에 반납했나요?'); assert.equal(it.actionLabel, '업체 반납함'); assert.equal(it.action, 'vendor');
+assert.equal(it.question, '업체에 반납했나요?'); assert.equal(it.actionLabel, '업체 반납했어요'); assert.equal(it.action, 'vendor');
 it = items(task('품절 상품 환불'), L({ method: '카드취소' }))[0];
 assert.equal(it.question, 'PG사에 카드취소 요청했나요?'); assert.equal(it.action, 'cardRequested');
 it = items(task('품절 상품 환불'), L({ method: '카드취소', card_cancel_requested_on: '2026-12-08' }))[0];

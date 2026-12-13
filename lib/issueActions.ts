@@ -65,11 +65,11 @@ export function isIssueResolved(task: IssueTaskLike): boolean {
 /** [2026-12-10 사장님 「카드취소 요청했는지·반품 신청·도착·업체 반납」] 기록 단계 — 누르면 오늘 날짜만 찍힌다(돈 무접촉). */
 export type IssueStep = "requested" | "received" | "vendor" | "cardRequested" | "cardDone";
 export const ISSUE_STEP_LABEL: Record<IssueStep, string> = {
-  requested: "회수 신청함",
+  requested: "회수 신청했어요",
   received: "도착했어요",
-  vendor: "업체 반납함",
-  cardRequested: "카드취소 요청함",
-  cardDone: "카드취소 확인",
+  vendor: "업체 반납했어요",
+  cardRequested: "카드취소 요청했어요",
+  cardDone: "카드취소 됐어요",
 };
 export const ISSUE_STEP_QUESTION: Record<IssueStep, string> = {
   requested: "회수 신청했나요?",
@@ -174,7 +174,7 @@ export async function resolveIssueWithLedger(task: IssueTaskLike, opts?: { resol
         : m === "포인트" ? { body: `포인트 ${amt.toLocaleString("ko-KR")}원 지급했나요?`, ok: "지급했어요 · 해결완료" }
           : m === "교환재발송" ? { body: "교환품 보냈나요?", ok: "보냈어요 · 해결완료" }
             : { body: "이 고객이슈를 끝낼까요?", ok: "해결완료" };
-  const ok = await showAdminConfirm(`${q.body}\n\n돈·포인트·출고는 여기서 실행되지 않아요(끝났다고 기록만).`, { title: "해결완료", confirmText: q.ok, cancelText: "아직이요", tone: "info" });
+  const ok = await showAdminConfirm(q.body, { title: "해결완료", confirmText: q.ok, cancelText: "아직이요", tone: "info" });
   if (!ok) return false;
   if (primary && clean(primary.id) && primaryIncomplete) {
     try {
@@ -199,7 +199,7 @@ export async function resolveIssueWithLedger(task: IssueTaskLike, opts?: { resol
     return false;
   }
   window.dispatchEvent(new Event("ruru-admin-task-updated"));
-  showAdminToast("고객이슈를 해결완료 처리했습니다.");
+  showAdminToast("해결완료했어요", "success");
   return true;
 }
 
@@ -215,7 +215,7 @@ export async function unresolveIssue(task: IssueTaskLike, note = "주문상세�
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.ok) { showAdminToast("되돌리기 실패\n" + (payload?.message || "알 수 없는 오류"), "error"); return false; }
   window.dispatchEvent(new Event("ruru-admin-task-updated"));
-  showAdminToast("미해결로 되돌렸습니다.", "success");
+  showAdminToast("미해결로 되돌렸어요", "success");
   return true;
 }
 
