@@ -247,6 +247,15 @@ function statusBadge(order: LiveOrder, actions?: { onMatch?: () => void; onCardP
   const muted = { background: "var(--color-surface-3)", color: "var(--color-ink-soft)" };
 
   if (order.paymentStatus === "canceled") {
+    // [2026-12-13] 무통장 취소 주문서도 배지 누르면 입금매칭(찾아보기만 — 확인 버튼은 패널에서 잠김)
+    if (actions?.onMatch && !String(order.paymentMethod || "").includes("카드")) {
+      return (
+        <button type="button" title="누르면 입금매칭이 열립니다(찾아보기만)" onClick={(e) => { e.stopPropagation(); actions.onMatch?.(); }}
+          style={{ ...base, ...muted, border: "1px solid var(--color-line)", cursor: "pointer", display: "inline-flex", alignItems: "center", minHeight: "32px" }}>
+          주문서취소
+        </button>
+      );
+    }
     return <span style={{ ...base, ...muted }}>주문서취소</span>;
   }
   if (order.paymentStatus === "manual_match_needed") {

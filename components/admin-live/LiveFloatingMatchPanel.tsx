@@ -272,7 +272,10 @@ export default function LiveFloatingMatchPanel({
   // [2026-10-27] 주문서 1개 + 입금이 더 많으면(손님이 더 냄) 확인창 뒤 연결 허용 — 차액은 주문상세에서 포인트/환불.
   //   입금이 적거나 여러 주문 묶음이면 지금처럼 딱 맞아야 함(서버 manual-payment-match 도 여러 주문은 정확일치 검사).
   const matchDecision = depositMatchDecision(selTotal, expectedAmount, extraOrders.length > 0);
-  const canConfirm = matchMode && selDeps.length > 0 && matchDecision !== "blocked";
+  // [2026-12-13 사장님 「취소된 주문서도 입금매칭 열어서 체크」] 취소 주문서는 «입금 찾아보기만» — 입금확인 버튼은 잠금
+  //   (서버 수동매칭은 상태를 수동입금확인으로 바꿔 취소가 풀려 버림 → 복구는 주문상세 「주문서복구」로만)
+  const selCanceled = selectedOrderForMatch?.paymentStatus === "canceled";
+  const canConfirm = matchMode && !selCanceled && selDeps.length > 0 && matchDecision !== "blocked";
 
   // 확정: 입금 연결 (선택 합계 === 주문금액일 때만)
   async function handleConfirmWithDeposit() {
@@ -312,7 +315,7 @@ export default function LiveFloatingMatchPanel({
 
   // 확정: 금액 무시 수동확인
   async function handleConfirmWithoutDeposit() {
-    if (!selectedOrderForMatch || matchSaving || extraOrders.length > 0) return;
+    if (!selectedOrderForMatch || matchSaving || extraOrders.length > 0 || selCanceled) return;
     setMatchSaving(true);
     try {
       const { orderGroupId, orderIds, expectedAmount: ea } = deriveLiveOrderMatchKeys(selectedOrderForMatch);
@@ -508,12 +511,17 @@ export default function LiveFloatingMatchPanel({
                     ? `고른 입금 ${won(selTotal)} · ${won(expectedAmount - selTotal)} 부족해요 — 더 입금받거나 주문 금액을 고친 뒤 확인`
                     : `고른 입금 ${won(selTotal)} · 여러 주문을 묶을 땐 금액이 딱 맞아야 해요`}
           </div>
+          {selCanceled && (
+            <div className="rounded-lg bg-warn-bg px-2.5 py-2 text-[13px] font-semibold text-warn-tx">
+              취소한 주문서예요 · 입금은 찾아보기만 돼요. 입금확인하려면 주문상세에서 「주문서복구」 먼저
+            </div>
+          )}
           <div className="flex gap-2">
             <button type="button" onClick={handleConfirmWithDeposit} disabled={!canConfirm || matchSaving}
               className="h-10 flex-1 rounded-lg bg-ink text-[14px] font-bold text-white disabled:cursor-not-allowed disabled:bg-line disabled:text-ink-mute">
               {matchSaving ? "처리 중…" : "입금확인"}
             </button>
-            <button type="button" onClick={handleConfirmWithoutDeposit} disabled={matchSaving || extraOrders.length > 0}
+            <button type="button" onClick={handleConfirmWithoutDeposit} disabled={matchSaving || extraOrders.length > 0 || selCanceled}
               title="입금 기록 없이 이 주문을 입금확인으로 바꿔요(금액 확인 안 함)"
               className="h-10 shrink-0 rounded-lg border border-line bg-surface px-3 text-[13px] font-semibold text-ink hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50">
               입금 없이 확인

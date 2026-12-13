@@ -1694,6 +1694,17 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
             </button>
           ) : null}
 
+          {/* [2026-12-13] 취소 주문서도 입금매칭 열기(찾아보기만 — 확인 버튼은 패널에서 잠김) */}
+          {isCanceled && !isCardOrder && onOpenManualMatch ? (
+            <button
+              type="button"
+              onClick={() => onOpenManualMatch(order)}
+              className="h-10 w-full rounded-lg border border-line bg-surface text-[13px] font-semibold text-ink hover:bg-surface-2"
+            >
+              입금매칭에서 찾기
+            </button>
+          ) : null}
+
           {isCanceled ? (
             <>
               <button

@@ -105,6 +105,6 @@ assert.match(panelSrc, /filtered\.filter\(d => isUnmatchedLiveDeposit\(d\) && !h
 // 매칭 화면: 초과 입금은 확인창을 거쳐야 함(소스 확인)
 const panel=fs.readFileSync('components/admin-live/LiveFloatingMatchPanel.tsx','utf8');
 assert.match(panel, /matchDecision === "over"[\s\S]{0,200}showAdminConfirm/);
-assert.match(panel, /canConfirm = matchMode && selDeps\.length > 0 && matchDecision !== "blocked"/);
+assert.match(panel, /canConfirm = matchMode && !selCanceled && selDeps\.length > 0 && matchDecision !== "blocked"/);
 
 console.log('deposit-settle tests passed');
