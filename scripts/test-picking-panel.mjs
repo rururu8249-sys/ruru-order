@@ -239,4 +239,22 @@ assert.equal(mod.includedNote(issueRows.filter(r => r.color === '블랙')), '환
   assert.ok(!txt.includes('(사무실'), '해제하면 사무실 표시 사라짐');
   t4.unmount();
 }
+// [2026-12-13] 품절 — 누르면 order-return(환불·그 줄만) 등록, 그 줄은 «환불 · 챙기지 마세요»로 빠짐
+{
+  rows.set(50, {id:50, picked_at:null, office_stock_at:null}); rows.set(51, {id:51, picked_at:null, office_stock_at:null});
+  const os = [order(50,'paid',[it(50,1,'화이트','S')]), order(51,'paid',[it(51,1,'화이트','S')])];
+  const sent = []; const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { if (String(url).includes('order-return')) { sent.push(JSON.parse(init.body)); return {ok:true, json: async () => ({ok:true, issueRegistered:true, taskId:'t1', reclaimed:0})}; } return prevFetch(url, init); };
+  let t5;
+  await act(async () => { t5 = Renderer.create(React.createElement(Panel, {orders: os, filterLabel: '품절 시험', onClose() {}})); });
+  await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+  const soldBtns = t5.root.findAll(n => n.type === 'button' && nodeText(n) === '품절');
+  assert.equal(soldBtns.length, 2, '줄마다 품절 버튼');
+  await act(async () => { await soldBtns[0].props.onClick(); });
+  assert.equal(sent.length, 1); assert.equal(sent[0].mode, 'refund'); assert.deepEqual(sent[0].rowIds, [50]); assert.ok(/품절/.test(sent[0].detail), '사유 품절');
+  const txt = flat(t5.toJSON());
+  assert.ok(txt.includes('환불 · 챙기지 마세요'), '품절 줄은 환불 표시');
+  assert.equal(t5.root.findAll(n => n.type === 'button' && nodeText(n) === '품절').length, 1, '그 줄 품절 버튼 사라짐');
+  globalThis.fetch = prevFetch; t5.unmount();
+}
 console.log('test-picking-panel: ok');

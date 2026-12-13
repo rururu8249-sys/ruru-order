@@ -192,7 +192,10 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
   const scopeBuilt = useMemo(() => buildPickRows(scopeTooWide ? [] : chosenOrders, "scope"), [chosenOrders, scopeTooWide]);
   // Extras from unrelated broadcasts are shown in 'all' only, never mixed into a shift.
   const extraBuilt = useMemo(() => buildPickRows(scopeTooWide || selectionMode ? [] : extraOrders, "extra"), [extraOrders, scopeTooWide, selectionMode]);
-  const allRows = useMemo(() => mergePickRows(scopeBuilt.rows, extraBuilt.rows).filter((r) => !removedIds.has(r.id)), [scopeBuilt, extraBuilt, removedIds]);
+  // [2026-12-13 22:44 사장님 「재고 없는데 마음대로 주문·입금한 사람 — 환불 체크해서 줄 긋고 고객이슈에 자동으로」]
+  //   줄의 「품절」 → 주문상세 고객이슈 등록과 같은 서버(order-return, 환불·사유 품절)로 등록하고, 여기선 바로 «환불 · 챙기지 마세요»로 긋는다.
+  const [soldOut, setSoldOut] = useState<Set<string>>(new Set());
+  const allRows = useMemo(() => mergePickRows(scopeBuilt.rows, extraBuilt.rows).filter((r) => !removedIds.has(r.id)).map((r) => (soldOut.has(r.id) && !r.skip ? { ...r, issue: "환불" as const, skip: true } : r)), [scopeBuilt, extraBuilt, removedIds, soldOut]);
   const movedAway = scopeBuilt.movedAway;
   // [14:57 사장님] 진행 중 교환 — 바꿀 상품을 줄에 크게(챙길 때 바뀐 걸로 챙기게)
   const [exchange, setExchange] = useState<Map<string, string>>(new Map());
@@ -300,6 +303,39 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
     } catch (e) {
       showAdminToast("사무실재고 저장 실패\n" + (e instanceof Error ? e.message : String(e)), "error");
       return false;
+    } finally { busyRef.current = false; setSaving(false); }
+  };
+
+  const markSoldOut = async (r: PickRow) => {
+    if (busyRef.current || loading || loadError) return;
+    const refRowId = Number(r.id);
+    if (!Number.isFinite(refRowId) || refRowId <= 0) return;
+    // 한 주문서에 걸 수 있는 이슈 표시는 하나 — 이미 이슈가 걸린 주문서면 덮어쓰지 않고 고객이슈로 보낸다
+    if (allRows.some((x) => x.customerKey === r.customerKey && x.id !== r.id && x.issue)) {
+      showAdminToast("이 주문서엔 이미 고객이슈가 있어요.\n고객이슈에서 그 이슈를 열어 상품을 더해 주세요.", "warning");
+      return;
+    }
+    const what = `${r.nickname}${r.name && r.name !== r.nickname ? ` (${r.name})` : ""} · ${r.productName}${r.optionText ? ` ${r.optionText}` : ""} ${r.qty}개`;
+    const ok = await showAdminConfirm(
+      `${what}\n\n품절로 환불 등록할까요?\n· 고객이슈에 「환불 · 품절」이 생겨요(돈은 고객이슈에서 보내요)\n· 이 줄은 챙기기에서 빠져요\n· 이 주문으로 받은 적립 포인트는 회수돼요\n잘못 눌렀으면 고객이슈에서 그 이슈를 삭제하세요.`,
+      { title: "품절 환불", confirmText: "환불 등록" },
+    );
+    if (!ok) return;
+    busyRef.current = true;
+    setSaving(true);
+    try {
+      const res = await fetch("/api/admin-live/order-return", {
+        method: "POST", headers: { "Content-Type": "application/json" }, cache: "no-store",
+        body: JSON.stringify({ mode: "refund", refRowId, rowIds: [refRowId], rowQty: { [r.id]: r.qty }, detail: "품절 상품 환불 (물건챙기기에서 표시)" }),
+      }).then((x) => x.json()).catch(() => null);
+      if (!res?.ok || !res.issueRegistered) {
+        showAdminToast("품절 환불 등록 실패\n" + (res?.message || "알 수 없는 오류"), "error");
+        return;
+      }
+      setSoldOut((prev) => new Set(prev).add(r.id));
+      const lines = ["품절 환불 등록 · 고객이슈에 올라갔어요"];
+      if (Number(res.reclaimed) > 0) lines.push(`적립 포인트 ${Number(res.reclaimed).toLocaleString("ko-KR")}원 회수`);
+      showAdminToast(lines.join("\n"), "success");
     } finally { busyRef.current = false; setSaving(false); }
   };
 
@@ -586,6 +622,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
           {officeOk ? (
             <button type="button" disabled={blocked} onClick={() => void setOfficeFor([r.id], !isOffice)} aria-pressed={isOffice} title="창고가 아니라 사무실·별도 재고에서 챙겼을 때" className={`h-9 shrink-0 rounded-lg border px-2 text-[12px] font-bold disabled:cursor-wait ${isOffice ? "border-info-tx bg-info-tx text-white" : "border-line bg-surface text-ink-soft hover:bg-surface-2"}`}>사무실</button>
           ) : null}
+          {!on ? <button type="button" disabled={blocked} onClick={() => void markSoldOut(r)} title="재고가 없어 못 보내는 상품 — 환불로 고객이슈 등록" className="h-9 shrink-0 rounded-lg border border-line bg-surface px-2 text-[12px] font-bold text-danger-tx hover:bg-danger-bg disabled:cursor-wait">품절</button> : null}
         </div>
         {r.pulled ? <button type="button" onClick={() => void unpull(r)} className="mr-2 h-8 shrink-0 rounded-lg border border-line px-2 text-[12px] font-semibold text-ink-soft hover:bg-surface-2">옮기기 취소</button> : null}
       </div>
