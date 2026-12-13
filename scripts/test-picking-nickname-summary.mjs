@@ -26,4 +26,14 @@ assert.deepEqual([1,2,3,4].map(c=>val(3,c)),['시크도도',1,1,95000]);
 assert.deepEqual([1,2,3,4,5,6].map(c=>val(4,c)),['합계',3,5,825000,1,'2명']);
 // 첫 시트 줄 수·내용은 예전 그대로(4줄 + 헤더)
 assert.equal(wb.getWorksheet('물건챙기기').rowCount,5);
+// [2026-12-13] 사무실 재고 줄 — 창고 시트에서 빠지고 「사무실 재고」 시트로, 닉네임별 합계엔 「(사무실)」로 남음
+blob=null;
+await exportLiveOrdersForPicking(orders,{filterLabel:'기간',rowOrder:'nickname',officeItemIds:new Set(['31'])});
+const wb2=new ExcelJS.Workbook();await wb2.xlsx.load(await blob.arrayBuffer());
+assert.equal(wb2.getWorksheet('물건챙기기').rowCount,4,'창고 시트 = 사무실 줄 빼고 3줄');
+const off=wb2.getWorksheet('사무실 재고');
+assert.ok(off && off.rowCount===2,'사무실 재고 시트 1줄');
+assert.equal(String(off.getRow(2).getCell(2).value).includes('시크도도'),true);
+const s2=wb2.getWorksheet('닉네임별 합계');
+assert.match(String(s2.getRow(3).getCell(6).value),/\(사무실\)/);
 console.log('test-picking-nickname-summary: ok');

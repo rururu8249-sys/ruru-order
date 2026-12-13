@@ -229,11 +229,11 @@ assert.equal(mod.includedNote(issueRows.filter(r => r.color === '블랙')), '환
   assert.ok(writes.length > n0 && w.payload.office_stock_at && w.payload.picked_at && w.ids.map(String).join() === '40', '사무실 = office_stock_at·picked_at 그 줄만');
   let txt = flat(t4.toJSON());
   // [22:55 사장님] 사무실 줄은 창고 숫자(총·챙긴·남은)에서 빠지고 괄호로 따로
-  assert.ok(txt.includes('사무실·별도 재고로 챙김') && txt.includes('총 챙길 물건 4개') && txt.includes('(사무실 1개 따로)') && txt.includes('챙긴 물건 0개') && txt.includes('남은 물건 4개') && txt.includes('챙긴 0/1 (사무실 1)'), '사무실은 창고 숫자에서 빠짐: ' + txt.slice(0,400));
+  assert.ok(txt.includes('사무실 재고에서 보냄 · 창고에서 안 가져와요') && txt.includes('총 챙길 물건 4개') && txt.includes('(사무실 재고 1개 따로)') && all(n => nodeText(n) === '창고로').length === 1 && txt.includes('챙긴 물건 0개') && txt.includes('남은 물건 4개') && txt.includes('챙긴 0/1 (사무실 1)'), '사무실은 창고 숫자에서 빠짐: ' + txt.slice(0,400));
   // 옵션 한 번에: S 남은 1줄이라 버튼 없음, M 은 한 줄(수량 3)이라 버튼 없음 → 수량 배지 빨강
   assert.equal(all(n => /^이 옵션/.test(nodeText(n))).length, 0, '남은 줄 2줄 미만이면 옵션 한 번에 버튼 없음');
   // 사무실 줄의 체크칸을 누르면 사무실·챙김 둘 다 해제
-  const box = all(n => n.props['aria-label'] === '챙김 해제')[0];
+  const box = all(n => n.props['aria-label'] === '사무실 재고 해제 · 창고에서 챙기기로')[0];
   await act(async () => { await box.props.onClick(); });
   assert.equal(writes.at(-1).payload.office_stock_at, null); assert.equal(writes.at(-1).payload.picked_at, null);
   txt = flat(t4.toJSON());

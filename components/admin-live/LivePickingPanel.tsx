@@ -657,14 +657,21 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
       <div key={r.id} className={`flex items-center gap-2 border-t border-line first:border-t-0 ${isOffice ? "bg-info-bg" : on ? "bg-ok-bg" : "bg-surface"}`}>
         {/* 체크는 □ 칸만 눌러야 된다(줄 나머지는 안 눌림) — 누르는 범위는 칸 둘레 44px */}
         <div className="flex min-h-[52px] min-w-0 flex-1 items-center gap-2 py-2 pl-1 pr-3">
-          <button type="button" disabled={blocked} onClick={() => void (isOffice ? setOfficeFor([r.id], false) : setPickedFor([r.id], !on))} aria-pressed={on} aria-label={on ? "챙김 해제" : "챙김"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:cursor-wait">
-            {checkBox(on)}
-          </button>
-          <span className={`min-w-0 flex-1 ${on ? "text-ink-mute" : "text-ink"}`}>{children}{isOffice ? <span className="mt-0.5 block text-[12px] font-bold text-info-tx">사무실·별도 재고로 챙김</span> : null}</span>
+          {/* [12-13 23:04 사장님] 사무실 재고 줄 = 창고에서 안 가져오는 줄 — 초록 체크(창고에서 챙김)처럼 보이지 않게 파란 「사」 칸 */}
+          {isOffice ? (
+            <button type="button" disabled={blocked} onClick={() => void setOfficeFor([r.id], false)} aria-label="사무실 재고 해제 · 창고에서 챙기기로" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:cursor-wait">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-info-tx text-[13px] font-bold text-white" aria-hidden>사</span>
+            </button>
+          ) : (
+            <button type="button" disabled={blocked} onClick={() => void setPickedFor([r.id], !on)} aria-pressed={on} aria-label={on ? "챙김 해제" : "챙김"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:cursor-wait">
+              {checkBox(on)}
+            </button>
+          )}
+          <span className={`min-w-0 flex-1 ${on ? "text-ink-mute" : "text-ink"}`}>{children}{isOffice ? <span className="mt-0.5 block text-[12px] font-bold text-info-tx">사무실 재고에서 보냄 · 창고에서 안 가져와요</span> : null}</span>
           {/* 수량 2개↑ = 빨간 큰 배지(더 챙기거나 덜 챙기는 것 방지) */}
           <span className={`shrink-0 tabular-nums ${r.qty > 1 && !on ? "rounded-lg bg-danger-tx px-2 py-0.5 text-[16px] font-black text-white" : `text-[16px] font-bold ${on ? "text-ink-mute" : "text-ink"}`}`}>{r.qty}개</span>
           {officeOk ? (
-            <button type="button" disabled={blocked} onClick={() => void setOfficeFor([r.id], !isOffice)} aria-pressed={isOffice} title="창고가 아니라 사무실·별도 재고에서 챙겼을 때" className={`h-9 shrink-0 rounded-lg border px-2 text-[12px] font-bold disabled:cursor-wait ${isOffice ? "border-info-tx bg-info-tx text-white" : "border-line bg-surface text-ink-soft hover:bg-surface-2"}`}>사무실</button>
+            <button type="button" disabled={blocked} onClick={() => void setOfficeFor([r.id], !isOffice)} aria-pressed={isOffice} title={isOffice ? "사무실 재고가 아니면 — 다시 창고에서 챙길 물건으로" : "사무실에 재고가 있어 창고에서 안 가져올 때"} className={`h-9 shrink-0 rounded-lg border px-2 text-[12px] font-bold disabled:cursor-wait ${isOffice ? "border-info-tx bg-surface text-info-tx hover:bg-info-bg" : "border-line bg-surface text-ink-soft hover:bg-surface-2"}`}>{isOffice ? "창고로" : "사무실"}</button>
           ) : null}
           {!on ? <button type="button" disabled={blocked} onClick={() => void markSoldOut(r)} title="재고가 없어 못 보내는 상품 — 환불로 고객이슈 등록" className="h-9 shrink-0 rounded-lg border border-line bg-surface px-2 text-[12px] font-bold text-danger-tx hover:bg-danger-bg disabled:cursor-wait">품절</button> : null}
         </div>
@@ -753,7 +760,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
               {loading ? <p className="text-[13px] font-semibold text-ink">챙김 상태 확인 중…</p> : (
                 <section aria-label="물건챙기기 상품 수량 현황" className="rounded-lg border border-line bg-surface-2 px-2.5 py-1.5">
                   <div className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] text-ink tabular-nums">
-                    <strong className="text-[20px] font-black">총 챙길 물건 {totalAll}개{officeAll > 0 ? <span className="ml-1 text-[14px] font-bold text-info-tx">(사무실 {officeAll}개 따로)</span> : null}</strong>
+                    <strong className="text-[20px] font-black">총 챙길 물건 {totalAll}개{officeAll > 0 ? <span className="ml-1 text-[14px] font-bold text-info-tx">(사무실 재고 {officeAll}개 따로)</span> : null}</strong>
                     <span>결제완료 <b className="font-black">{paidAll}개</b></span>
                     <span className={unpaidAll>0?'font-bold text-danger-tx':'text-ink-soft'}>미결제 <b>{unpaidAll}개</b>{!showUnpaid?' (목록 숨김)':''}</span>
                   </div>

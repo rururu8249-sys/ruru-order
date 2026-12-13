@@ -547,7 +547,7 @@ export async function exportLiveOrdersForPicking(orders: LiveOrder[], meta: Expo
   const mainByItemId = new Map(builtRows.mainRows.map((row) => [row.itemId, row]));
   const attentionByItemId = new Map(builtRows.attentionRows.map((row) => [row.itemId, row]));
   const visible = meta.visibleItemIds ? new Set(meta.visibleItemIds.map(String)) : null;
-  type RowWithKey = { row: WorkbookRow; unpaid: boolean; attention: boolean; product: string; color: string; size: string; time: number; orderKey: string; gift: boolean; group: { key: string; label: string; sort: string } | null };
+  type RowWithKey = { row: WorkbookRow; office?: boolean; unpaid: boolean; attention: boolean; product: string; color: string; size: string; time: number; orderKey: string; gift: boolean; group: { key: string; label: string; sort: string } | null };
   const keyedRows: RowWithKey[] = [];
 
   orderedOrders.forEach((order) => {
@@ -569,7 +569,7 @@ export async function exportLiveOrdersForPicking(orders: LiveOrder[], meta: Expo
       row.push(meta.officeItemIds?.has(String(order.id)) ? "사무실" : pickedIds?.has(String(order.id)) ? "✓" : "");
       const groupNoItem = ranges ? pickBroadcastGroup(order, ranges) : null;
       if (groupNoItem) row.push(groupNoItem.label);
-      keyedRows.push({ row, unpaid, attention: false, product: clean(order.orderSummary) || "상품명없음", color: "", size: "", time: orderTime(order), orderKey: String(order.groupId || order.id), gift: false, group: groupNoItem });
+      keyedRows.push({ row, office: Boolean(meta.officeItemIds?.has(String(order.id))), unpaid, attention: false, product: clean(order.orderSummary) || "상품명없음", color: "", size: "", time: orderTime(order), orderKey: String(order.groupId || order.id), gift: false, group: groupNoItem });
       return;
     }
 
@@ -595,7 +595,7 @@ export async function exportLiveOrdersForPicking(orders: LiveOrder[], meta: Expo
       row.push(meta.officeItemIds?.has(String(item.id)) ? "사무실" : picked ? "✓" : "");
       const group = ranges ? pickBroadcastGroup(order, ranges) : null;
       if (group) row.push(group.label);
-      keyedRows.push({ row, unpaid, attention: built.kind !== "일반" && !pullKind, product: itemName(item), color: clean(item.color), size: clean(item.size), time: orderTime(order), orderKey: String(order.groupId || order.id), gift: isEventGiftItem(item), group });
+      keyedRows.push({ row, office: Boolean(meta.officeItemIds?.has(String(item.id))), unpaid, attention: built.kind !== "일반" && !pullKind, product: itemName(item), color: clean(item.color), size: clean(item.size), time: orderTime(order), orderKey: String(order.groupId || order.id), gift: isEventGiftItem(item), group });
     });
   });
 
@@ -605,6 +605,11 @@ export async function exportLiveOrdersForPicking(orders: LiveOrder[], meta: Expo
   // Each pending item belongs to exactly one sheet. Changed/late-paid items
   // are actionable only in the separate attention sheet, never duplicated here.
   const ordinaryRows = keyedRows.filter((row) => !row.attention);
+  // [2026-12-13 23:04 사장님 「사무실 재고가 있으면 창고에서 돈 내고 또 가져올 필요 없음」]
+  //   창고 시트(첫 시트·방송별)엔 창고에서 가져올 줄만 — 업체 주문 장수가 맞게. 사무실 재고 줄은 「사무실 재고」 시트로 따로.
+  //   닉네임별 합계는 손님이 산 것 전부라 그대로(산 상품 줄에 「(사무실)」 표시).
+  const warehouseRows = ordinaryRows.filter((row) => !row.office);
+  const officeRows = ordinaryRows.filter((row) => row.office);
   // [2026-11-25] 2개 이상 산 손님 색 — 이 시트 줄 기준·선물 빼고 수량 합. 색은 시트에 처음 나온 순서로 돌려 줘서 붙어 있는 손님끼리 다름
   const nickOf = (k: RowWithKey) => String(k.row[1] ?? "").trim() || "(닉네임 없음)";
   const multiBuyerColor = new Map<string, string>();
@@ -684,7 +689,7 @@ export async function exportLiveOrdersForPicking(orders: LiveOrder[], meta: Expo
   const groupList: { label: string; sort: string; rows: RowWithKey[] }[] = [];
   if (ranges) {
     const groups = new Map<string, { label: string; sort: string; rows: RowWithKey[] }>();
-    for (const k of ordinaryRows) {
+    for (const k of warehouseRows) {
       if (!k.group) continue;
       const g = groups.get(k.group.key) || { label: k.group.label, sort: k.group.sort, rows: [] };
       g.rows.push(k);
@@ -694,13 +699,14 @@ export async function exportLiveOrdersForPicking(orders: LiveOrder[], meta: Expo
   }
   // [2026-11-26 사장님 「첫 시트 제목 — 방송 하나면 방송 날짜·제목, 기간이면 기간」] 첫 시트(전부 쭉) 이름
   //   방송 하나 = 「11.21(토) 해외명품고퀄의류14」 · 여럿 = 「11.06(금)~11.22(일) 전체」 · 방송 목록 없으면 예전 「물건챙기기」
-  const used = new Set<string>(["닉네임별 합계", "변경 및 추가", "고객이슈·특이사항"]);
+  const used = new Set<string>(["닉네임별 합계", "변경 및 추가", "고객이슈·특이사항", "사무실 재고"]);
   const dayOf = (label: string) => label.split(" ")[0] || label;
   const firstName = groupList.length === 1 ? groupList[0].label
     : groupList.length > 1 ? `${dayOf(groupList[0].label)}~${dayOf(groupList[groupList.length - 1].label)} 전체`
     : "물건챙기기";
-  writePickSheet(safeSheetName(firstName, used), ordinaryRows);
+  writePickSheet(safeSheetName(firstName, used), warehouseRows);
   if (groupList.length > 1) for (const g of groupList) writePickSheet(safeSheetName(g.label, used), g.rows);
+  if (officeRows.length) writePickSheet("사무실 재고", officeRows);
 
   // [2026-11-25 사장님 「닉네임별 구매 개수 파악」] 두 번째 시트 「닉네임별 합계」 — 위 «물건챙기기» 시트 줄을 그대로 닉네임마다 묶은 것(표시 전용·재계산 없음).
   //   개수·금액은 위 시트의 수량·상품금액 칸 합. 미입금 줄은 따로 셈. 정렬 = 총 개수 많은 순.
@@ -717,7 +723,7 @@ export async function exportLiveOrdersForPicking(orders: LiveOrder[], meta: Expo
       sum.amount += amount;
       if (k.unpaid) sum.unpaidQty += qty;
       const option = String(k.row[3] ?? "").trim();
-      sum.lines.push(`${String(k.row[2] ?? "").trim()}${option ? ` ${option}` : ""} ×${qty}${k.unpaid ? " (미입금)" : ""}`);
+      sum.lines.push(`${String(k.row[2] ?? "").trim()}${option ? ` ${option}` : ""} ×${qty}${k.unpaid ? " (미입금)" : ""}${k.office ? " (사무실)" : ""}`);
       byNick.set(nick, sum);
     }
     const sums = [...byNick.values()].sort((a, b) => b.qty - a.qty || b.amount - a.amount || a.nick.localeCompare(b.nick, "ko"));
