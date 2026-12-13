@@ -5,7 +5,7 @@ const panel = fs.readFileSync('components/admin-live/AdminLiveRefundLedgerPanel.
 assert.match(panel, /createMode \? ISSUE_KINDS\.filter\(\(k\) => k !== "ship"\) : ISSUE_KINDS/, '새 등록 유형은 환불·교환·기타');
 assert.match(panel, /\{!isExchange && createMode \? accountQuick : !isExchange \? \(/, '등록 땐 환불 금액·방법 숨김, 계좌 칸만(2026-12-13)');
 assert.match(panel, /createMode && !isExchange && !isCardOrder && method === "계좌이체"/, '등록 계좌 칸은 무통장 환불만');
-assert.match(panel, /\{!isEtc && !createMode \? \(/, '등록 땐 반품 날짜 숨김');
+assert.match(panel, /\{!isEtc && !createMode && !memoNoReturn\(issueMemo\) \? \(/, '등록 땐 반품 날짜 숨김');
 assert.match(panel, /createMode && !isExchange && earnedPoints > 0/, '포인트 회수 안내는 그대로');
 assert.match(panel, /function visiblePresets\(kind: IssueKind, _current: string\) \{\n  return ISSUE_MEMO_PRESETS\[kind\] \|\| \[\];/, '[2026-12-10] 사유 칩 전부(환불 5·교환 4)');
 assert.match(panel, /업체에 반납해야 해요/, '[2026-12-10] 업체 반납 체크');

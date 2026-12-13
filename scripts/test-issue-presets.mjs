@@ -15,7 +15,7 @@ for (const k of ['refund', 'exchange', 'ship']) { const labels = ISSUE_MEMO_PRES
 // 예전 칩의 반품비 판정 그대로: 품절·불량·오배송 = 상품문제(반품비 0), 단순변심·사이즈·색상 = 단순변심(반품비 칸)
 const R = (k, l) => ISSUE_MEMO_PRESETS[k].find((p) => p.label === l).reason;
 // [2026-12-10] 사장님 확정 칩 이름(지난 기록 222건 실측 — 품절·재고없음이 가장 많음)
-assert.deepEqual(ISSUE_MEMO_PRESETS.refund.map((p) => p.label), ['품절·재고없음', '주문취소', '불량·오배송', '단순변심', '기타']);
+assert.deepEqual(ISSUE_MEMO_PRESETS.refund.map((p) => p.label), ['품절·재고없음', '주문취소', '불량·오배송', '분실·미수령', '단순변심', '기타']);
 assert.deepEqual(ISSUE_MEMO_PRESETS.exchange.map((p) => p.label), ['단순변심', '불량·오배송', '재고없어 다른상품', '기타']);
 assert.deepEqual(ISSUE_MEMO_PRESETS.ship.map((p) => p.label), ['방종후 주문건', '추가주문', '기타']);
 assert.equal(R('refund', '품절·재고없음'), '상품문제'); assert.equal(R('refund', '불량·오배송'), '상품문제'); assert.equal(R('refund', '단순변심'), '단순변심'); assert.equal(R('refund', '주문취소'), '단순변심');
@@ -45,3 +45,5 @@ assert.equal(transferCopyBlock({ bankName: 'NH농협은행', account: '109122087
   'NH농협은행 10912208746 황선덕 47,000원\n그니맘(황선덕) · RURU-MVDS9T9U\n메종 가디건(블랙/L)×1\n사이즈 작아서 반품 만원 차감후 환불\n57,000원 − 차감 10,000원 = 47,000원');
 assert.equal(transferCopyBlock({ bankName: 'X', account: '1', holder: 'a', amount: 24000, base: 24000, shipping: 4000 }).split('\n').at(-1), '20,000원 + 배송비 4,000원 = 24,000원');
 console.log('test-issue-presets: ok');
+
+assert.equal(R('refund','분실·미수령'),'상품문제'); // 분실 = 사업자 쪽 사고 → 반품비 0

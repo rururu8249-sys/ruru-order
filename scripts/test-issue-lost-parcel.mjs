@@ -1,0 +1,13 @@
+import assert from "node:assert/strict";
+const { issueNextStep, memoNoReturn } = await import(process.cwd()+"/lib/issueActions.ts");
+const { presetFromSaved } = await import(process.cwd()+"/lib/refundLedger.ts");
+const task=(memo)=>({id:"t",status:"open",task_type:"refund",body:memo});
+const led={id:"L",stage:"접수",method:"계좌이체"};
+assert.equal(issueNextStep(task("옷이 사라졌어요...젠장"),led),null);
+assert.equal(issueNextStep(task("배송 분실 환불"),led),null);
+assert.equal(issueNextStep(task("단순변심 환불"),led),"requested");
+assert.equal(issueNextStep(task("배송 분실 환불"),{...led,method:"카드취소"}),"cardRequested");
+assert.equal(memoNoReturn("택배 못 받았대요"),true);
+assert.equal(memoNoReturn("사이즈 작아요"),false);
+assert.equal(presetFromSaved("refund","배송 분실 환불","상품문제"),"분실·미수령");
+console.log("ok");

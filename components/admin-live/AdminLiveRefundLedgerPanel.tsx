@@ -9,7 +9,7 @@ import { showAdminToast } from "@/lib/adminToast";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
 import IssueExtraItems from "./IssueExtraItems";
 import IssueProgressChips from "./IssueProgressChips";
-import { ISSUE_STEP_LABEL, issueNextStep, markIssueLedgerStep } from "@/lib/issueActions";
+import { ISSUE_STEP_LABEL, issueNextStep, markIssueLedgerStep, memoNoReturn } from "@/lib/issueActions";
 import LiveOrderRegisteredProductPicker from "./LiveOrderRegisteredProductPicker";
 import { parseBankAccount, bankDisplayName, isExcludedHolder } from "@/lib/parseBankAccount";
 import {
@@ -775,7 +775,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               {!isEtc && !presetLabel && reasonChip ? <div className="mt-1.5 text-[12px] text-ink-mute">저장된 사유: {reasonChip}</div> : null}
               {/* [2026-10-26 사장님] 메모는 사유 칩 바로 아래 */}
               <div className="mt-3">{memoBlock}</div>
-              {!isEtc && !isShip ? (
+              {/* [2026-12-13] 분실·품절·주문취소처럼 돌려받을 물건이 없으면 업체 반납·반품 날짜를 숨긴다(저장값은 그대로) */}
+              {!isEtc && !isShip && !memoNoReturn(issueMemo) ? (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <label className="flex min-h-[44px] cursor-pointer items-center gap-2 text-[14px] font-semibold text-ink">
                     <input type="checkbox" checked={vendorNeeded} onChange={(e) => setVendorNeeded(e.target.checked)} className="h-5 w-5 accent-[var(--color-ink)]" />
@@ -789,7 +790,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               ) : null}
               {/* 반품 날짜 — 환불·교환만. 사유 칩과 헷갈리지 않게 칩(동그란 알약) 대신 날짜 칸 모양(8px)
                    [2026-12-03] 등록할 땐 숨김(진행하면서 「정보 수정」에서) — 저장값·처리창은 그대로 */}
-              {!isEtc && !createMode ? (
+              {!isEtc && !createMode && !memoNoReturn(issueMemo) ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="text-[12px] text-ink-mute">반품 날짜</span>
                 {([["req", "회수 신청", returnRequestedOn, setReturnRequestedOn], ["recv", "도착", returnReceivedOn, setReturnReceivedOn]] as const).map(([key, label, val, setVal]) => {

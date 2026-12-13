@@ -79,10 +79,13 @@ export const ISSUE_STEP_QUESTION: Record<IssueStep, string> = {
   cardDone: "카드취소 됐나요?",
 };
 
-/** 돌려받을 물건이 없는 이슈(품절·재고없음·주문취소·챙기기 전) — 메모 첫 줄 기준(사유 칩이 메모 첫머리를 정함) */
+/** 돌려받을 물건이 없는 메모인지(품절·재고없음·주문취소·챙기기 전·배송 분실·미수령) — 메모 첫 줄 기준(사유 칩이 메모 첫머리를 정함) */
+export function memoNoReturn(memo: string): boolean {
+  const first = String(memo ?? "").split("\n")[0].trim();
+  return /품절|재고\s?없|주문\s?취소|챙기기 전|분실|미수령|못\s?받|안\s?왔|사라졌|배송\s?사고/.test(first);
+}
 export function issueNoReturn(task: IssueTaskLike): boolean {
-  const first = splitIssueBody(String(task.body ?? "")).memo.split("\n")[0].trim();
-  return /품절|재고\s?없|주문\s?취소|챙기기 전/.test(first);
+  return memoNoReturn(splitIssueBody(String(task.body ?? "")).memo);
 }
 
 /** 등록 때 「업체에 반납해야 해요」 체크(admin_tasks.raw_payload.vendor_return) */

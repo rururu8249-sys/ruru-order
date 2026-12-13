@@ -507,6 +507,8 @@ export const ISSUE_MEMO_PRESETS: Record<IssueKind, IssueMemoPreset[]> = {
     { label: "품절·재고없음", memo: "품절 상품 환불", reason: "상품문제", alias: ["품절상품 환불", "품절상품 주문", "품절상품주문 환불"] },
     { label: "주문취소", memo: "주문 취소 환불", reason: "단순변심", alias: ["물건 챙기기 전 환불"] },
     { label: "불량·오배송", memo: "상품불량 환불", reason: "상품문제", alias: ["불량·하자 환불", "오배송 환불"] },
+    // [2026-12-13 사장님 조아라 「출고했는데 옷이 안 왔대 — 분실 사고 환불」] 돌려받을 물건 없음(회수·도착·업체 반납 건너뜀) · 사업자 쪽 사고라 반품비 0
+    { label: "분실·미수령", memo: "배송 분실 환불", reason: "상품문제", alias: ["분실 환불", "미수령 환불"] },
     { label: "단순변심", memo: "단순변심 환불", reason: "단순변심" },
     { label: "기타", memo: "", reason: "기타" },
   ],
@@ -542,7 +544,7 @@ export function presetFromSaved(kind: IssueKind, memo: unknown, reason: unknown)
   const byReason = r ? list.find((p) => p.label === r && p.reason === r) : undefined;
   if (byReason) return byReason.label;
   // 메모에 칩 낱말(불량·오배송·품절…)이 들어 있고 사유도 맞으면 그 칩(예: 「팔 단면이 다름 불량 교환」 + 상품문제 → 상품불량)
-  const WORDS: Record<string, string[]> = { "불량·오배송": ["불량", "하자", "오배송"], "품절·재고없음": ["품절"], "재고없어 다른상품": ["재고"], 주문취소: ["취소"], 단순변심: ["변심", "사이즈", "색상"] };
+  const WORDS: Record<string, string[]> = { "불량·오배송": ["불량", "하자", "오배송"], "품절·재고없음": ["품절"], "분실·미수령": ["분실", "미수령", "사라졌"], "재고없어 다른상품": ["재고"], 주문취소: ["취소"], 단순변심: ["변심", "사이즈", "색상"] };
   const byWord = first ? list.find((p) => (!r || p.reason === r) && p.label !== "기타" && (WORDS[p.label] || [p.label]).some((w) => first.includes(w))) : undefined;
   return byWord ? byWord.label : "";
 }
