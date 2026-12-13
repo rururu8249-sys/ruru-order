@@ -124,7 +124,7 @@ import CustomerOrderLookupBottomSheet, {
 } from "@/components/customer/CustomerOrderLookupBottomSheet";
 import OrderKakaoNicknameNotice from "@/components/order/OrderKakaoNicknameNotice";
 import DuplicateOrderSpotlight, { type DuplicateOrderInfo } from "@/components/customer/DuplicateOrderSpotlight";
-import { matchSubmittedDuplicate } from "@/lib/submittedDuplicate";
+import { matchSubmittedDuplicate, submittedItemKey } from "@/lib/submittedDuplicate";
 import { EXAMPLE_HANDLE_MESSAGE, isExampleHandle } from "@/lib/youtubeHandleInput";
 import OrderNicknameConflictNotice from "@/components/order/OrderNicknameConflictNotice";
 import CustomerBlockedNotice from "@/components/customer/CustomerBlockedNotice";
@@ -1955,8 +1955,10 @@ export default function OrderPage() {
   const [pendingPurchaseConsentSubmit, setPendingPurchaseConsentSubmit] = useState<{ allowMissingDetailAddress?: boolean } | null>(null);
   const purchaseConsentDecisionRef = useRef(false);
   // [2026-12-13 사장님] 같은 상품·옵션 주문서를 또 내려 하면 제출 대신 주문내역에서 그 주문서를 가리킨다.
-  const [dupGuide, setDupGuide] = useState<DuplicateOrderInfo | null>(null);
+  const [dupGuide, setDupGuide] = useState<(DuplicateOrderInfo & { dupKeys?: string[] }) | null>(null);
   const dupSkipRef = useRef(false);
+  // 「이건 빼고 나머지만 주문」 → 겹친 상품을 빼고 장바구니가 바뀐 «다음 화면»에서 다시 제출(옛 장바구니로 제출 방지)
+  const dupResubmitRef = useRef(false);
   // [2026-11-29 리뉴얼] 선물 배송지 확인 — 브라우저 확인창(window.confirm) 대신 화면 안 확인창. 결과만 돌려줌(데이터 무변경).
   const [giftConfirm, setGiftConfirm] = useState<{ recipient: string; phone: string; address: string } | null>(null);
   const giftConfirmResolveRef = useRef<((ok: boolean) => void) | null>(null);
@@ -5340,11 +5342,28 @@ export default function OrderPage() {
       }
       const { data, error } = await query.order("created_at", { ascending: false }).limit(300);
       if (error || !Array.isArray(data)) return null;
-      return matchSubmittedDuplicate(items, data as Record<string, unknown>[]);
+      const m = matchSubmittedDuplicate(items, data as Record<string, unknown>[]);
+      if (!m) return null;
+      const dupSet = new Set(m.dupKeys);
+      const named = items.filter((it) => String(it.product_name ?? "").trim());
+      const dupItems = named.filter((it) => dupSet.has(submittedItemKey(it.product_name, it.color, it.size)));
+      const dupLabels = dupItems.map((it) => {
+        const opt = [it.color, it.size].map((v) => String(v ?? "").trim()).filter((v) => v && v !== "없음").join("/");
+        return `${String(it.product_name ?? "").trim()}${opt ? ` ${opt}` : ""}`;
+      });
+      return { groupId: m.groupId, payment: m.payment, paid: m.paid, dupLabels, restCount: named.length - dupItems.length, dupKeys: m.dupKeys } as DuplicateOrderInfo & { dupKeys: string[] };
     } catch {
       return null;
     }
   };
+
+  // 「이건 빼고 나머지만 주문」: 장바구니가 바뀐 뒤에 한 번만 다시 제출(남은 상품은 다시 중복 검사를 거침)
+  useEffect(() => {
+    if (!dupResubmitRef.current) return;
+    dupResubmitRef.current = false;
+    void handleSubmitOrderClick();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [items]);
 
   const confirmRegisteredOptionSelectSheet = async () => {
     const parent = registeredOptionSelectProduct;
@@ -11030,6 +11049,16 @@ export default function OrderPage() {
               setOrderLookupOpen(false);
               dupSkipRef.current = true;
               void handleSubmitOrderClick();
+            }}
+            onSubmitRest={() => {
+              const dupSet = new Set(dupGuide.dupKeys ?? []);
+              setDupGuide(null);
+              setOrderLookupOpen(false);
+              const next = items.filter((it) => !String(it.product_name ?? "").trim() || !dupSet.has(submittedItemKey(it.product_name, it.color, it.size)));
+              // 바뀐 게 없거나 다 빠지면 다시 제출 안 함(엉뚱한 때 저절로 제출되는 일 방지)
+              if (next.length === items.length || !next.some((it) => String(it.product_name ?? "").trim())) return;
+              dupResubmitRef.current = true;
+              setItems(next);
             }}
           />
         ) : null}

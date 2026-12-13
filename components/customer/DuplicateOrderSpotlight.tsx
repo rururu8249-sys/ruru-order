@@ -10,6 +10,10 @@ export type DuplicateOrderInfo = {
   groupId: string;
   payment: "무통장입금" | "카드결제";
   paid: boolean;
+  /** 장바구니에서 이미 낸 주문서와 겹친 상품 이름(옵션 포함) */
+  dupLabels?: string[];
+  /** 겹치지 않은 나머지 상품 수 — 1 이상이면 「겹친 상품 빼고 나머지만 내기」 */
+  restCount?: number;
 };
 
 type Box = { x: number; y: number; w: number; h: number };
@@ -19,11 +23,13 @@ export default function DuplicateOrderSpotlight({
   zIndex,
   onClose,
   onBuyAgain,
+  onSubmitRest,
 }: {
   info: DuplicateOrderInfo;
   zIndex: number;
   onClose: () => void;
   onBuyAgain: () => void;
+  onSubmitRest?: () => void;
 }) {
   const [box, setBox] = useState<Box | null>(null);
   const [vh, setVh] = useState(800);
@@ -51,6 +57,8 @@ export default function DuplicateOrderSpotlight({
       ? "카드 결제 링크는 카톡으로 가요. 조금 늦게 와도 주문은 된 거예요."
       : "아래 「입금 계좌 확인하기」를 누르고 입금만 하시면 돼요.";
 
+  const rest = onSubmitRest ? Math.max(0, info.restCount ?? 0) : 0;
+  const labels = info.dupLabels ?? [];
   const dim = "rgba(0,0,0,0.66)";
   const pad = 6;
   const hole = box ? { x: Math.max(0, box.x - pad), y: Math.max(0, box.y - pad), w: Math.min(vw, box.w + pad * 2), h: box.h + pad * 2 } : null;
@@ -110,7 +118,7 @@ export default function DuplicateOrderSpotlight({
         {askAgain ? (
           <>
             <div style={{ fontSize: "20px", fontWeight: 800, color: "#111111" }}>정말 하나 더 사요?</div>
-            <div style={{ marginTop: "6px", fontSize: "16px", fontWeight: 600, color: "#39393B", lineHeight: 1.5, wordBreak: "keep-all" }}>같은 상품이 한 번 더 주문돼요.</div>
+            <div style={{ marginTop: "6px", fontSize: "16px", fontWeight: 600, color: "#39393B", lineHeight: 1.5, wordBreak: "keep-all" }}>{rest > 0 ? "이미 낸 상품까지 한 번 더 주문돼요." : "같은 상품이 한 번 더 주문돼요."}</div>
             <div style={{ marginTop: "16px", display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
               <button type="button" onClick={() => setAskAgain(false)} style={{ minHeight: "52px", borderRadius: "9999px", border: "1px solid #CACACB", background: "#FFFFFF", fontSize: "16px", fontWeight: 700, color: "#111111", cursor: "pointer" }}>아니요</button>
               <button type="button" onClick={onBuyAgain} style={{ minHeight: "52px", borderRadius: "9999px", border: "none", background: "#111111", fontSize: "16px", fontWeight: 700, color: "#FFFFFF", cursor: "pointer" }}>네, 하나 더</button>
@@ -120,8 +128,20 @@ export default function DuplicateOrderSpotlight({
           <>
             <div style={{ fontSize: "22px", fontWeight: 800, color: "#D30005" }}>이미 낸 주문서예요</div>
             <div style={{ marginTop: "8px", fontSize: "17px", fontWeight: 700, color: "#111111", lineHeight: 1.5, wordBreak: "keep-all" }}>{line}</div>
-            <div style={{ marginTop: "4px", fontSize: "16px", fontWeight: 600, color: "#39393B", wordBreak: "keep-all" }}>주문서를 다시 내지 않으셔도 돼요.</div>
-            <button type="button" onClick={onClose} style={{ marginTop: "16px", width: "100%", minHeight: "56px", borderRadius: "9999px", border: "none", background: "#111111", fontSize: "18px", fontWeight: 700, color: "#FFFFFF", cursor: "pointer" }}>확인했어요</button>
+            {rest > 0 ? (
+              <>
+                <div style={{ marginTop: "10px", padding: "10px 12px", borderRadius: "12px", background: "#F5F5F5", fontSize: "15px", fontWeight: 700, color: "#111111", lineHeight: 1.5, wordBreak: "keep-all" }}>
+                  이미 낸 상품: {labels.join(", ")}
+                </div>
+                <button type="button" onClick={onSubmitRest} style={{ marginTop: "14px", width: "100%", minHeight: "56px", borderRadius: "9999px", border: "none", background: "#111111", fontSize: "18px", fontWeight: 700, color: "#FFFFFF", cursor: "pointer" }}>이건 빼고 나머지 {rest}개만 주문</button>
+                <button type="button" onClick={onClose} style={{ marginTop: "10px", width: "100%", minHeight: "48px", borderRadius: "9999px", border: "1px solid #CACACB", background: "#FFFFFF", fontSize: "16px", fontWeight: 700, color: "#111111", cursor: "pointer" }}>확인했어요</button>
+              </>
+            ) : (
+              <>
+                <div style={{ marginTop: "4px", fontSize: "16px", fontWeight: 600, color: "#39393B", wordBreak: "keep-all" }}>주문서를 다시 내지 않으셔도 돼요.</div>
+                <button type="button" onClick={onClose} style={{ marginTop: "16px", width: "100%", minHeight: "56px", borderRadius: "9999px", border: "none", background: "#111111", fontSize: "18px", fontWeight: 700, color: "#FFFFFF", cursor: "pointer" }}>확인했어요</button>
+              </>
+            )}
             <button type="button" onClick={() => setAskAgain(true)} style={{ marginTop: "10px", width: "100%", minHeight: "40px", border: "none", background: "transparent", fontSize: "14px", fontWeight: 600, color: "#707072", textDecoration: "underline", textUnderlineOffset: "3px", cursor: "pointer" }}>똑같은 걸 하나 더 살게요</button>
           </>
         )}
