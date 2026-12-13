@@ -8118,7 +8118,7 @@ export default function OrderPage() {
             /* [2026-11-26] 구독 인증(관리자 통과 포함)한 손님 — 첫 화면에도 「배송비 무료」를 바로 보이게 */
             <div role="status" style={{ marginTop: "10px", display: "flex", gap: "10px", alignItems: "center", background: "#E6F4EC", border: "1.5px solid #007D48", borderRadius: "12px", padding: "12px 14px", color: "#007D48", wordBreak: "keep-all" }}>
               <span aria-hidden="true" style={{ flexShrink: 0, width: "26px", height: "26px", borderRadius: "50%", background: "#007D48", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "15px", fontWeight: 800 }}>✓</span>
-              <span style={{ fontSize: "15px", fontWeight: 700, lineHeight: 1.4 }}>구독 인증 완료 · 이번 주문 배송비 무료</span>
+              <span style={{ fontSize: "15px", fontWeight: 700, lineHeight: 1.4 }}>{isRemoteAreaShippingAddress && !subscribeConfig.waiveRemote ? "구독 인증 완료 · 기본 배송비 무료 (제주·도서산간은 추가 배송비만)" : "구독 인증 완료 · 이번 주문 배송비 무료"}</span>
             </div>
           ) : null}
           {/* [2026-12-08 사장님] 첫 화면 「구독 캡처 인증」 띠 삭제 — 구독은 주문서 제출 창에서 「구독했어요/안 했어요」로만 묻는다 */}
@@ -9159,11 +9159,13 @@ export default function OrderPage() {
                     <div role="status" style={{ display: "flex", gap: "10px", alignItems: "flex-start", background: "#E6F4EC", border: "1.5px solid #007D48", borderRadius: "12px", padding: "12px 14px", color: "#007D48", lineHeight: 1.45, wordBreak: "keep-all" }}>
                       <span aria-hidden="true" style={{ flexShrink: 0, width: "26px", height: "26px", borderRadius: "50%", background: "#007D48", color: "#FFFFFF", display: "flex", alignItems: "center", justifyContent: "center", fontSize: "15px", fontWeight: 800 }}>✓</span>
                       <span style={{ minWidth: 0 }}>
-                        <span style={{ display: "block", fontSize: "16px", fontWeight: 700 }}>구독 확인! 배송비 {shippingFee > 0 ? `${shippingFee.toLocaleString()}원` : "0원"}</span>
+                        <span style={{ display: "block", fontSize: "16px", fontWeight: 700 }}>구독 확인! 배송비 {shippingFee > 0 ? `${shippingFee.toLocaleString()}원만` : "0원"}</span>
                         <span style={{ display: "block", marginTop: "2px", fontSize: "13px", fontWeight: 500, color: "#1F5C3F" }}>
                           {shipCreditApplied > 0
                             ? `앞 주문 배송비 ${shipCreditApplied.toLocaleString()}원도 빼 드려요`
-                            : `${subscribeWaivedAmount > 0 ? `${subscribeWaivedAmount.toLocaleString()}원 아꼈어요` : "배송비 무료예요"}${shippingFee > 0 ? " · 제주·도서산간 추가 배송비만 받아요" : ""}${subscribeOnce ? " (1회)" : ""}`}
+                            : shippingFee > 0 && isRemoteAreaShippingAddress
+                              ? `기본 배송비 ${subscribeWaivedAmount.toLocaleString()}원은 빠졌어요 · 제주·도서산간 추가 배송비 ${shippingFee.toLocaleString()}원만 받아요${subscribeOnce ? " (1회)" : ""}`
+                              : `${subscribeWaivedAmount > 0 ? `${subscribeWaivedAmount.toLocaleString()}원 아꼈어요` : "배송비 무료예요"}${shippingFee > 0 ? " · 제주·도서산간 추가 배송비만 받아요" : ""}${subscribeOnce ? " (1회)" : ""}`}
                         </span>
                       </span>
                     </div>
@@ -9483,7 +9485,7 @@ export default function OrderPage() {
                   productAmount={productAmount}
                   shippingFee={shippingFee}
                   shippingWaivedFrom={subscribeWaivedAmount > 0 ? shippingFeeBeforeSubscribe : undefined}
-                  shippingWaivedLabel="구독 무료배송"
+                  shippingWaivedLabel={shippingFee > 0 && isRemoteAreaShippingAddress ? "구독 할인 · 제주·도서산간 추가분만" : "구독 무료배송"}
                   shipCreditAmount={shipCreditApplied}
                   cardExtra={cardExtra}
                   totalAmount={totalAmount}

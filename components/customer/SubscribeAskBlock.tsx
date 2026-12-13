@@ -93,7 +93,9 @@ export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFe
       ? `${won(saveAmount)} 빠져요`
       : creditAmount > 0
         ? `${won(creditAmount)} 돌려받기`
-        : `배송비 ${won(yesShippingFee)}`;
+        : yesShippingFee > 0
+          ? `배송비 ${won(yesShippingFee)} (제주·도서산간 추가분만)`
+          : `배송비 ${won(yesShippingFee)}`;
   const noSub = shippingFee > 0 ? `배송비 ${won(shippingFee)}` : "배송비 그대로";
   return (
     <section
@@ -110,7 +112,9 @@ export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFe
         {channelLabel}{channelLabel.includes("루루동이") ? "" : "(루루동이)"} 유튜브 채널 구독하셨어요?
       </div>
       <div style={{ marginTop: "4px", fontSize: "15px", fontWeight: 500, color: "#39393B", lineHeight: 1.5, wordBreak: "keep-all" }}>
-        구독하면 배송비 0원!
+        {yesShippingFee > 0 && saveAmount - creditAmount > 0
+          ? `구독하면 기본 배송비 ${won(saveAmount - creditAmount)} 빠져요. 제주·도서산간은 추가 배송비 ${won(yesShippingFee)}만 내요`
+          : "구독하면 배송비 0원!"}
       </div>
       <div style={{ marginTop: "12px", display: "grid", gap: "8px" }}>
         <Choice selected={answer === "yes"} title="구독했어요" sub={yesSub} onClick={onYes} disabled={saving} />

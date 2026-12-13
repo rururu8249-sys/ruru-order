@@ -212,7 +212,7 @@ export default function SubscribeFreeShipSettingsCard() {
           </div>
           <label className="mt-2 flex items-center gap-2 text-sm text-ink">
             <input type="checkbox" checked={cfg.waiveRemote} onChange={(e) => set({ waiveRemote: e.target.checked })} className="h-4 w-4" style={{ accentColor: "#111111" }} />
-            제주·산간 추가금도 무료 <span className="text-xs text-ink-mute">(끄면 추가금은 받아요)</span>
+            제주·산간 추가금도 무료 <span className="text-xs text-ink-mute">(끄면 기본 배송비만 빼 주고, 제주·산간 추가분은 받아요 · 예: 7,000 − 4,000 = 3,000원)</span>
           </label>
         </div>
 
