@@ -485,6 +485,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   const methodNote = !isExchange && method === "포인트" ? "포인트 지급은 회원 상세에서" : "";
   // [2026-12-13] 읽기 화면 「진행」 — 목록·주문상세와 같은 칩 + 다음 단계 버튼(아래 주버튼). 저장값(item) 기준, 표시·날짜 기록만(돈 무접촉).
   const itemRec = item as unknown as Record<string, unknown>;
+  // 계좌이체 환불인데 계좌가 비어 있으면 큰 버튼 = 「계좌 넣기」(표시 전용 판단)
+  const needAccount = !createMode && !isEtc && !isExchange && method === "계좌이체" && amountFinal > 0 && !clean(account) && !item.account_hidden;
   const stepNext = !createMode && stepTask && item.id ? issueNextStep(stepTask as never, itemRec as never, { representative: !openedFromOtherIssue }) : null;
   const progressChips = !createMode && item.id && !isEtc ? issueProgressChips(itemRec as never, bankDisplayName(clean(item.bank)), { pendingButton: !!stepNext }) : [];
   const [stepBusy, setStepBusy] = useState(false);
@@ -968,6 +970,12 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                 <>
                   {onResolve ? <button type="button" disabled={saving || stepBusy} onClick={onResolve} className="h-12 shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-[16px] font-bold text-ok-tx hover:bg-surface-2 disabled:opacity-50">해결완료</button> : null}
                   <button type="button" disabled={saving || stepBusy} onClick={() => void runStep()} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">{stepBusy ? "기록 중…" : ISSUE_STEP_LABEL[stepNext]}</button>
+                </>
+              ) : onResolve && needAccount ? (
+                <>
+                  {/* [2026-12-13] 계좌가 비어 있는 계좌이체 환불 — 할 일은 «계좌 넣기». 다른 방법으로 보냈으면 해결완료(확인창 그대로) */}
+                  <button type="button" disabled={saving} onClick={onResolve} className="h-12 shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-[16px] font-bold text-ok-tx hover:bg-surface-2 disabled:opacity-50">해결완료</button>
+                  <button type="button" disabled={saving} onClick={() => setEditing(true)} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">계좌 넣기</button>
                 </>
               ) : onResolve ? (
                 <button type="button" disabled={saving} onClick={onResolve} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">해결완료</button>

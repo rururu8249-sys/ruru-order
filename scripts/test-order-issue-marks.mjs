@@ -30,13 +30,13 @@ assert.deepEqual(issueTargetItemIds(items, {}), []);
 
 // ── clear-record 라우트 시뮬 ──
 const tasks = new Map([
-  ['t1', { id: 't1', created_at: '2026-10-20T10:00:00Z', status: 'deleted', body: '주문번호: RURU-A\n대상상품: 꼼데', source: 'order_return_flow' }],
-  ['t2', { id: 't2', created_at: '2026-10-21T10:00:00Z', status: 'open', body: '주문번호: RURU-A\n대상상품: 폴로', source: 'order_return_flow' }],
+  ['t1', { id: 't1', created_at: '2026-10-20T10:00:00Z', status: 'deleted', body: '주문번호: RURU-A\n대상상품: 꼼데', source: 'order_return_flow', task_type: 'refund' }],
+  ['t2', { id: 't2', created_at: '2026-10-21T10:00:00Z', status: 'open', body: '주문번호: RURU-A\n대상상품: 폴로', source: 'order_return_flow', task_type: 'refund' }],
   ['t3', { id: 't3', created_at: '2026-10-21T10:00:00Z', status: 'deleted', body: '주문번호: RURU-B', source: 'manual' }],
 ]);
 const orders = [
-  { id: 1, order_lookup_code: 'RURU-A', is_deleted: false, return_status: '반품(환불)', total_price: 1000 },
-  { id: 2, order_lookup_code: 'RURU-A', is_deleted: false, return_status: '반품(환불)', total_price: 1000 },
+  { id: 1, order_lookup_code: 'RURU-A', is_deleted: false, return_status: '반품(환불)', return_reason: '[반품(환불)] 대상: 폴로', total_price: 1000 },
+  { id: 2, order_lookup_code: 'RURU-A', is_deleted: false, return_status: '반품(환불)', return_reason: '[반품(환불)] 대상: 폴로', total_price: 1000 },
 ];
 const touched = new Set();
 const fake = { from(table) { return {
@@ -52,15 +52,15 @@ process.env.NEXT_PUBLIC_SUPABASE_URL = 'http://x'; process.env.SUPABASE_SERVICE_
 const json = (body, init) => ({ body, status: init?.status ?? 200 });
 const route = createUiLoader({ '@supabase/supabase-js': { createClient: () => fake }, '@/lib/admin-auth': { verifyAdminSessionFromRequest: async () => true }, 'next/server': { NextResponse: { json } } })('app/api/admin-live/order-return/clear-record/route.ts');
 const call = (body) => route.POST({ json: async () => body });
-// t1(옛 이슈) 삭제 — 더 최신 t2 가 살아 있으니 기록 유지
+// [2026-12-13 규칙 한 곳] t1(옛 이슈) 삭제 — 더 최신 t2 가 살아 있으니 배지는 t2 그대로(이미 같음 → 안 씀)
 let r = await call({ taskId: 't1' });
-assert.equal(r.body.cleared, false); assert.equal(r.body.reason, 'newer_issue_alive'); assert.equal(orders[0].return_status, '반품(환불)');
-// 수동 이슈(order_return_flow 아님) — 할 일 없음
-r = await call({ taskId: 't3' }); assert.equal(r.body.cleared, false); assert.equal(r.body.reason, 'not_return_flow');
-// t2(최신) 삭제됨 → 기록 비움(돈 칸 무접촉)
+assert.equal(r.body.cleared, false); assert.equal(r.body.result, 'same'); assert.equal(orders[0].return_status, '반품(환불)');
+// 탭 등록 «기타» 이슈(배지 안 만드는 이슈)만 있는 주문 — 손대지 않음
+r = await call({ taskId: 't3' }); assert.equal(r.body.cleared, false); assert.equal(r.body.result, 'skip');
+// t2(최신)도 삭제됨 → 배지 비움(돈 칸 무접촉)
 tasks.get('t2').status = 'deleted';
 r = await call({ taskId: 't2' });
-assert.equal(r.body.cleared, true); assert.equal(r.body.rowCount, 2);
+assert.equal(r.body.cleared, true);
 assert.equal(orders[0].return_status, null); assert.equal(orders[1].return_status, null);
 assert.equal(orders[0].total_price, 1000);
 assert.deepEqual([...touched].sort(), ['return_amount', 'return_reason', 'return_status', 'return_updated_at']);

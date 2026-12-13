@@ -220,15 +220,12 @@ export default function AdminQuickPalette({ onClose, onOpenCustomer, onShowInOrd
                   <div className="text-[12px] text-ink-mute">손님 없이 저장돼요 · 글에 닉네임이나 주문번호를 쓰면 자동으로 붙어요</div>
                 )}
               </div>
-              <label className="mt-4 flex min-h-11 cursor-pointer items-center gap-2 text-[14px] text-ink">
-                <input type="checkbox" checked={todo} onChange={(e) => setTodo(e.target.checked)} className="h-5 w-5 accent-[#111111]" />
-                할 일이에요
-              </label>
+              {/* [2026-12-13 사장님 「할 일로 적기는 뭐야? 고객이슈랑 연동 안 돼?」] 할 일 = 고객이슈 하나로. 메모는 기록만(체크 칸 없앰 — 실측 12/13 열린 할 일 메모 0건) */}
             </div>
             <div className="border-t border-line-soft p-3" style={{ paddingBottom: "max(12px, env(safe-area-inset-bottom))" }}>
               <button type="button" onClick={() => void save()} disabled={!draft.trim() || saving}
                 className="h-10 w-full rounded-lg bg-ink text-[14px] font-semibold text-white disabled:bg-surface-3 disabled:text-ink-mute max-sm:h-[52px]">
-                {saving ? "저장 중…" : todo ? "할 일로 저장" : "저장"}
+                {saving ? "저장 중…" : "저장"}
               </button>
             </div>
           </>

@@ -2407,7 +2407,6 @@ export default function AdminLiveDashboard() {
               onClose={() => setTodoOpen(false)}
               onSearch={() => { setTodoOpen(false); setPaletteWriting(false); setPaletteOpen(true); }}
               onWrite={() => { setTodoOpen(false); setPaletteWriting(true); setPaletteOpen(true); }}
-              onOldMemos={() => { setTodoOpen(false); setAssistantOpen(true); }}
               onGoIssues={() => {
                 setCustomersInitialTab("issues");
                 setCustomersOpenTabAt(Date.now());

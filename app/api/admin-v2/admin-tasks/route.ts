@@ -4,6 +4,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { syncAfterIssueChange } from "@/lib/issueSyncServer";
 
 function getSupabaseAdmin() {
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -145,6 +146,9 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    // [2026-12-13] 이슈 카드 = 진짜 기록 → 주문서 배지·물건챙기기 표시를 이 카드 기준으로 다시 맞춤(실패해도 등록은 그대로)
+    await syncAfterIssueChange(supabase, data as Record<string, unknown>, "create");
+
     return NextResponse.json({
       ok: true,
       task: data,
@@ -271,6 +275,9 @@ export async function PATCH(request: NextRequest) {
         { status: 500 }
       );
     }
+
+    // [2026-12-13] 지우기·해결완료·되살리기·수정 뒤 사본(주문서 배지·환불 장부 단계)을 이 카드 기준으로 다시 맞춤
+    await syncAfterIssueChange(supabase, data as Record<string, unknown>, action as "hide" | "resolve" | "restore" | "update");
 
     return NextResponse.json({
       ok: true,

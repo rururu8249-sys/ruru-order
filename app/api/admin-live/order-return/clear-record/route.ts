@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
-import { canClearReturnRecord } from "@/lib/orderReturnUndo";
+import { syncOrderMarkForCode } from "@/lib/issueSyncServer";
 
 // [2026-10-22 사장님] 「고객이슈 삭제」 ↔ 「주문상세 기록 지우기」 연동.
 //   고객이슈(order_return_flow)를 삭제함으로 옮긴 뒤, 그 이슈가 그 주문의 «최신» 반품 기록이면
@@ -41,31 +41,15 @@ export async function POST(request: NextRequest) {
     if (!taskId) return jsonError("고객이슈 ID가 없습니다.");
 
     const sb = admin();
-    const { data: task, error: taskErr } = await sb.from("admin_tasks").select("id, created_at, status, body, source").eq("id", taskId).maybeSingle();
+    const { data: task, error: taskErr } = await sb.from("admin_tasks").select("id, created_at, status, body, source, task_type, related_product").eq("id", taskId).maybeSingle();
     if (taskErr) return jsonError("고객이슈 조회 실패: " + taskErr.message, 500);
     if (!task) return jsonError("고객이슈를 찾지 못했습니다.");
-
-    // 주문상세 등록(order_return_flow)이 아닌 이슈는 orders.return_* 기록이 없다 → 할 일 없음
-    if (text((task as any).source) !== "order_return_flow") return NextResponse.json({ ok: true, cleared: false, reason: "not_return_flow" });
+    // [2026-12-13] 규칙 한 곳으로 — 같은 주문의 살아 있는 이슈 카드 기준으로 주문서 배지를 다시 맞춘다(lib/issueSync decideOrderMark).
+    //   예전 «최신 order_return_flow 이면 비움» 규칙보다 넓다: 탭에서 등록한 환불·교환 이슈가 살아 있으면 그 배지로 바꾼다.
     const orderNo = bodyField((task as any).body, "주문번호:");
     if (!orderNo) return NextResponse.json({ ok: true, cleared: false, reason: "no_order" });
-
-    const { data: siblings, error: sibErr } = await sb
-      .from("admin_tasks").select("id, created_at, status, body, source")
-      .eq("source", "order_return_flow").ilike("body", `%주문번호: ${orderNo}%`);
-    if (sibErr || !Array.isArray(siblings)) return jsonError("같은 주문의 고객이슈를 확인하지 못해 기록을 그대로 두었습니다.", 500);
-    if (!canClearReturnRecord(task as any, siblings as any[])) return NextResponse.json({ ok: true, cleared: false, reason: "newer_issue_alive" });
-
-    const { data: rows, error: rowErr } = await sb.from("orders").select("id, is_deleted").eq("order_lookup_code", orderNo);
-    if (rowErr) return jsonError("주문 조회 실패: " + rowErr.message, 500);
-    const ids = (rows || []).filter((r: any) => r?.is_deleted !== true).map((r: any) => Number(r.id)).filter((n) => Number.isFinite(n) && n > 0);
-    if (ids.length === 0) return NextResponse.json({ ok: true, cleared: false, reason: "no_rows" });
-
-    const { error: clrErr } = await sb.from("orders")
-      .update({ return_status: null, return_reason: null, return_amount: null, return_updated_at: null })
-      .in("id", ids);
-    if (clrErr) return jsonError("반품 기록 정리 실패: " + clrErr.message, 500);
-    return NextResponse.json({ ok: true, cleared: true, rowCount: ids.length });
+    const result = await syncOrderMarkForCode(sb, orderNo);
+    return NextResponse.json({ ok: true, cleared: result === "updated", result });
   } catch (error) {
     return jsonError(error instanceof Error ? error.message : String(error), 500);
   }

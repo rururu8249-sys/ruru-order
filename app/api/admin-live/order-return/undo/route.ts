@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
+import { syncAfterIssueChange } from "@/lib/issueSyncServer";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
 import {
   planReturnUndo,
@@ -240,6 +241,8 @@ export async function POST(request: NextRequest) {
       })
       .eq("id", taskId);
     if (hideErr) return jsonError("포인트·기록은 처리됐지만 고객이슈 숨김 실패: " + hideErr.message, 500);
+    // [2026-12-13] 이슈 카드 기준으로 사본 다시 맞춤 — 같은 주문의 다른 살아 있는 이슈가 있으면 그 배지로, 환불 장부는 «이슈 삭제로 닫힘»
+    await syncAfterIssueChange(sb, { ...(task as Record<string, unknown>), status: "deleted" }, "hide");
 
     return NextResponse.json({
       ok: true,
