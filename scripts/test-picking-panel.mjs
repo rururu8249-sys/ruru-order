@@ -228,7 +228,8 @@ assert.equal(mod.includedNote(issueRows.filter(r => r.color === '블랙')), '환
   const w = writes.at(-1);
   assert.ok(writes.length > n0 && w.payload.office_stock_at && w.payload.picked_at && w.ids.map(String).join() === '40', '사무실 = office_stock_at·picked_at 그 줄만');
   let txt = flat(t4.toJSON());
-  assert.ok(txt.includes('사무실·별도 재고로 챙김') && txt.includes('챙긴 물건 1개 (사무실 1개)') && txt.includes('챙긴 1/2 (사무실 1)') && txt.includes('챙긴 1/5 (사무실 1)'), '줄·머리에 사무실 표시: ' + txt.slice(0,300));
+  // [22:55 사장님] 사무실 줄은 창고 숫자(총·챙긴·남은)에서 빠지고 괄호로 따로
+  assert.ok(txt.includes('사무실·별도 재고로 챙김') && txt.includes('총 챙길 물건 4개') && txt.includes('(사무실 1개 따로)') && txt.includes('챙긴 물건 0개') && txt.includes('남은 물건 4개') && txt.includes('챙긴 0/1 (사무실 1)'), '사무실은 창고 숫자에서 빠짐: ' + txt.slice(0,400));
   // 옵션 한 번에: S 남은 1줄이라 버튼 없음, M 은 한 줄(수량 3)이라 버튼 없음 → 수량 배지 빨강
   assert.equal(all(n => /^이 옵션/.test(nodeText(n))).length, 0, '남은 줄 2줄 미만이면 옵션 한 번에 버튼 없음');
   // 사무실 줄의 체크칸을 누르면 사무실·챙김 둘 다 해제
@@ -255,6 +256,37 @@ assert.equal(mod.includedNote(issueRows.filter(r => r.color === '블랙')), '환
   const txt = flat(t5.toJSON());
   assert.ok(txt.includes('환불 · 챙기지 마세요'), '품절 줄은 환불 표시');
   assert.equal(t5.root.findAll(n => n.type === 'button' && nodeText(n) === '품절').length, 1, '그 줄 품절 버튼 사라짐');
+  // 되돌리기 — find-task → undo 미리보기 → undo, 줄은 다시 챙길 물건으로
+  const undoCalls = [];
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u.includes('find-task')) return {ok:true, json: async () => ({ok:true, taskId:'t1', latest:{isResolved:false}})};
+    if (u.includes('order-return/undo')) { const b = JSON.parse(init.body); undoCalls.push(b); return {ok:true, json: async () => ({ok:true, preview: !!b.preview, willRefund: 0})}; }
+    return prevFetch(url, init);
+  };
+  const undoBtn = t5.root.findAll(n => n.type === 'button' && nodeText(n) === '되돌리기');
+  assert.equal(undoBtn.length, 1, '환불 줄에 되돌리기');
+  await act(async () => { await undoBtn[0].props.onClick(); });
+  assert.deepEqual(undoCalls.map(c => c.preview === true), [true, false], '미리보기 후 실제 되돌림');
+  assert.equal(undoCalls[1].taskId, 't1');
+  assert.ok(!flat(t5.toJSON()).includes('환불 · 챙기지 마세요'), '되돌리면 줄 긋기 풀림');
+  assert.equal(t5.root.findAll(n => n.type === 'button' && nodeText(n) === '품절').length, 2, '품절 버튼 다시');
   globalThis.fetch = prevFetch; t5.unmount();
+}
+// 창고에서 챙길 게 0개(전부 환불)인 옵션 = 「0개 · 챙긴 0/0」 대신 「환불 1개」
+{
+  rows.set(60, {id:60, picked_at:null, office_stock_at:null}); rows.set(61, {id:61, picked_at:null, office_stock_at:null});
+  const os = [order(60,'paid',[it(60,1,'블루','S')]), order(61,'paid',[it(61,1,'블루','M')])];
+  const prevFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init) => String(url).includes('order-return') ? {ok:true, json: async () => ({ok:true, issueRegistered:true, taskId:'t2', reclaimed:0})} : prevFetch(url, init);
+  let t6;
+  await act(async () => { t6 = Renderer.create(React.createElement(Panel, {orders: os, filterLabel: '환불 0개', onClose() {}})); });
+  await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+  const sold = t6.root.findAll(n => n.type === 'button' && nodeText(n) === '품절');
+  await act(async () => { await sold[0].props.onClick(); });
+  const txt = flat(t6.toJSON());
+  assert.ok(txt.includes('환불 1개') && txt.includes('창고에서 챙길 것 없음') && !txt.includes('챙긴 0/0') && txt.includes('총 챙길 물건 1개'), '전부 환불인 옵션: ' + txt.slice(0,600));
+  globalThis.fetch = prevFetch;
+  t6.unmount();
 }
 console.log('test-picking-panel: ok');
