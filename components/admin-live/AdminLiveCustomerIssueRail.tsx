@@ -299,6 +299,7 @@ export function IssueCard({
   selected = false,
   onToggleSelect,
   onProcess,
+  opening = false,
   onResolve,
   onRestore,
   onUnresolve,
@@ -320,6 +321,7 @@ export function IssueCard({
   onToggleSelect?: (task: AdminIssueTask) => void;
   /** [2026-09-27 ②] 「처리」 = 줄의 주 액션(처리창 열기). 수정·환불하기·삭제가 모두 이 창 안으로. */
   onProcess: (task: AdminIssueTask) => void;
+  opening?: boolean;
   /** [2026-10-22] 「오늘 챙기기」 — 이 이슈의 대상 상품 줄을 오늘 주문서·송장·물건챙기기에 넣는 창 열기 */
   onPull?: (task: AdminIssueTask) => void;
   /** [2026-12-03 4단계] 진행 단계 버튼 — 회수 신청함 / 도착(그날 날짜 자동 기록, 금액 무접촉) */
@@ -425,7 +427,7 @@ export function IssueCard({
       //   (물건챙기기의 다 챙긴 카드와 같은 방식 — bg-ok-bg)
       onClick={deleted ? undefined : () => onProcess(task)}
       data-issue-card
-      className={`relative grid ${ISSUE_GRID} items-start gap-x-3 gap-y-3 max-md:gap-y-2 xl:gap-y-1 border-b border-line px-3 py-3 max-md:px-1 xl:py-2 transition hover:bg-surface-2 ${deleted ? "" : "cursor-pointer"} ${selected ? "bg-surface-3" : ""}`}
+      className={`relative grid ${ISSUE_GRID} items-start gap-x-3 gap-y-3 max-md:gap-y-2 xl:gap-y-1 border-b border-line px-3 py-3 max-md:px-1 xl:py-2 transition hover:bg-surface-2 ${deleted ? "" : opening ? "cursor-wait bg-surface-2" : "cursor-pointer"} ${selected ? "bg-surface-3" : ""}`}
     >
       {/* [2026-10-21] 왼쪽 빨강/초록 띠 삭제 — 미해결 탭은 전부 빨강이라 뜻이 없었다. 해결 여부는 탭·버튼으로 */}
 
@@ -458,6 +460,7 @@ export function IssueCard({
             <span key={type} className={`w-fit rounded px-1.5 py-0.5 text-[12px] font-semibold md:hidden ${typeTone(type)}`}>{getIssueTypeLabel(type)}</span>
           ))}
           <div className="text-[14px] xl:truncate xl:text-[13px] font-black text-ink" title={nickname}>{nickname || "-"}</div>
+          {opening ? <span className="text-[12px] font-semibold text-ink-mute">여는 중…</span> : null}
         </div>
         <div className="text-[12px] xl:truncate text-ink-soft">
           <span title={name}>{name || "-"}</span>
@@ -481,20 +484,20 @@ export function IssueCard({
             const days = issueElapsedDays(task.created_at);
             return days === null ? null : <span className={days >= ISSUE_LATE_DAYS ? "font-semibold text-danger-tx" : ""}> · {days === 0 ? "오늘" : `${days}일째`}</span>;
           })() : null}
-          {orderNo ? (
-            <>
-              <span> · </span>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(orderNo).then(() => showAdminToast("주문번호를 복사했어요.", "success")).catch(() => {}); }}
-                className="-my-2 py-2 hover:text-ink hover:underline"
-                title="눌러서 복사"
-              >
-                {orderNo}
-              </button>
-            </>
-          ) : null}
         </div>
+        {/* [2026-12-13] 주문번호는 따로 한 줄 — 같은 줄이면 PC 칸에서 「…」로 잘려 안 보였음 */}
+        {orderNo ? (
+          <div className="text-[12px] text-ink-mute">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); void navigator.clipboard?.writeText(orderNo).then(() => showAdminToast("주문번호를 복사했어요.", "success")).catch(() => {}); }}
+              className="-my-2 py-2 tabular-nums hover:text-ink hover:underline"
+              title="눌러서 복사"
+            >
+              {orderNo}
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {/* [③] 내용 1fr — 📦 상품 1줄 / 💬 메모 2줄(넘치면 더보기) / 💳 상태 1줄. 셋 다 없으면 「내용 없음」 */}
@@ -553,14 +556,13 @@ export function IssueCard({
           {chips.length > 0 || nextStep ? (
             <div className="mt-1 flex min-w-0 items-start gap-1.5 text-[13px]">
               <span className="shrink-0 text-ink-mute" aria-hidden>처리</span>
-              <span className="min-w-0" title={String(ledgerLine).replace(/📦\s?/gu, "")}><IssueProgressChips chips={chips} /></span>
-              {nextStep && onStep && ledgerInfo?.id ? (
+              <span className="min-w-0" title={String(ledgerLine).replace(/📦\s?/gu, "")}><IssueProgressChips chips={chips} between={nextStep && onStep && ledgerInfo?.id ? (
                 <button type="button" onClick={(e) => { e.stopPropagation(); void onStep(task, String(ledgerInfo.id), nextStep); }} disabled={busy}
                   title="누르면 오늘 날짜로 기록돼요(날짜는 처리창 「정보 수정」에서 고칠 수 있어요)"
                   className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-warn-tx bg-warn-bg px-2.5 text-[12px] font-bold text-warn-tx hover:opacity-90 disabled:opacity-50">
                   {ISSUE_STEP_LABEL[nextStep]}
                 </button>
-              ) : null}
+              ) : null} /></span>
               {transferText ? (
                 <button type="button" onClick={async (e) => { e.stopPropagation(); try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }} title={transferText} className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
               ) : null}
@@ -944,7 +946,14 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   }, [linesByOrder, primaryByOrder, pageOrderCodesKey]);
 
   // [②] 「처리」 = 모든 줄의 주 액션. 환불 기록(있으면 대표)을 열거나 신규 item 합성 + 이슈 task 를 함께 담는다.
+  // [2026-12-13 실화면] 줄을 눌러도 환불 기록을 읽는 2~3초 동안 아무 반응이 없었음 → 그 줄에 「여는 중…」, 두 번 누름 막기
+  const [openingTaskId, setOpeningTaskId] = useState("");
   const openProcess = async (task: AdminIssueTask) => {
+    if (openingTaskId) return;
+    setOpeningTaskId(clean(task.id) || "x");
+    try { await openProcessInner(task); } finally { setOpeningTaskId(""); }
+  };
+  const openProcessInner = async (task: AdminIssueTask) => {
     setProcessTask(task);
     const tid = clean(task.id);
     const orderCode = extractBodyField(task, "주문번호:");
@@ -1772,6 +1781,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
               photos={issuePhotos[taskKey(task, index)] || []}
               onPhotoZoom={setIssuePhotoPreview}
               onProcess={openProcess}
+              opening={!!openingTaskId && openingTaskId === clean(task.id)}
               onPull={openPull}
               onStep={markIssueStep}
               onResolve={resolveIssueTask}
