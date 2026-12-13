@@ -117,7 +117,8 @@ export default function LiveFloatingMatchPanel({
     if (amt <= 0) return null;
     const hits = shortages.filter(o => liveDepositNameScore(String(dep?.depositor_name || ""), o.nickname, o.name) >= 75);
     if (hits.length === 0) return null;
-    return hits.find(o => o.shortage === amt) ?? (hits.length === 1 ? hits[0] : null);
+    // [2026-12-13 사장님 「금액과 닉네임이 비슷할 때만 추천」] 금액이 부족한 만큼과 같을 때만
+    return hits.find(o => o.shortage === amt) ?? null;
   }
   async function linkExtraDeposit(dep: any, target: Shortage) {
     if (matchSaving) return;

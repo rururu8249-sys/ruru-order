@@ -1,6 +1,7 @@
 // [2026-12-08 사장님 요청] 주문서를 취소한 뒤에 들어온 입금 알림 — 읽기 전용(deposits·orders SELECT 만, 쓰기 0).
-//   최근 3일 «주문과 연결 안 된 미확인 입금» 중, 그 입금보다 먼저 만든(7일 안) 취소 주문서와
-//   ①금액이 같거나 ②입금자명이 닉네임·이름과 비슷하면 후보로 돌려준다. 판정·매칭·돈 무접촉.
+//   최근 3일 «주문과 연결 안 된 미확인 입금» 중, 그 입금보다 먼저 만든(2일 안) 취소 주문서와
+//   금액이 같고 + 입금자명이 닉네임·이름과 비슷할 때만 후보로 돌려준다(2026-12-13 사장님 기준).
+//   같은 손님의 살아 있는 미입금 주문서(같은 금액)가 있으면 그 주문 입금이라 알림 안 함. 판정·매칭·돈 무접촉.
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
@@ -23,7 +24,7 @@ export async function GET(request: NextRequest) {
     const supabase = getSupabaseAdminClient();
     const now = Date.now();
     const depSince = new Date(now - 3 * 86400000).toISOString();
-    const ordSince = new Date(now - 10 * 86400000).toISOString();
+    const ordSince = new Date(now - 6 * 86400000).toISOString();
     const { data: deps, error: e1 } = await supabase
       .from("deposits")
       .select("id, depositor_name, amount, created_at, match_status, confirmed_at, match_order_group_id")
@@ -54,7 +55,25 @@ export async function GET(request: NextRequest) {
       if (clean(r.created_at) && clean(r.created_at) < cur.createdAt) cur.createdAt = clean(r.created_at);
       byGroup.set(g, cur);
     }
-    const alerts = findCanceledOrderCandidates(loose, [...byGroup.values()]);
+    // 같은 손님의 살아 있는 미입금 주문서(취소·삭제 아님, 입금확인 시각 없음) — 그쪽 입금이면 알림 안 띄움
+    const { data: opens, error: e3 } = await supabase
+      .from("orders")
+      .select("order_group_id, order_lookup_code, youtube_nickname, customer_name, created_at, final_amount, total_price, admin_order_status_v2, order_manage_status, is_deleted")
+      .gte("created_at", ordSince)
+      .is("deposit_confirmed_at", null)
+      .limit(3000);
+    if (e3) return NextResponse.json({ ok: false, message: e3.message }, { status: 500 });
+    const openByGroup = new Map<string, CanceledGroup>();
+    for (const r of (opens as Array<Record<string, unknown>>) || []) {
+      if (r.is_deleted === true) continue;
+      if (/취소/.test(clean(r.admin_order_status_v2)) || /취소/.test(clean(r.order_manage_status))) continue;
+      const g = clean(r.order_group_id) || clean(r.order_lookup_code);
+      if (!g) continue;
+      const cur = openByGroup.get(g) || { groupId: g, orderNo: clean(r.order_lookup_code), nickname: clean(r.youtube_nickname), name: clean(r.customer_name), createdAt: clean(r.created_at), amount: 0 };
+      cur.amount += Number(r.final_amount ?? r.total_price) || 0;
+      openByGroup.set(g, cur);
+    }
+    const alerts = findCanceledOrderCandidates(loose, [...byGroup.values()], 2, [...openByGroup.values()]);
     return NextResponse.json({ ok: true, alerts }, { headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     return NextResponse.json({ ok: false, message: err instanceof Error ? err.message : "조회 실패" }, { status: 500 });
