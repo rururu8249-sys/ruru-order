@@ -382,9 +382,12 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
     const got = live.filter((r) => picked.has(r.id)).reduce((s, r) => s + r.qty, 0);
     const unpaid = live.filter((r) => !r.paid).reduce((s, r) => s + r.qty, 0);
     const unpaidLeft = live.filter((r) => !r.paid && !picked.has(r.id)).reduce((s, r) => s + r.qty, 0);
-    return { all: total, total, got, unpaid, unpaidLeft, done: total > 0 && got >= total };
+    const officeQty = live.filter((r) => office.has(r.id)).reduce((s, r) => s + r.qty, 0);
+    return { all: total, total, got, unpaid, unpaidLeft, office: officeQty, done: total > 0 && got >= total };
   };
   // [11-03 사장님 「산수 안 하게」] 미결제가 섞이면 결제완료·미결제를 둘 다 적는다
+  // [2026-12-13 21:17 사장님] 챙긴 수에 사무실 재고가 섞이면 «(사무실 N)»을 붙여 창고에서 챙긴 것과 구분
+  const offTag = (n: number) => (n > 0 ? ` (사무실 ${n})` : "");
   const withUnpaid = (n: number, u: number) => (u > 0 ? `${n}개 (결제완료 ${n - u} · 미결제 ${u})` : `${n}개`);
 
   // ── 장(페이지) ──
@@ -461,8 +464,8 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
       const label = [color, size].filter(Boolean).join("/") || (rows[0].optionText || "").trim();
       const cl = countLine(rows);
       const n = cl.all;
-      return label && n > 0 ? { label, n, color, done: cl.done, got: cl.got, idx } : null;
-    }).filter((x): x is { label: string; n: number; color: string; done: boolean; got: number; idx: number } => Boolean(x));
+      return label && n > 0 ? { label, n, color, done: cl.done, got: cl.got, office: cl.office, idx } : null;
+    }).filter((x): x is { label: string; n: number; color: string; done: boolean; got: number; office: number; idx: number } => Boolean(x));
     if (!parts.length) return null;
     // [2026-12-13 사장님 「가로로 일렬 말고 세로로」] 옵션 하나 = 한 줄(색 점 · 옵션 · 개수 · 다 챙기면 ✓)
     return (
@@ -473,8 +476,8 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
             <button type="button" onClick={() => { if (dark) document.getElementById(`pick-opt-${p.idx}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); }} className={`flex w-full items-center gap-2 py-1 text-left ${dark ? "cursor-pointer" : "cursor-default"}`}>
               {p.color ? swatchDot(p.color) : <span className="inline-block h-3.5 w-3.5 shrink-0" />}
               <span className="min-w-0 flex-1 break-words">{p.label}</span>
-              {!p.done && p.got > 0 ? <span className={`shrink-0 text-[12px] tabular-nums ${dark ? "text-white/70" : "text-ink-mute"}`}>챙김 {p.got}/{p.n}</span> : null}
-              <span className={`shrink-0 tabular-nums ${p.done ? (dark ? "text-white/60" : "text-ok-tx") : "font-bold"}`}>{p.done ? "✓ " : ""}{p.n}개</span>
+              {!p.done && p.got > 0 ? <span className={`shrink-0 text-[12px] tabular-nums ${dark ? "text-white/70" : "text-ink-mute"}`}>챙김 {p.got}/{p.n}{offTag(p.office)}</span> : null}
+              <span className={`shrink-0 tabular-nums ${p.done ? (dark ? "text-white/60" : "text-ok-tx") : "font-bold"}`}>{p.done ? "✓ " : ""}{p.n}개{p.done ? offTag(p.office) : ""}</span>
             </button>
           </li>
         ))}
@@ -618,7 +621,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
           {note ? <span className="mt-0.5 block text-[12px] font-semibold text-ink-soft">{note}</span> : null}
         </span>
         <span className="flex shrink-0 flex-col items-end gap-1">
-          {oc.done ? <span className="text-[13px] font-bold text-ok-tx">✓ 다 챙김</span> : <span className="text-[13px] font-bold text-info-tx tabular-nums">챙긴 {oc.got}/{oc.total} · 남은 {withUnpaid(oc.total - oc.got, oc.unpaidLeft)}</span>}
+          {oc.done ? <span className="text-[13px] font-bold text-ok-tx">✓ 다 챙김{offTag(oc.office)}</span> : <span className="text-[13px] font-bold text-info-tx tabular-nums">챙긴 {oc.got}/{oc.total}{offTag(oc.office)} · 남은 {withUnpaid(oc.total - oc.got, oc.unpaidLeft)}</span>}
           {/* [2026-12-13 사장님 「그레이 S 5개 한 번에」] 이 옵션 결제완료 남은 줄이 2줄↑이면 한 번에 */}
           {optTargets.length >= 2 ? (
             <button type="button" disabled={blocked} onClick={() => void setPickedFor(optTargets.map((r) => r.id), true)} className="h-9 rounded-lg border-2 border-ink bg-surface px-3 text-[13px] font-bold text-ink disabled:cursor-wait disabled:opacity-60">이 옵션 {optTargets.reduce((n, r) => n + r.qty, 0)}개 다 챙김</button>
@@ -675,8 +678,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
                   </div>
                   <div className="mt-0.5 flex flex-wrap items-baseline gap-x-3 gap-y-0.5 text-[12px] text-ink-soft tabular-nums">
                     <strong className="text-[13px] font-black text-ink">남은 물건 {remainAll}개</strong>
-                    <span>챙긴 물건 {gotAll}개</span>
-                    {officeAll > 0 ? <span className="font-bold text-info-tx">그중 사무실·별도 재고 {officeAll}개</span> : null}
+                    <span>챙긴 물건 {gotAll}개{officeAll > 0 ? <b className="font-bold text-info-tx"> (사무실 {officeAll}개)</b> : null}</span>
                   </div>
                   <div className="mt-1 h-1 overflow-hidden rounded-full bg-line"><div className="h-full rounded-full bg-ink transition-[width]" style={{width:`${pct}%`}} /></div>
                 </section>
@@ -754,8 +756,8 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
                       <h3 className="break-words text-[18px] font-bold leading-snug text-white">{page.title}{page.sub ? <span className="ml-1.5 text-[14px] font-semibold text-white/75">{page.sub}</span> : null}</h3>
                       {view === "customer" && page.rows[0] ? <div className="mt-1"><ChatLogMatchChip bc={page.rows[0].chatBc || ""} nick={page.rows[0].chatNick || ""} kakao={page.rows[0].kakao} phone={page.rows[0].phone} map={chatMap} /></div> : null}
                       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[13px] tabular-nums text-white/75">
-                        <span>{view === "product" ? `총 ${withUnpaid(c.all, c.unpaid)}` : `상품 ${withUnpaid(c.all, c.unpaid)}`}{c.done ? "" : c.total ? ` · 챙긴 ${c.got}/${c.total}` : ""}</span>
-                        {c.done ? <span className="rounded bg-white px-1.5 py-0.5 text-[12px] font-bold text-ink">✓ 다 챙김</span> : null}
+                        <span>{view === "product" ? `총 ${withUnpaid(c.all, c.unpaid)}` : `상품 ${withUnpaid(c.all, c.unpaid)}`}{c.done ? "" : c.total ? ` · 챙긴 ${c.got}/${c.total}${offTag(c.office)}` : ""}</span>
+                        {c.done ? <span className="rounded bg-white px-1.5 py-0.5 text-[12px] font-bold text-ink">✓ 다 챙김{offTag(c.office)}</span> : null}
                       </div>
                       {view === "product" && page.options ? optionSummaryLine(page.options) : null}
                     </div>
@@ -852,7 +854,7 @@ export default function LivePickingPanel({ broadcastRanges, orders, fullBroadcas
                       <span className={`block break-words text-[16px] font-bold leading-snug ${pc.done ? "text-ink-mute" : "text-ink"}`}>{pg.title}{pg.sub ? <span className="ml-1.5 text-[13px] font-semibold text-ink-soft">{pg.sub}</span> : null}</span>
                       {view === "product" && pg.options ? optionSummaryLine(pg.options, false) : null}
                     </span>
-                    <span className={`shrink-0 text-[13px] font-bold tabular-nums ${pc.done ? "text-ok-tx" : left > 0 ? "text-danger-tx" : "text-ink-mute"}`}>{pc.done ? "✓ 다 챙김" : left > 0 ? `남은 ${withUnpaid(left, pc.unpaidLeft)}` : `${pc.all}개`}</span>
+                    <span className={`shrink-0 text-[13px] font-bold tabular-nums ${pc.done ? "text-ok-tx" : left > 0 ? "text-danger-tx" : "text-ink-mute"}`}>{pc.done ? `✓ 다 챙김${offTag(pc.office)}` : left > 0 ? `남은 ${withUnpaid(left, pc.unpaidLeft)}` : `${pc.all}개`}</span>
                   </button>
                 );
               })}

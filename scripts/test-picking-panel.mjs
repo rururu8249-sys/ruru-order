@@ -228,7 +228,7 @@ assert.equal(mod.includedNote(issueRows.filter(r => r.color === '블랙')), '환
   const w = writes.at(-1);
   assert.ok(writes.length > n0 && w.payload.office_stock_at && w.payload.picked_at && w.ids.map(String).join() === '40', '사무실 = office_stock_at·picked_at 그 줄만');
   let txt = flat(t4.toJSON());
-  assert.ok(txt.includes('사무실·별도 재고로 챙김') && txt.includes('그중 사무실·별도 재고 1개'), '줄·머리에 사무실 표시: ' + txt.slice(0,300));
+  assert.ok(txt.includes('사무실·별도 재고로 챙김') && txt.includes('챙긴 물건 1개 (사무실 1개)') && txt.includes('챙긴 1/2 (사무실 1)') && txt.includes('챙긴 1/5 (사무실 1)'), '줄·머리에 사무실 표시: ' + txt.slice(0,300));
   // 옵션 한 번에: S 남은 1줄이라 버튼 없음, M 은 한 줄(수량 3)이라 버튼 없음 → 수량 배지 빨강
   assert.equal(all(n => /^이 옵션/.test(nodeText(n))).length, 0, '남은 줄 2줄 미만이면 옵션 한 번에 버튼 없음');
   // 사무실 줄의 체크칸을 누르면 사무실·챙김 둘 다 해제
@@ -236,7 +236,7 @@ assert.equal(mod.includedNote(issueRows.filter(r => r.color === '블랙')), '환
   await act(async () => { await box.props.onClick(); });
   assert.equal(writes.at(-1).payload.office_stock_at, null); assert.equal(writes.at(-1).payload.picked_at, null);
   txt = flat(t4.toJSON());
-  assert.ok(!txt.includes('그중 사무실'), '해제하면 사무실 표시 사라짐');
+  assert.ok(!txt.includes('(사무실'), '해제하면 사무실 표시 사라짐');
   t4.unmount();
 }
 console.log('test-picking-panel: ok');
