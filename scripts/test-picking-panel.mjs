@@ -213,4 +213,30 @@ assert.equal(mod.includedNote(issueRows.filter(r => r.color === '블랙')), '환
   await act(async () => { t3 = Renderer.create(React.createElement(Panel, {orders: [], filterLabel: '', scopeTooWide: true, onClose() {}})); });
   assert.ok(flat(t3.toJSON()).includes('주문서에서 주문을 체크하거나, 방송·날짜를 골라 주세요'));
 }
+// [2026-12-13] 사무실·별도 재고 — 누르면 office_stock_at+picked_at 저장(챙김으로 셈), 다시 누르면 둘 다 비움
+{
+  rows.set(40, {id:40, picked_at:null, office_stock_at:null}); rows.set(41, {id:41, picked_at:null, office_stock_at:null}); rows.set(42, {id:42, picked_at:null, office_stock_at:null});
+  const os = [order(40,'paid',[it(40,1,'오트밀','S')]), order(41,'paid',[it(41,1,'오트밀','S')]), order(42,'paid',[it(42,3,'오트밀','M')])];
+  let t4;
+  await act(async () => { t4 = Renderer.create(React.createElement(Panel, {orders: os, filterLabel: '사무실 시험', onClose() {}})); });
+  await act(async () => { await new Promise(r => setTimeout(r, 0)); });
+  const all = (f) => t4.root.findAll(n => n.type === 'button' && f(n));
+  const officeBtns = all(n => nodeText(n) === '사무실');
+  assert.equal(officeBtns.length, 3, '줄마다 사무실 버튼');
+  const n0 = writes.length;
+  await act(async () => { await officeBtns[0].props.onClick(); });
+  const w = writes.at(-1);
+  assert.ok(writes.length > n0 && w.payload.office_stock_at && w.payload.picked_at && w.ids.map(String).join() === '40', '사무실 = office_stock_at·picked_at 그 줄만');
+  let txt = flat(t4.toJSON());
+  assert.ok(txt.includes('사무실·별도 재고로 챙김') && txt.includes('그중 사무실·별도 재고 1개'), '줄·머리에 사무실 표시: ' + txt.slice(0,300));
+  // 옵션 한 번에: S 남은 1줄이라 버튼 없음, M 은 한 줄(수량 3)이라 버튼 없음 → 수량 배지 빨강
+  assert.equal(all(n => /^이 옵션/.test(nodeText(n))).length, 0, '남은 줄 2줄 미만이면 옵션 한 번에 버튼 없음');
+  // 사무실 줄의 체크칸을 누르면 사무실·챙김 둘 다 해제
+  const box = all(n => n.props['aria-label'] === '챙김 해제')[0];
+  await act(async () => { await box.props.onClick(); });
+  assert.equal(writes.at(-1).payload.office_stock_at, null); assert.equal(writes.at(-1).payload.picked_at, null);
+  txt = flat(t4.toJSON());
+  assert.ok(!txt.includes('그중 사무실'), '해제하면 사무실 표시 사라짐');
+  t4.unmount();
+}
 console.log('test-picking-panel: ok');

@@ -820,7 +820,9 @@ function koEulReul(word: string): string {
 function getCustomInputLabel(product: BroadcastProduct | null | undefined): string {
   try {
     const note = (parseProductSuggestionNote(product?.product_note) || {}) as Record<string, unknown>;
-    return String((note as { custom_input_label?: unknown }).custom_input_label || "").trim();
+    const raw = String((note as { custom_input_label?: unknown }).custom_input_label || "").trim();
+    // [2026-12-13] 예전 제목(상품번호 · 옵션(색상·사이즈))은 손님에게 새 제목으로 — 칸 제목·빈칸 안내 모두 같게
+    return /상품번호.*옵션/.test(raw) ? "상품명(상품번호) · 색상 · 사이즈" : raw;
   } catch { return ""; }
 }
 
