@@ -89,6 +89,7 @@ export async function loadSubscribeShipCredit(supabase: Db, q: ShipCreditQuery):
       addressSignature,
       waivableGroups: config.groups,
       waiveRemote: config.waiveRemote,
+      remoteFee: config.remoteFee,
       baseFeeOfGroup: { normal: normalFee, vendor: vendorFee, vendor2: vendorFee, overseas: overseasFee },
       creditedSources,
       excludeGroupId: q.excludeGroupId,

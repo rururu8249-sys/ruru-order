@@ -50,6 +50,15 @@ assert.equal(fees.vendor, 3000);
 // 제주 추가금도 무료
 fees = applySubscribeWaiver(remote, base, { ...cfg, waiveRemote: true });
 assert.equal(fees.normal, 0);
+// [2026-12-13] 구독 손님 제주 배송비 2,000원(기본 무료 + 추가 할인) — 추가분(3,000)보다 작으면 그 금액, 크면 추가분까지만
+fees = applySubscribeWaiver(remote, base, { ...cfg, remoteFee: 2000 });
+assert.equal(fees.normal, 2000);
+assert.equal(applySubscribeWaiver(remote, base, { ...cfg, remoteFee: 9000 }).normal, 3000);
+assert.equal(applySubscribeWaiver(base, base, { ...cfg, remoteFee: 2000 }).normal, 0); // 육지는 0원 그대로
+assert.equal(applySubscribeWaiver(remote, base, { ...cfg, waiveRemote: true, remoteFee: 2000 }).normal, 0);
+assert.equal(parseSubscribeFreeShip({ enabled: true, remoteFee: "2,000" }).remoteFee, 2000);
+assert.equal(parseSubscribeFreeShip({ enabled: true }).remoteFee, null);
+assert.equal(parseSubscribeFreeShip({ enabled: true, remoteFee: -5 }).remoteFee, null);
 // 서버 최소 배송비: 고른 갈래는 0으로 빠짐
 const waivedSettings = { ...settings, normalFee: 0, normalRemoteFee: 0, vendorFee: 0, vendorRemoteFee: 0 };
 assert.equal(expectedMinimumShipping(["normal", "vendor", "overseas"], waivedSettings), 8000);

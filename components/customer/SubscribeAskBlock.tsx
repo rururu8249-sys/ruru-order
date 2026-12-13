@@ -24,6 +24,8 @@ type Props = {
   creditAmount: number;
   /** 「구독했어요」면 남는 배송비(제주·도서산간 추가금을 안 빼 주는 설정일 때만 0원보다 큼) */
   yesShippingFee?: number;
+  /** [2026-12-13] 제주·도서산간 추가 배송비에서 더 깎아 주는 금액(0이면 없음) */
+  remoteDiscount?: number;
   answer: "yes" | "no" | null;
   saving: boolean;
   error: string;
@@ -86,14 +88,16 @@ function Choice({ selected, title, sub, onClick, disabled }: { selected: boolean
   );
 }
 
-export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFee, creditAmount, yesShippingFee = 0, answer, saving, error, highlight, onYes, onNo }: Props) {
+export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFee, creditAmount, yesShippingFee = 0, remoteDiscount = 0, answer, saving, error, highlight, onYes, onNo }: Props) {
   const yesSub = saving
     ? "확인 중…"
     : creditAmount > 0 && saveAmount > creditAmount
       ? `${won(saveAmount)} 빠져요`
       : creditAmount > 0
         ? `${won(creditAmount)} 돌려받기`
-        : yesShippingFee > 0
+        : yesShippingFee > 0 && remoteDiscount > 0
+          ? `배송비 ${won(yesShippingFee)}만 (제주·도서산간 특별 할인)`
+          : yesShippingFee > 0
           ? `배송비 ${won(yesShippingFee)} (제주·도서산간 추가분만)`
           : `배송비 ${won(yesShippingFee)}`;
   const noSub = shippingFee > 0 ? `배송비 ${won(shippingFee)}` : "배송비 그대로";
@@ -112,7 +116,9 @@ export default function SubscribeAskBlock({ channelLabel, saveAmount, shippingFe
         {channelLabel}{channelLabel.includes("루루동이") ? "" : "(루루동이)"} 유튜브 채널 구독하셨어요?
       </div>
       <div style={{ marginTop: "4px", fontSize: "15px", fontWeight: 500, color: "#39393B", lineHeight: 1.5, wordBreak: "keep-all" }}>
-        {yesShippingFee > 0 && saveAmount - creditAmount > 0
+        {yesShippingFee > 0 && remoteDiscount > 0 && saveAmount - creditAmount - remoteDiscount > 0
+          ? `구독하면 기본 배송비 ${won(saveAmount - creditAmount - remoteDiscount)} 무료 + 제주·도서산간 추가 배송비 ${won(remoteDiscount)} 할인 → 배송비 ${won(yesShippingFee)}만 내요`
+          : yesShippingFee > 0 && saveAmount - creditAmount > 0
           ? `구독하면 기본 배송비 ${won(saveAmount - creditAmount)} 빠져요. 제주·도서산간은 추가 배송비 ${won(yesShippingFee)}만 내요`
           : "구독하면 배송비 0원!"}
       </div>

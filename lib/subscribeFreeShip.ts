@@ -31,6 +31,9 @@ export type SubscribeFreeShipConfig = {
   groups: ShippingGroup[];
   /** 제주·산간 추가금까지 무료? false 면 추가금(제주 금액 − 기본 금액)은 받는다 */
   waiveRemote: boolean;
+  /** [2026-12-13 사장님] waiveRemote 가 꺼져 있을 때 구독 손님이 내는 제주·산간 배송비(갈래마다) 상한.
+   *  null = 추가분(제주 금액 − 기본 금액) 전부 받음. 예: 2000 → 7,000 손님이 2,000원만(기본 4,000 무료 + 추가 1,000 할인). */
+  remoteFee: number | null;
   /** 캡처에 보여야 하는 채널 이름 */
   channelName: string;
   /** 손님에게 보여 줄 예시 사진 주소 */
@@ -49,6 +52,7 @@ export const DEFAULT_SUBSCRIBE_FREE_SHIP: SubscribeFreeShipConfig = {
   endAt: "",
   groups: ["normal"],
   waiveRemote: false,
+  remoteFee: null,
   channelName: DEFAULT_SUBSCRIBE_CHANNEL,
   exampleUrl: DEFAULT_SUBSCRIBE_EXAMPLE,
   mode: "always",
@@ -59,6 +63,22 @@ const validTime = (v: unknown) => {
   const s = String(v ?? "").trim();
   return s && Number.isFinite(Date.parse(s)) ? new Date(s).toISOString() : "";
 };
+
+/** 구독 손님 제주·산간 배송비 — 0 이상 정수(최대 100,000)만, 비었거나 이상하면 null(추가분 전부 받음) */
+export function parseRemoteFee(v: unknown): number | null {
+  if (v === null || v === undefined || String(v).trim() === "") return null;
+  const n = Number(String(v).replace(/,/g, ""));
+  if (!Number.isFinite(n) || n < 0) return null;
+  return Math.min(100000, Math.round(n));
+}
+
+/** 구독 손님이 이 갈래에서 내는 제주·산간 몫 — fee = 이 배송지 금액, base = 기본 금액 */
+export function subscribeRemoteCharge(fee: number, base: number, config: Pick<SubscribeFreeShipConfig, "waiveRemote" | "remoteFee">): number {
+  if (config.waiveRemote) return 0;
+  const extra = Math.max(0, (fee || 0) - (base || 0));
+  if (extra <= 0) return 0;
+  return config.remoteFee === null || config.remoteFee === undefined ? extra : Math.min(extra, config.remoteFee);
+}
 
 /** settings 줄들(또는 값 글자) → 설정. 못 읽으면 꺼짐(안전). */
 export function parseSubscribeFreeShip(input: unknown): SubscribeFreeShipConfig {
@@ -85,6 +105,7 @@ export function parseSubscribeFreeShip(input: unknown): SubscribeFreeShipConfig 
     endAt: validTime(r.endAt),
     groups,
     waiveRemote: r.waiveRemote === true,
+    remoteFee: parseRemoteFee(r.remoteFee),
     channelName: String(r.channelName ?? "").trim().slice(0, 80) || DEFAULT_SUBSCRIBE_CHANNEL,
     exampleUrl: /^(https:\/\/|\/)/.test(exampleUrl) && exampleUrl !== OLD_DEFAULT_SUBSCRIBE_EXAMPLE ? exampleUrl : DEFAULT_SUBSCRIBE_EXAMPLE,
     // 저장값이 정확히 "once" 일 때만 1회. 값이 없거나 이상하면 «계속»(사장님 기본값).
@@ -110,11 +131,12 @@ export function isSubscribeFreeShipActive(config: SubscribeFreeShipConfig, now: 
 export function applySubscribeWaiver(
   feeByGroup: Record<ShippingGroup, number>,
   baseByGroup: Record<ShippingGroup, number>,
-  config: Pick<SubscribeFreeShipConfig, "groups" | "waiveRemote">,
+  config: Pick<SubscribeFreeShipConfig, "groups" | "waiveRemote"> & { remoteFee?: number | null },
 ): Record<ShippingGroup, number> {
   const out = { ...feeByGroup };
+  const cfg = { waiveRemote: config.waiveRemote, remoteFee: config.remoteFee ?? null };
   for (const g of config.groups) {
-    out[g] = config.waiveRemote ? 0 : Math.max(0, (feeByGroup[g] || 0) - (baseByGroup[g] || 0));
+    out[g] = subscribeRemoteCharge(feeByGroup[g] || 0, baseByGroup[g] || 0, cfg);
   }
   return out;
 }

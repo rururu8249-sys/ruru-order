@@ -3,6 +3,7 @@
 //   「안 했어요」로 배송비를 낸 손님이 다음 주문서에서 「구독했어요」를 누르면,
 //   앞 주문서에서 낸 배송비만큼 이번 주문서 금액에서 뺀다(이번 주문서 배송비 칸에 −금액).
 // 이 파일은 계산만(순수 함수). DB 읽기는 lib/subscribeShipCreditServer.ts, 손님 화면은 서버 미리보기 값만 쓴다.
+import { subscribeRemoteCharge } from "./subscribeFreeShip";
 import type { ShippingGroup } from "./shippingGroups";
 import { submitRowLineTotal } from "./submitRowPrice";
 
@@ -27,6 +28,8 @@ export type ShipCreditInput = {
   waivableGroups: ShippingGroup[];
   /** 제주·산간 추가금도 빼 주는지(관리자 설정) */
   waiveRemote: boolean;
+  /** 구독 손님 제주·산간 배송비 상한(null = 추가분 전부) */
+  remoteFee?: number | null;
   /** 갈래별 기본(제주·산간 아닌) 배송비 — 지금 설정값 */
   baseFeeOfGroup: Record<ShippingGroup, number>;
   /** 이미 다른 주문서에서 돌려준 앞 주문서들 */
@@ -80,7 +83,8 @@ export function computeSubscribeShipCredit(rows: ShipCreditSourceRow[], input: S
       const group = input.groupOfProduct(text(row.product_id));
       if (!waivable.has(group)) continue;
       const base = Math.max(0, Math.round(Number(input.baseFeeOfGroup[group]) || 0));
-      groupAmount += input.waiveRemote ? paid : Math.min(paid, base);
+      // 구독이었으면 냈을 몫(제주·산간 몫)만 남기고 나머지를 돌려줌 — 손님 화면 applySubscribeWaiver 와 같은 규칙
+      groupAmount += paid - subscribeRemoteCharge(paid, base, { waiveRemote: input.waiveRemote, remoteFee: input.remoteFee ?? null });
     }
     if (groupAmount > 0) {
       amount += groupAmount;

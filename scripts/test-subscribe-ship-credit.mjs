@@ -35,6 +35,9 @@ assert.equal(computeSubscribeShipCredit([row("A", 4000, { subscribe_ship_credit_
 // 6) 제주(6,000원) — 산간 추가금은 안 빼는 설정이면 4,000만, 빼는 설정이면 6,000
 assert.equal(computeSubscribeShipCredit([row("A", 6000)], base).amount, 4000);
 assert.equal(computeSubscribeShipCredit([row("A", 6000)], { ...base, waiveRemote: true }).amount, 6000);
+// 6-2) 제주 7,000원 낸 앞 주문서 + 구독 손님 제주 배송비 2,000 → 5,000 돌려줌
+assert.equal(computeSubscribeShipCredit([row("A", 7000)], { ...base, remoteFee: 2000 }).amount, 5000);
+assert.equal(computeSubscribeShipCredit([row("A", 4000)], { ...base, remoteFee: 2000 }).amount, 4000);
 // 7) 구독 대상이 아닌 갈래(업체배송) 배송비 → 0
 assert.equal(computeSubscribeShipCredit([row("A", 4000, { product_id: "V" })], base).amount, 0);
 // 8) 이번 주문서(재시도) 자신은 제외

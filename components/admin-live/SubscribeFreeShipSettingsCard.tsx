@@ -9,7 +9,7 @@ import { supabase } from "@/lib/supabase";
 import { showAdminToast } from "@/lib/adminToast";
 import {
   DEFAULT_SUBSCRIBE_EXAMPLE,
-  SUBSCRIBE_FREE_SHIP_KEY,
+  SUBSCRIBE_FREE_SHIP_KEY, parseRemoteFee,
   SUBSCRIBE_GROUP_LABEL,
   defaultSubscribeWindow,
   isSubscribeFreeShipActive,
@@ -212,8 +212,21 @@ export default function SubscribeFreeShipSettingsCard() {
           </div>
           <label className="mt-2 flex items-center gap-2 text-sm text-ink">
             <input type="checkbox" checked={cfg.waiveRemote} onChange={(e) => set({ waiveRemote: e.target.checked })} className="h-4 w-4" style={{ accentColor: "#111111" }} />
-            제주·산간 추가금도 무료 <span className="text-xs text-ink-mute">(끄면 기본 배송비만 빼 주고, 제주·산간 추가분은 받아요 · 예: 7,000 − 4,000 = 3,000원)</span>
+            제주·산간 추가금도 무료 <span className="text-xs text-ink-mute">(끄면 아래 금액만 받아요)</span>
           </label>
+          {!cfg.waiveRemote ? (
+            <label className="mt-2 flex flex-wrap items-center gap-2 text-sm text-ink">
+              구독 손님 제주·산간 배송비
+              <input
+                inputMode="numeric"
+                value={cfg.remoteFee === null ? "" : cfg.remoteFee.toLocaleString()}
+                placeholder="비우면 추가분 전부"
+                onChange={(e) => set({ remoteFee: parseRemoteFee(e.target.value) })}
+                className="h-9 w-32 rounded-xl border border-line bg-surface px-3 text-right text-sm"
+              />
+              원 <span className="text-xs text-ink-mute">(예: 2,000 → 제주 7,000원 손님이 2,000원만 · 기본 4,000 무료 + 추가 1,000 할인)</span>
+            </label>
+          ) : null}
         </div>
 
         <label className="block">
