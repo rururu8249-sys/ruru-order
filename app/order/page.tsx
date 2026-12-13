@@ -113,7 +113,7 @@ import CustomerPointGiftPopup from "@/components/customer/CustomerPointGiftPopup
 import { POINT_GIFT_REFRESH_EVENT } from "@/lib/welcomePoint";
 import CustomerInfoEditBottomSheet from "@/components/customer/CustomerInfoEditBottomSheet";
 // [2026-09-20 사장님] 바텀시트 «한 벌» 틀 — 손님 시트 전부 같은 높이·헤더·✕·닫기 5종
-import CustomerBottomSheet, { csPrimaryButtonStyle, csCancelButtonStyle, useCustomerOverlayClose } from "@/components/customer/CustomerBottomSheet";
+import CustomerBottomSheet, { CS_SHEET_Z_STACKED, csPrimaryButtonStyle, csCancelButtonStyle, useCustomerOverlayClose } from "@/components/customer/CustomerBottomSheet";
 import CustomerManualField from "@/components/customer/CustomerManualField";
 import CustomerDialog from "@/components/customer/CustomerDialog";
 import { useCustomerConfirm } from "@/components/customer/useCustomerConfirm";
@@ -123,6 +123,8 @@ import CustomerOrderLookupBottomSheet, {
   type CustomerOrderLookupGroup,
 } from "@/components/customer/CustomerOrderLookupBottomSheet";
 import OrderKakaoNicknameNotice from "@/components/order/OrderKakaoNicknameNotice";
+import DuplicateOrderSpotlight, { type DuplicateOrderInfo } from "@/components/customer/DuplicateOrderSpotlight";
+import { matchSubmittedDuplicate } from "@/lib/submittedDuplicate";
 import { EXAMPLE_HANDLE_MESSAGE, isExampleHandle } from "@/lib/youtubeHandleInput";
 import OrderNicknameConflictNotice from "@/components/order/OrderNicknameConflictNotice";
 import CustomerBlockedNotice from "@/components/customer/CustomerBlockedNotice";
@@ -1776,6 +1778,7 @@ export default function OrderPage() {
   //   설정을 읽기 전엔 안 띄운다(꺼둔 상태로 깜빡이는 것 방지). loadOrderSettings에서 연다.
   const [howToOpen, setHowToOpen] = useState(false);
   const [howToNewOnly, setHowToNewOnly] = useState(true);
+  const [howToEnabled, setHowToEnabled] = useState(false);
   // 처음 온 손님만 모드면 어떻게 닫든 그 폰에선 다시 안 뜬다
   const closeHowTo = (hideDay: boolean) => {
     try {
@@ -1951,6 +1954,9 @@ export default function OrderPage() {
   const [checkingPurchaseConsent, setCheckingPurchaseConsent] = useState(false);
   const [pendingPurchaseConsentSubmit, setPendingPurchaseConsentSubmit] = useState<{ allowMissingDetailAddress?: boolean } | null>(null);
   const purchaseConsentDecisionRef = useRef(false);
+  // [2026-12-13 사장님] 같은 상품·옵션 주문서를 또 내려 하면 제출 대신 주문내역에서 그 주문서를 가리킨다.
+  const [dupGuide, setDupGuide] = useState<DuplicateOrderInfo | null>(null);
+  const dupSkipRef = useRef(false);
   // [2026-11-29 리뉴얼] 선물 배송지 확인 — 브라우저 확인창(window.confirm) 대신 화면 안 확인창. 결과만 돌려줌(데이터 무변경).
   const [giftConfirm, setGiftConfirm] = useState<{ recipient: string; phone: string; address: string } | null>(null);
   const giftConfirmResolveRef = useRef<((ok: boolean) => void) | null>(null);
@@ -2918,6 +2924,7 @@ export default function OrderPage() {
     }
     const howtoNewOnly = String((data || []).find((i: any) => i.key === "howto_audience")?.value || "new").trim() !== "all";
     setHowToNewOnly(howtoNewOnly);
+    setHowToEnabled(howtoOn);
     if (howtoOn) {
       let hidden = false;
       try {
@@ -5310,6 +5317,35 @@ export default function OrderPage() {
     }
   };
 
+  // [2026-12-13 사장님] 주문서 제출 직전 — 이번 방송(쇼핑몰이면 오늘)에 이미 낸, 취소 안 된 주문서 중
+  //   지금 담은 상품과 상품명·색상·사이즈가 똑같은 줄이 있으면 그 주문서를 돌려준다. 읽기 전용(실패하면 null = 그냥 제출).
+  //   ⚠ product_id 단독 비교 금지(브랜드 묶음) — 상품명+옵션 완전 일치로만.
+  const findSubmittedDuplicate = async (): Promise<DuplicateOrderInfo | null> => {
+    if (!items.some((it) => String(it.product_name ?? "").trim())) return null;
+    const kakao = (() => { try { return (localStorage.getItem("ruru_kakao_id") || "").trim(); } catch { return ""; } })();
+    const orFilter = buildOrderLookupOrFilter(kakao, normalizePhone(customerPhone));
+    if (!orFilter) return null;
+    try {
+      let query = supabase
+        .from("orders")
+        .select("*")
+        .or(orFilter)
+        .neq("is_deleted", true);
+      if (broadcast?.id) {
+        query = query.eq("broadcast_id", broadcast.id);
+      } else {
+        const start = new Date();
+        start.setHours(0, 0, 0, 0);
+        query = query.gte("created_at", start.toISOString());
+      }
+      const { data, error } = await query.order("created_at", { ascending: false }).limit(300);
+      if (error || !Array.isArray(data)) return null;
+      return matchSubmittedDuplicate(items, data as Record<string, unknown>[]);
+    } catch {
+      return null;
+    }
+  };
+
   const confirmRegisteredOptionSelectSheet = async () => {
     const parent = registeredOptionSelectProduct;
     if (!parent) return;
@@ -6627,6 +6663,20 @@ export default function OrderPage() {
       }
     } catch { /* 확인창 실패 → 기존 흐름 그대로 */ }
 
+    // [2026-12-13 사장님] 이미 낸 주문서와 같은 상품·옵션이면 제출하지 않고 주문내역에서 그 주문서를 가리킨다.
+    //   「똑같은 걸 하나 더 살게요」→「네, 하나 더」를 누른 경우만 dupSkipRef 로 이 확인을 한 번 건너뛴다.
+    if (dupSkipRef.current) {
+      dupSkipRef.current = false;
+    } else {
+      const dup = await findSubmittedDuplicate();
+      if (dup) {
+        setDupGuide(dup);
+        setOrderLookupFilter("전체");
+        void loadOrderLookupOrders();
+        return;
+      }
+    }
+
     purchaseConsentDecisionRef.current = true;
     setCheckingPurchaseConsent(true);
     try {
@@ -7014,7 +7064,7 @@ export default function OrderPage() {
   });
   const liveWatchShown = liveWatchUsable && liveViewOn === true;
   useEffect(() => {
-    if (!liveWatchShown) return;
+    // [2026-12-13 사장님] 쇼핑몰 화면에서도 주문 0건 손님에게 「주문 방법」을 띄우려고 방송 화면이 아니어도 센다(개수만·읽기).
     let alive = true;
     const kakao = (() => { try { return (localStorage.getItem("ruru_kakao_id") || "").trim(); } catch { return ""; } })();
     const orFilter = buildOrderLookupOrFilter(kakao, customerPhone);
@@ -7022,7 +7072,14 @@ export default function OrderPage() {
     void supabase.from("orders").select("id", { count: "exact", head: true }).or(orFilter).neq("is_deleted", true)
       .then(({ count, error }) => { if (alive && !error) setLiveNeverOrdered((count ?? 1) === 0); });
     return () => { alive = false; };
-  }, [liveWatchShown, customerPhone]);
+  }, [customerPhone]);
+  // [2026-12-13 사장님] 주문이 0건인 손님은 쇼핑몰 화면도 들어올 때마다 「주문 방법」(첫 주문이 생기면 안 뜸). 관리자 설정이 꺼져 있으면 안 띄움.
+  const howToNeverShownRef = useRef(false);
+  useEffect(() => {
+    if (!liveNeverOrdered || !howToEnabled || liveWatchShown || howToNeverShownRef.current) return;
+    howToNeverShownRef.current = true;
+    setHowToOpen(true);
+  }, [liveNeverOrdered, howToEnabled, liveWatchShown]);
   const privateChat = useLiveChatPrivate(String(broadcast?.id || ""), liveWatchShown && liveChatEnabled, liveChatMessages);
   useEffect(() => {
     if (!liveWatchShown || (introReplay && introReplay.videoId !== liveWatchVideoId)) { setIntroReplay(null); setIntroOptionsSuspended(false); introProductReturnRef.current = null; }
@@ -9618,10 +9675,11 @@ export default function OrderPage() {
               open
               onClose={() => { setDuplicateWarningOpen(false); setDuplicateWarningPendingAction(null); }}
               icon={uiS5 ? undefined : "🚨"}
-              title="잠깐! 이미 담은 상품이에요"
-              primary={{ label: "그래도 담기", onClick: () => { const action = duplicateWarningPendingAction; setDuplicateWarningOpen(false); setDuplicateWarningPendingAction(null); action?.(); } }}
+              title="이미 주문서를 낸 상품이에요"
+              cancelLabel="안 담을게요"
+              primary={{ label: "하나 더 담기", onClick: () => { const action = duplicateWarningPendingAction; setDuplicateWarningOpen(false); setDuplicateWarningPendingAction(null); action?.(); } }}
             >
-              중복 주문 아닌가요? 그래도 추가하시겠어요?
+              같은 상품을 이미 주문하셨어요. 주문내역에서 확인할 수 있어요.
             </CustomerDialog>
           )}
 
@@ -10949,15 +11007,32 @@ export default function OrderPage() {
             setOrderLookupVisibleCount(10);
           }}
           onLoadMore={() => setOrderLookupVisibleCount((c) => c + 10)}
-          onClose={() => setOrderLookupOpen(false)}
+          onClose={() => { setOrderLookupOpen(false); setDupGuide(null); }}
+          highlightGroupId={dupGuide?.groupId ?? null}
           onOpenPaymentGuide={(group) => {
             if (!group.bankAccount || group.bankAccountStatus === "conflict") return;
             setHistoricalPaymentBankAccount(group.bankAccount);
             setDone(null);
             setOrderLookupOpen(false);
+            setDupGuide(null);
+            setOrderSheetOpen(false);
             setPaymentGuideOpen(true);
           }}
         />
+
+        {dupGuide && orderLookupOpen && !orderLookupLoading ? (
+          <DuplicateOrderSpotlight
+            info={dupGuide}
+            zIndex={CS_SHEET_Z_STACKED + 5}
+            onClose={() => { setDupGuide(null); }}
+            onBuyAgain={() => {
+              setDupGuide(null);
+              setOrderLookupOpen(false);
+              dupSkipRef.current = true;
+              void handleSubmitOrderClick();
+            }}
+          />
+        ) : null}
 
       {/* [2026-08-29] 사이즈 실측표 — 치수가 등록된 상품에서 「사이즈 실측 보기」를 눌렀을 때만 뜬다. */}
       <CustomerSizeChartSheet

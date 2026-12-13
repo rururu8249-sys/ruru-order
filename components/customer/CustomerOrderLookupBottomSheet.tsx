@@ -64,6 +64,8 @@ type CustomerOrderLookupBottomSheetProps = {
   onLoadMore: () => void;
   onClose: () => void;
   onOpenPaymentGuide: (group: CustomerOrderLookupGroup) => void;
+  // [2026-12-13] 이미 낸 주문서와 같은 걸 또 내려 할 때 — 그 주문서 카드에 표시(data-dup-target)하고 그 자리로 스크롤
+  highlightGroupId?: string | null;
 };
 
 // 시안 배지색(정확 hex): 결제완료 초록#0F6E56 / 출고완료 파랑#185FA5 / 결제대기 노랑#854F0B / 주문취소 빨강#C0392B / 그 외 회색
@@ -96,6 +98,7 @@ export default function CustomerOrderLookupBottomSheet({
   onLoadMore,
   onClose,
   onOpenPaymentGuide,
+  highlightGroupId,
 }: CustomerOrderLookupBottomSheetProps) {
   // [㉜ 5단계] ?preview=s5 에서만 새 모양(로즈→흑백·13px 미만→13px·그림자 정리). 꺼지면 원래 스타일 그대로.
   const { on: v5, s: s5, c: c5 } = useCustomerStageRestyle("s5");
@@ -114,6 +117,15 @@ export default function CustomerOrderLookupBottomSheet({
   useEffect(() => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
   }, [activeFilter]);
+
+  useEffect(() => {
+    if (!open || !highlightGroupId) return;
+    const t = window.setTimeout(() => {
+      const el = scrollRef.current?.querySelector<HTMLElement>("[data-dup-target]");
+      el?.scrollIntoView({ block: "start" });
+    }, 120);
+    return () => window.clearTimeout(t);
+  }, [open, highlightGroupId, groups.length]);
 
   if (!open) return null;
 
@@ -171,7 +183,7 @@ export default function CustomerOrderLookupBottomSheet({
                   const orderMeta = [group.orderCode, group.dateText].filter(Boolean).join(" · ");
 
                   return (
-                    <article key={group.id} style={s5({ borderRadius: "16px", background: "#fff", border: "1px solid #E8E2DD", padding: "12px 16px" })}>
+                    <article key={group.id} data-dup-target={highlightGroupId && String(group.id) === String(highlightGroupId) ? "1" : undefined} style={s5({ borderRadius: "16px", background: "#fff", border: "1px solid #E8E2DD", padding: "12px 16px" })}>
                       <div style={s5({ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" })}>
                         <div style={s5({ display: "flex", minWidth: 0, alignItems: "center", gap: "6px" })}>
                           <span style={v5 ? { ...chipBaseStyle, fontSize: "13px", fontWeight: 600, ...paymentChipStyleV2(group.statusLabel) } : { ...chipBaseStyle, ...paymentChipStyle(group.statusLabel) }}>{group.statusDisplayText}</span>
@@ -238,10 +250,16 @@ export default function CustomerOrderLookupBottomSheet({
                           <button
                             type="button"
                             onClick={() => onOpenPaymentGuide(group)}
-                            style={s5({ marginTop: "8px", display: "flex", minHeight: "40px", width: "100%", alignItems: "center", justifyContent: "center", borderRadius: "11px", border: "1px solid #7B2D43", background: "#fff", padding: "0 12px", fontSize: "12.5px", fontWeight: 900, color: "#7B2D43", cursor: "pointer" })}
+                            style={{ marginTop: "10px", display: "flex", minHeight: "48px", width: "100%", alignItems: "center", justifyContent: "center", borderRadius: "9999px", border: "none", background: "#111111", padding: "0 16px", fontSize: "16px", fontWeight: 700, color: "#FFFFFF", cursor: "pointer" }}
                           >
-                            이 주문의 입금 계좌 보기
+                            입금 계좌 확인하기
                           </button>
+                        ) : null}
+                        {/* [2026-12-13 사장님] 카드 링크가 늦어 주문서를 또 내는 손님 → 기다리면 된다고 */}
+                        {group.statusLabel === "입금대기" && group.paymentMethodLabel === "카드결제" ? (
+                          <div style={{ marginTop: "10px", borderRadius: "12px", background: "#FFF4E0", padding: "10px 12px", fontSize: "14px", fontWeight: 700, lineHeight: 1.5, color: "#9E5A00", wordBreak: "keep-all" }}>
+                            카드 결제 링크는 카톡으로 보내드려요. 조금 늦게 와도 주문은 된 거예요.
+                          </div>
                         ) : null}
                         {group.trackingNumber ? (
                           <a

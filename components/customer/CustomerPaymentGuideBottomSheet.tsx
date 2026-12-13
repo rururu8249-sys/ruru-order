@@ -181,6 +181,8 @@ export default function CustomerPaymentGuideBottomSheet({
               <div style={s5({ minWidth: 0 })}>
                 <div style={s5({ fontSize: "16px", fontWeight: 900, color: "#7A1E47" })}>카카오톡으로 결제링크를 보내드려요</div>
                 <div style={s5({ marginTop: "2px", fontSize: "13px", fontWeight: 700, color: "#7A1E47", wordBreak: "keep-all" })}>카톡이 오면 링크에서 {won(safeFinalAmount)} 결제해 주세요.</div>
+                {/* [2026-12-13 사장님] 링크가 늦어 «안 된 줄 알고» 주문서를 또 내는 손님 → 기다리라고 크게 */}
+                <div style={s5({ marginTop: "6px", fontSize: "14px", fontWeight: 900, color: "#D30005", wordBreak: "keep-all" })}>링크가 조금 늦게 와도 주문은 된 거예요. 주문서를 다시 내지 마세요.</div>
               </div>
             </section>
           )}
