@@ -10,7 +10,9 @@ import { showAdminToast } from "@/lib/adminToast";
 import IssueProgressChips from "./IssueProgressChips";
 import { ISSUE_STEP_LABEL, issueVendorReturn, isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, type IssueStep } from "@/lib/issueActions";
 import { splitIssueBody } from "@/lib/issueBodyMeta";
-import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
+import { patchIssueTask, isImportantPriority, issuePhotoList, type IssueExtraItem } from "@/lib/issueTaskPatch";
+import { IssuePhotoStrip } from "./IssuePhotoAttach";
+import { exchangeNote } from "@/lib/exchangeOptionText";
 import { CUSTOMER_TERMS } from "./adminLiveCustomerTerms";
 import { formatKoreanPhone } from "@/lib/order/phone";
 import { supabase } from "@/lib/supabase";
@@ -312,7 +314,7 @@ export function IssueCard({
   repIssueDate = "",
   amount = null,
   onPull,
-  onStep,
+  onStep, onToggleImportant,
 }: {
   task: AdminIssueTask;
   index: number;
@@ -326,6 +328,8 @@ export function IssueCard({
   onPull?: (task: AdminIssueTask) => void;
   /** [2026-12-03 4단계] 진행 단계 버튼 — 회수 신청함 / 도착(그날 날짜 자동 기록, 금액 무접촉) */
   onStep?: (task: AdminIssueTask, ledgerId: string, step: IssueStep) => void | Promise<void>;
+  /** [2026-12-14] ☆/★ 중요 표시 켜고 끄기(priority high ↔ normal) */
+  onToggleImportant?: (task: AdminIssueTask) => void | Promise<void>;
   onResolve: (task: AdminIssueTask) => void | Promise<void>;
   /** [2026-09-23] 「지운 건」 탭에서 되살리기 */
   onRestore?: (task: AdminIssueTask) => void | Promise<void>;
@@ -388,6 +392,10 @@ export function IssueCard({
   //   목록에선 아예 넘어오지 않았고, 수정창(getFullMemo)에서만 보였다.
   //   → 목록도 수정창과 «같은 함수»를 쓴다. 기준이 갈라지면 또 이런다.
   const memo = getFullMemo(task);
+  // [2026-12-14 사장님 「중요 표시 눈에 띄게」] priority high·urgent = 중요 → 노란 형광펜·★ 배지
+  const important = isImportantPriority(task.priority) && !deleted;
+  const attached = issuePhotoList((task.raw_payload as Record<string, unknown> | null | undefined)?.photos);
+  const exNote = isRefund && isRepresentativeIssue && ledgerInfo ? exchangeNote(ledgerInfo.exchange_option) : "";
   // [2026-10-23 사장님 「환불건은 안 열어보고 밖에서 바로 복사 · 내용도 같이」] 미완료·계좌이체·금액·계좌번호 있는 대표 기록만
   const transferText = issueTransferText(task, ledgerInfo, { representative: !!isRepresentativeIssue, nickname: getNickname(task), name: getName(task), products: extractBodyField(task, "대상상품:") || clean(task.related_product) });
 
@@ -427,8 +435,9 @@ export function IssueCard({
       //   (물건챙기기의 다 챙긴 카드와 같은 방식 — bg-ok-bg)
       onClick={deleted ? undefined : () => onProcess(task)}
       data-issue-card
-      className={`relative grid ${ISSUE_GRID} items-start gap-x-3 gap-y-3 max-md:gap-y-2 xl:gap-y-1 border-b border-line px-3 py-3 max-md:px-1 xl:py-2 transition hover:bg-surface-2 ${deleted ? "" : opening ? "cursor-wait bg-surface-2" : "cursor-pointer"} ${selected ? "bg-surface-3" : ""}`}
+      className={`relative grid ${ISSUE_GRID} items-start gap-x-3 gap-y-3 max-md:gap-y-2 xl:gap-y-1 border-b border-line px-3 py-3 max-md:px-1 xl:py-2 transition hover:bg-surface-2 ${deleted ? "" : opening ? "cursor-wait bg-surface-2" : "cursor-pointer"} ${selected ? "bg-surface-3" : important ? "bg-[#FFFBE6]" : ""}`}
     >
+      {important ? <span aria-hidden className="pointer-events-none absolute top-0 bottom-0 left-0 w-1 bg-[#F5C400]" /> : null}
       {/* [2026-10-21] 왼쪽 빨강/초록 띠 삭제 — 미해결 탭은 전부 빨강이라 뜻이 없었다. 해결 여부는 탭·버튼으로 */}
 
       {/* [2026-09-25 사장님] 「맨앞에 체크 박스」 — NN/g 일괄 작업 원칙: 줄 맨 앞 체크박스 + 머리줄 전체선택.
@@ -460,6 +469,12 @@ export function IssueCard({
             <span key={type} className={`w-fit rounded px-1.5 py-0.5 text-[12px] font-semibold md:hidden ${typeTone(type)}`}>{getIssueTypeLabel(type)}</span>
           ))}
           <div className="text-[14px] xl:truncate xl:text-[13px] font-black text-ink" title={nickname}>{nickname || "-"}</div>
+          {!deleted ? (
+            <button type="button" onClick={(e) => { e.stopPropagation(); void onToggleImportant?.(task); }} aria-pressed={important} title={important ? "중요 표시 끄기" : "중요 표시"}
+              className={`-my-1 inline-flex h-7 items-center rounded-full px-2 text-[12px] font-black ${important ? "bg-[#FFE45C] text-ink" : "text-ink-mute hover:bg-surface-2"}`}>
+              {important ? "★ 중요" : "☆"}
+            </button>
+          ) : null}
           {opening ? <span className="text-[12px] font-semibold text-ink-mute">여는 중…</span> : null}
         </div>
         <div className="text-[12px] xl:truncate text-ink-soft">
@@ -545,7 +560,7 @@ export function IssueCard({
             <div className="mt-0.5 flex min-w-0 items-start gap-1.5">
               <span className="shrink-0 text-ink-mute" aria-hidden>메모</span>
               <div className="min-w-0 flex-1">
-                <div ref={memoRef} className="line-clamp-2 whitespace-pre-line break-words font-bold text-ink-soft">{memoShown}</div>
+                <div ref={memoRef} className={`line-clamp-2 whitespace-pre-line break-words font-bold ${important ? "text-ink" : "text-ink-soft"}`}>{important ? <span className="rounded-sm bg-[#FFF1A8] px-0.5 [box-decoration-break:clone] [-webkit-box-decoration-break:clone]">{memoShown}</span> : memoShown}</div>
                 {memoOverflow ? (
                   <button type="button" onClick={(e) => { e.stopPropagation(); onProcess(task); }} className="mt-0.5 min-h-9 text-[12px] font-semibold text-ink-soft hover:underline">…더보기</button>
                 ) : null}
@@ -568,7 +583,21 @@ export function IssueCard({
               ) : null}
             </div>
           ) : null}
-          {!product && !extra && !memoShown && chips.length === 0 && !nextStep ? <span className="font-bold text-ink-mute">내용 없음</span> : null}
+          {/* [12-14] 교환 «바꿀 상품» 둘째 줄부터 적은 메모 */}
+          {exNote ? (
+            <div className="mt-1 flex min-w-0 items-start gap-1.5">
+              <span className="shrink-0 text-ink-mute" aria-hidden>교환</span>
+              <div className={`line-clamp-3 min-w-0 whitespace-pre-line break-words font-bold ${important ? "text-ink" : "text-warn-tx"}`}>{important ? <span className="rounded-sm bg-[#FFF1A8] px-0.5 [box-decoration-break:clone] [-webkit-box-decoration-break:clone]">{exNote}</span> : exNote}</div>
+            </div>
+          ) : null}
+          {/* [12-14] 첨부 사진(불량·특이사항) — 누르면 크게 */}
+          {attached.length > 0 ? (
+            <div className="mt-1.5 flex min-w-0 items-center gap-1.5">
+              <span className="shrink-0 text-ink-mute" aria-hidden>사진</span>
+              <IssuePhotoStrip photos={attached} size={40} max={5} />
+            </div>
+          ) : null}
+          {!product && !extra && !memoShown && chips.length === 0 && !nextStep && attached.length === 0 ? <span className="font-bold text-ink-mute">내용 없음</span> : null}
         </div>
       </div>
 
@@ -901,6 +930,14 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   };
 
   // [2026-12-03 고객이슈 재설계 4단계] 「회수 신청함」「도착」 — 환불 기록의 날짜·단계만 바꾼다(PATCH 는 금액을 안 보내면 금액을 안 건드림).
+  // [2026-12-14] 목록 ☆/★ — 중요 표시만 바꿈(메모·상품 줄·유형 그대로, 페이지 유지)
+  const toggleIssueImportant = async (task: AdminIssueTask) => {
+    const next = !isImportantPriority(task.priority);
+    const r = await patchIssueTask(task, { issueTypeKey: clean(task.task_type) || "general", memo: getFullMemo(task), important: next });
+    if (!r.ok) { showAdminToast(r.message || "중요 표시 저장 실패", "error"); return; }
+    showAdminToast(next ? "중요 표시했어요" : "중요 표시를 껐어요", "success");
+    setReloadKey((v) => v + 1);
+  };
   const markIssueStep = async (task: AdminIssueTask, ledgerId: string, step: IssueStep) => {
     setSaving(true);
     try {
@@ -1562,11 +1599,12 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
     items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>,
     extraItems?: IssueExtraItem[],
     vendorReturn?: { needed: boolean; name: string },
+    more?: { important?: boolean; photos?: string[] },
   ): Promise<boolean> => {
     const id = clean(task.id);
     if (!id) { showAdminToast("고객이슈 ID가 없습니다.", "error"); return false; }
     // [⑰] 저장(fetch·메타줄·items 규칙)은 공용 lib patchIssueTask 로 통일. Rail 은 성공 시 목록 갱신만.
-    const r = await patchIssueTask(task, { issueTypeKey, memo: memoRaw, items, extraItems, vendorReturn });
+    const r = await patchIssueTask(task, { issueTypeKey, memo: memoRaw, items, extraItems, vendorReturn, important: more?.important, photos: more?.photos });
     if (!r.ok) { showAdminToast(r.message || "고객이슈 저장 실패", "error"); return false; }
     setIssuePage(1);
     setReloadKey((value) => value + 1);
@@ -1784,6 +1822,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
               opening={!!openingTaskId && openingTaskId === clean(task.id)}
               onPull={openPull}
               onStep={markIssueStep}
+              onToggleImportant={toggleIssueImportant}
               onResolve={resolveIssueTask}
               onRestore={(t) => { void restoreIssueTask(t); }}
               onUnresolve={(t) => { void restoreIssueTask(t, true).then((ok) => { if (ok) showAdminToast("미해결로 되돌렸습니다.", "success"); }); }}
@@ -1809,9 +1848,9 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
           extraInitial={processTask ? (((processTask.raw_payload as Record<string, unknown> | null)?.extra_items as IssueExtraItem[]) || []) : []}
           vendorReturnInitial={processTask ? issueVendorReturn(processTask) : undefined}
           stepTask={processTask as unknown as Record<string, unknown> | null}
-          onSaveIssue={processTask ? async ({ issueType, memo, items, extraItems, vendorReturn }) => {
+          onSaveIssue={processTask ? async ({ issueType, memo, items, extraItems, vendorReturn, important, photos }) => {
             const key = issueKindTaskType(issueType);
-            return patchIssueFields(processTask, key, memo, items, extraItems, vendorReturn);
+            return patchIssueFields(processTask, key, memo, items, extraItems, vendorReturn, { important, photos });
           } : undefined}
           onDelete={processTask ? () => { const t = processTask; setRefundModalItem(null); setProcessTask(null); void deleteIssueTask(t); } : undefined}
           onResolve={processTask && !isResolved(processTask) && !isDeleted(processTask) ? () => { const t = processTask; setRefundModalItem(null); setProcessTask(null); void resolveIssueTask(t); } : undefined}

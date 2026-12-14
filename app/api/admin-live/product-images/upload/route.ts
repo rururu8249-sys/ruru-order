@@ -91,8 +91,9 @@ export async function POST(request: NextRequest) {
         ? "png"
         : "jpg";
 
+    // [2026-12-14] 고객이슈 첨부 사진(불량·특이사항)은 상품 사진과 섞이지 않게 issues/ 아래
     const folder = kind === "cover" ? "cover" : "detail";
-    const path = `products/${folder}/${yyyy}/${mm}/${Date.now()}-${random}-${safeFileName(file.name)}.${extension}`;
+    const path = kind === "issue" ? `issues/${yyyy}/${mm}/${Date.now()}-${random}-${safeFileName(file.name)}.${extension}` : `products/${folder}/${yyyy}/${mm}/${Date.now()}-${random}-${safeFileName(file.name)}.${extension}`;
 
     const { error: uploadError } = await supabase.storage
       .from(BUCKET_NAME)

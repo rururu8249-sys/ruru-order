@@ -16,9 +16,33 @@ const clean = (v: unknown) => String(v ?? "").replace(/\s+/g, " ").trim();
 const cleanMultiline = (v: unknown) =>
   String(v ?? "").split("\n").map((l) => l.replace(/[ \t]+/g, " ").trimEnd()).join("\n").trim();
 
+/** [2026-12-14] 중요 표시 — high·urgent 면 중요. 안 바꾸면(undefined) 저장값 그대로, 켜면 high(urgent 는 유지), 끄면 normal. */
+export function isImportantPriority(v: unknown): boolean {
+  const p = clean(v);
+  return p === "high" || p === "urgent";
+}
+export function nextPriority(current: unknown, important?: boolean): string {
+  const cur = clean(current) || "normal";
+  if (important === undefined) return cur;
+  if (important) return isImportantPriority(cur) ? cur : "high";
+  return isImportantPriority(cur) ? "normal" : cur;
+}
+/** [2026-12-14] 첨부 사진 — https 주소만, 겹치면 하나, 최대 10장. */
+export const ISSUE_PHOTO_MAX = 10;
+export function issuePhotoList(v: unknown): string[] {
+  const arr = Array.isArray(v) ? v : [];
+  const out: string[] = [];
+  for (const x of arr) {
+    const u = String(x ?? "").trim();
+    if (/^https:\/\/\S+$/.test(u) && !out.includes(u)) out.push(u);
+    if (out.length >= ISSUE_PHOTO_MAX) break;
+  }
+  return out;
+}
+
 export async function patchIssueTask(
   task: IssueTaskLike,
-  { issueTypeKey, memo: memoRaw, items, extraItems, vendorReturn }: { issueTypeKey: string; memo: string; items?: IssueTaskItem[]; extraItems?: IssueExtraItem[]; /** [2026-12-10] 업체에 반납해야 하는지(raw_payload.vendor_return) */ vendorReturn?: { needed: boolean; name: string } },
+  { issueTypeKey, memo: memoRaw, items, extraItems, vendorReturn, important, photos }: { issueTypeKey: string; memo: string; items?: IssueTaskItem[]; extraItems?: IssueExtraItem[]; /** [2026-12-10] 업체에 반납해야 하는지(raw_payload.vendor_return) */ vendorReturn?: { needed: boolean; name: string }; /** [2026-12-14] 중요 표시(priority high) — 안 주면 그대로 */ important?: boolean; /** [2026-12-14] 첨부 사진 주소(raw_payload.photos) — 안 주면 그대로 */ photos?: string[] },
 ): Promise<{ ok: boolean; message?: string }> {
   const id = clean(task.id);
   if (!id) return { ok: false, message: "고객이슈 ID가 없습니다." };
@@ -42,6 +66,7 @@ export async function patchIssueTask(
     }
     rawExtra.extra_items = extraItems.map((i) => ({ source: i.source, productId: i.productId, productName: i.productName, color: i.color, size: i.size, qty: i.qty, unitPrice: i.unitPrice }));
   }
+  if (photos) rawExtra.photos = issuePhotoList(photos);
   if (vendorReturn) rawExtra.vendor_return = { needed: vendorReturn.needed === true, name: clean(vendorReturn.name).slice(0, 40) };
   const nextBody = mergeIssueBody(metaLines, memo);
   const titleFallback = `[고객이슈] ${clean(task.customer_nickname) || clean(task.customer_name) || "고객"}`;
@@ -55,7 +80,7 @@ export async function patchIssueTask(
         title: clean(task.title) || titleFallback,
         body: nextBody,
         task_type: issueTypes[0],
-        priority: clean(task.priority) || "normal",
+        priority: nextPriority(task.priority, important),
         raw_payload: {
           ...((task.raw_payload as Record<string, unknown>) || {}),
           issue_types: issueTypes,

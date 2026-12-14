@@ -3,6 +3,8 @@
 //   그래서 물건챙기기·송장·주문서가 같은 표식을 쓰도록 «주문 행 id → 「교환: 아크네 청바지 XS → S」»를 한 곳에서 만든다.
 //   진행 중(완료·거절 아님)인 교환 기록만. 기록의 product_snapshot 에 lineId(주문 행 id)가 있는 줄에만 붙인다(추정 매칭 없음).
 
+import { exchangeMain } from "./exchangeOptionText";
+
 export type LedgerLike = { kind?: unknown; stage?: unknown; done_at?: unknown; exchange_option?: unknown; product_snapshot?: unknown; order_lookup_code?: unknown };
 
 const s = (v: unknown) => String(v ?? "").trim();
@@ -21,7 +23,7 @@ export function exchangeMarksFromLedgers(ledgers: readonly LedgerLike[]): Map<st
     const snap = Array.isArray(l.product_snapshot) ? (l.product_snapshot as Array<Record<string, unknown>>) : [];
     for (const e of snap) {
       const id = s(e.lineId);
-      if (id) out.set(id, `교환: ${s(l.exchange_option)}`);
+      if (id) out.set(id, `교환: ${exchangeMain(l.exchange_option)}`); // [12-14] 첫 줄만(둘째 줄부터 메모는 송장에 안 감)
     }
   }
   return out;

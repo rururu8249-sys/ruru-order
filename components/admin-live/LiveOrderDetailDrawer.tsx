@@ -2494,9 +2494,9 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
           extraInitial={((issueProcessTask.raw_payload as Record<string, unknown> | null)?.extra_items as IssueExtraItem[]) || []}
           vendorReturnInitial={issueVendorReturn(issueProcessTask)}
           stepTask={issueProcessTask as unknown as Record<string, unknown>}
-          onSaveIssue={async ({ issueType, memo, items, extraItems, vendorReturn }) => {
+          onSaveIssue={async ({ issueType, memo, items, extraItems, vendorReturn, important, photos }) => {
             const issueTypeKey = issueKindTaskType(issueType);
-            const r = await patchIssueTask(issueProcessTask, { issueTypeKey, memo, items, extraItems, vendorReturn });
+            const r = await patchIssueTask(issueProcessTask, { issueTypeKey, memo, items, extraItems, vendorReturn, important, photos });
             if (!r.ok) showAdminToast("고객이슈 저장 실패\n\n" + (r.message || "알 수 없는 오류"), "error");
             return r.ok;
           }}

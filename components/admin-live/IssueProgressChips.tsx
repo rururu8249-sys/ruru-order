@@ -6,7 +6,8 @@ import type { IssueChip } from "@/lib/refundLedger";
 
 function Chip({ c }: { c: IssueChip }) {
   return (
-    <span className={`whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold ${c.tone === "done" ? "bg-surface-2 text-ink-soft" : c.tone === "next" ? "bg-warn-bg text-warn-tx" : "bg-ok-bg text-ok-tx"}`}>
+    // [12-14] 긴 글(예전 한 줄 교환 메모)은 화면 밖으로 안 나가게 줄바꿈
+    <span className={`${c.text.length > 28 ? "max-w-full rounded-lg [overflow-wrap:anywhere]" : "whitespace-nowrap rounded-full"} px-2 py-0.5 text-[12px] font-semibold ${c.tone === "done" ? "bg-surface-2 text-ink-soft" : c.tone === "next" ? "bg-warn-bg text-warn-tx" : "bg-ok-bg text-ok-tx"}`}>
       {c.tone === "done" ? "✓ " : ""}{c.text}
     </span>
   );

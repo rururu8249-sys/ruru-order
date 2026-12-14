@@ -112,7 +112,7 @@ function pickFunction(mod: any, name?: string): any {
   return candidates.find((candidate) => typeof candidate === "function") || null;
 }
 
-async function convertHeicToJpeg(file: File): Promise<File> {
+export async function convertHeicToJpeg(file: File): Promise<File> {
   const failures: string[] = [];
 
   try {

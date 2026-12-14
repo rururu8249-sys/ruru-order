@@ -2,6 +2,7 @@
 //   ⚠️ 돈을 움직이지 않는다. 금액 합산·계좌 마스킹·고객이슈→장부 매핑 같은 «계산/표시»만.
 //   포인트 지급/회수는 이 파일에서 절대 하지 않는다(1단계 원칙).
 
+import { exchangeMain } from "./exchangeOptionText";
 import { isExcludedHolder } from "./parseBankAccount";
 
 export const REFUND_STAGES = ["접수", "회수 대기", "도착·검수", "처리 필요", "완료", "거절·취소"] as const;
@@ -306,7 +307,7 @@ export function issueProgressChips(li: (LedgerSummaryInput & { return_requested_
   }
   // [2026-12-13 실화면] 다음 단계 버튼이 있어도 «남은 일»(보낼 돈·계좌·교환품 출고)은 보여 준다 — 숨기면 계좌가 안 보였음. pendingButton 은 «해결완료만 남음»만 숨김.
   if (isExchange) {
-    const opt = s(li.exchange_option);
+    const opt = exchangeMain(li.exchange_option); // [12-14] 첫 줄만 칩에(둘째 줄부터는 메모로 따로)
     out.push({ tone: "next", text: `교환품 출고 전${opt ? ` · ${opt}` : ""}` });
   } else if (method === "카드취소") {
     if (!opts?.pendingButton) out.push({ tone: "next", text: "해결완료만 남음" });
@@ -447,7 +448,7 @@ export function ledgerSummaryLine(li: LedgerSummaryInput | null | undefined, ban
     const acctSeg = last4 ? `${bn ? `${bn} ` : ""}****${last4}` : bn;
     return `${wonTxt} 보냄${dd ? ` · ${dd}` : ""}${acctSeg ? ` · ${acctSeg}` : ""}`;
   }
-  if (isExchange) return `교환 · 바꿀 옵션 ${s(li.exchange_option) || "안 정함"}`;
+  if (isExchange) return `교환 · 바꿀 옵션 ${exchangeMain(li.exchange_option) || "안 정함"}`;
   if (method === "카드취소" && cardTotal > 0) return `카드 전체 취소 ${cardTotal.toLocaleString("ko-KR")}원${refundBack > 0 ? ` · 반품비 ${refundBack.toLocaleString("ko-KR")}원` : ""}`;
   if (method === "포인트" && amt > 0) return `포인트로 돌려줄 금액 ${wonTxt}`;
   if (method === "계좌이체" && amt > 0) {
