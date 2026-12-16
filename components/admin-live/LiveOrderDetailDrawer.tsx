@@ -22,7 +22,7 @@ import AdminLiveCustomerBlockReasonModal from "./AdminLiveCustomerBlockReasonMod
 import { requestAdminCustomerBlock } from "@/lib/adminCustomerBlock";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
 import { issueKindTaskType, pickPrimaryLedger, issueProgressChips } from "@/lib/refundLedger";
-import IssueProgressChips from "./IssueProgressChips";
+import IssueProgressChips, { StepBox } from "./IssueProgressChips";
 import { bankDisplayName } from "@/lib/parseBankAccount";
 import { splitIssueBody, fieldFromIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
@@ -2250,8 +2250,8 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                             <button type="button" disabled={issueBusy}
                               onClick={async () => { setIssueBusy(true); try { if (await markIssueLedgerStep(String(ledger.id), nextStep, who)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
                               title="누르면 오늘 날짜로 기록돼요(날짜는 「열기」 › 「정보 수정」에서 고칠 수 있어요)"
-                              className="h-9 rounded-lg border border-warn-tx bg-warn-bg px-2.5 text-[12px] font-bold text-warn-tx hover:opacity-90 disabled:opacity-50">
-                              {ISSUE_STEP_LABEL[nextStep]}
+                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-warn-tx bg-warn-bg px-2.5 text-[12px] font-bold text-warn-tx hover:opacity-90 disabled:opacity-50">
+                              <StepBox />{ISSUE_STEP_LABEL[nextStep]}
                             </button>
                           ) : null}
                           {!resolved && transferText ? (

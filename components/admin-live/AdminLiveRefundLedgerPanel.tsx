@@ -10,7 +10,7 @@ import { patchIssueTask, isImportantPriority, issuePhotoList, type IssueExtraIte
 import IssuePhotoAttach, { IssuePhotoStrip } from "./IssuePhotoAttach";
 import { exchangeMain, exchangeNote } from "@/lib/exchangeOptionText";
 import IssueExtraItems from "./IssueExtraItems";
-import IssueProgressChips from "./IssueProgressChips";
+import IssueProgressChips, { StepBox } from "./IssueProgressChips";
 import { ISSUE_STEP_LABEL, issueNextStep, markIssueLedgerStep, memoNoReturn } from "@/lib/issueActions";
 import LiveOrderRegisteredProductPicker from "./LiveOrderRegisteredProductPicker";
 import { parseBankAccount, bankDisplayName, isExcludedHolder } from "@/lib/parseBankAccount";
@@ -23,7 +23,6 @@ import {
   transferCopyBlock,
   reasonChipFromStored,
   type ReasonChip,
-  buildKakaoCopy,
   optionLabelNoNone,
   isFullReturnSel,
   cardRefundBackAmount,
@@ -33,7 +32,6 @@ import {
   cardBaseSummaryLine,
   dateShortKo,
   issueProgressChips,
-  dateLongKo,
   computeAmountFinal,
   computeRefundBase,
   formatComma,
@@ -451,34 +449,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
     showAdminToast("저장됐어요", "success"); onSaved();
   };
 
-  // [2026-09-27] 카톡 붙여넣기용 여러 줄 텍스트(text/plain·순수함수 buildKakaoCopy).
-  const copyTransferInfo = async () => {
-    const prodItems = matchFailed
-      ? (Array.isArray(item.product_snapshot) ? item.product_snapshot : []).map((s) => ({
-          name: clean((s as Record<string, unknown>).productName ?? (s as Record<string, unknown>).product_name),
-          opt: [clean((s as Record<string, unknown>).color), clean((s as Record<string, unknown>).size)].filter(Boolean).join("/"),
-          qty: Number((s as Record<string, unknown>).qty) || 1,
-        }))
-      : lines.filter((l) => (sel[l.id] || 0) > 0).map((l) => ({
-          name: l.product_name,
-          opt: [l.color, l.size].filter(Boolean).join("/"),
-          qty: sel[l.id] || 0,
-        }));
-    const text = buildKakaoCopy({
-      nickname: clean(item.nickname), name: clean(item.customer_name),
-      orderCode, orderDateLong: dateLongKo(orderDate || item.created_at),
-      products: prodItems,
-      returnReceivedLong: dateLongKo(returnReceivedOn), returnRequestedLong: dateLongKo(returnRequestedOn),
-      reasonChip: reasonVal, memo: clean(issueMemo),
-      method,
-      productSum, shipIncluded: shipIncludedAmount, deductTotal, amountFinal,
-      cardTotal: cardTotalDisplay, cardRefundBack,
-      bankName: bankDisplayName(bank), account, holder,
-    });
-    try { await navigator.clipboard.writeText(text); showAdminToast("환불 안내 복사했어요 (카톡 붙여넣기)", "success"); }
-    catch { showAdminToast("복사 실패:\n" + text, "warning"); }
-  };
-
+  // [2026-12-16 사장님 「이체정보 복사·카톡 안내 복사 하나로」] 복사는 「이체정보 복사」 하나(목록 줄과 같은 글자)
   // [2026-10-23] 은행 앱용 이체정보 한 줄(목록 줄의 「이체정보 복사」와 같은 글자)
   const copyTransferShort = async () => {
     if (!account) { showAdminToast("계좌번호를 먼저 넣어 주세요.", "warning"); return; }
@@ -626,6 +597,15 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
 
             {/* [12-14] 사진 — 읽기 화면에서도 바로 넣고 뺄 수 있게(바로 저장) */}
             {stepTask ? <section className="border-b border-line pt-3"><IssuePhotoAttach photos={photos} onChange={changePhotos} /></section> : null}
+
+            {/* [12-16 사장님 「업체명 밖에서 보이게」] 업체 반납 — 업체 이름·반납했는지 */}
+            {!isEtc && vendorNeeded ? (
+              <section className="flex items-baseline gap-2 border-b border-line py-3 text-[14px]">
+                <span className="shrink-0 text-[13px] font-semibold text-ink-mute">업체 반납</span>
+                <b className="min-w-0 text-ink [overflow-wrap:anywhere]">{vendorName.trim() || "업체 이름 없음"}</b>
+                <span className={`shrink-0 font-semibold ${clean((item as Record<string, unknown>).vendor_returned_on) ? "text-ink-soft" : "text-warn-tx"}`}>{clean((item as Record<string, unknown>).vendor_returned_on) ? `✓ 반납 ${clean((item as Record<string, unknown>).vendor_returned_on).slice(5).replace("-", "/")}` : "아직 반납 전"}</span>
+              </section>
+            ) : null}
 
             {/* 돈 (환불) / 바꿀 상품 (교환) */}
             {!isEtc && !isExchange ? (
@@ -954,7 +934,6 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                         {acctMissing.length > 0 ? <div className="mt-1.5 text-[12px] text-warn-tx">주황 칸을 확인해 주세요{acctMissing.includes("holder") ? " — 예금주는 손님 이름으로 채워 뒀어요" : ""}</div> : null}
                         <div className="mt-2 flex flex-wrap items-center gap-2">
                           <button type="button" onClick={() => void copyTransferShort()} className="h-10 rounded-lg bg-ink px-4 text-[14px] font-bold text-white">이체정보 복사</button>
-                          <button type="button" onClick={copyTransferInfo} className="h-10 rounded-lg border border-line bg-surface px-3 text-[14px] font-semibold text-ink hover:bg-surface-2">카톡 안내 복사</button>
                         </div>
                       </div>
                     )}
@@ -1004,7 +983,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               {stepNext ? (
                 <>
                   {onResolve ? <button type="button" disabled={saving || stepBusy} onClick={onResolve} className="h-12 shrink-0 whitespace-nowrap rounded-xl border border-line bg-surface px-4 text-[16px] font-bold text-ok-tx hover:bg-surface-2 disabled:opacity-50">해결완료</button> : null}
-                  <button type="button" disabled={saving || stepBusy} onClick={() => void runStep()} className="h-12 min-w-0 flex-1 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">{stepBusy ? "기록 중…" : ISSUE_STEP_LABEL[stepNext]}</button>
+                  <button type="button" disabled={saving || stepBusy} onClick={() => void runStep()} className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-xl bg-ink px-4 text-[16px] font-bold text-white disabled:opacity-50">{stepBusy ? "기록 중…" : <><StepBox light />{ISSUE_STEP_LABEL[stepNext]}</>}</button>
                 </>
               ) : onResolve && needAccount ? (
                 <>

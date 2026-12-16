@@ -25,3 +25,8 @@ export default function IssueProgressChips({ chips, between, className = "" }: {
     </span>
   );
 }
+
+/** [12-16] 다음 단계 버튼 앞 빈 네모 — «아직 안 함, 누르면 체크». 한 단계는 ✓ 회색 칩. */
+export function StepBox({ light = false }: { light?: boolean }) {
+  return <span aria-hidden className={`inline-block h-3.5 w-3.5 shrink-0 rounded-[3px] border-2 ${light ? "border-white" : "border-current"}`} />;
+}

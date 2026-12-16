@@ -65,11 +65,12 @@ export function isIssueResolved(task: IssueTaskLike): boolean {
 /** [2026-12-10 사장님 「카드취소 요청했는지·반품 신청·도착·업체 반납」] 기록 단계 — 누르면 오늘 날짜만 찍힌다(돈 무접촉). */
 export type IssueStep = "requested" | "received" | "vendor" | "cardRequested" | "cardDone";
 export const ISSUE_STEP_LABEL: Record<IssueStep, string> = {
-  requested: "회수 신청했어요",
-  received: "도착했어요",
-  vendor: "업체 반납했어요",
-  cardRequested: "카드취소 요청했어요",
-  cardDone: "카드취소 됐어요",
+  // [12-16 사장님 「…했어요는 완료한 느낌」] 아직 안 한 일 → 누르면 체크(오늘 날짜). 한 단계는 회색 「✓ 회수 신청 12/13」.
+  requested: "회수 신청 체크",
+  received: "도착 체크",
+  vendor: "업체 반납 체크",
+  cardRequested: "카드취소 요청 체크",
+  cardDone: "카드취소 확인 체크",
 };
 export const ISSUE_STEP_QUESTION: Record<IssueStep, string> = {
   requested: "회수 신청했나요?",
