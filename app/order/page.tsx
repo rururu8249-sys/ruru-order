@@ -20,6 +20,7 @@
 // - 상품금액 1원 미만 제출 금지
 
 "use client";
+import { normalizeSizeLabel, normalizeSizesInText } from "@/lib/sizeNormalize";
 import EmptyCartNudge from "@/components/customer/EmptyCartNudge";
 import dynamic from "next/dynamic";
 // [2026-11-29 사장님] 관리자 — 방송 보며 바로 상품 등록(관리자만 쓰는 큰 폼이라 누를 때만 불러옴)
@@ -5458,8 +5459,9 @@ export default function OrderPage() {
       addRegisteredProductToOrderItems(product, {
         // 브랜드 대표상품은 주문서 상품명을 실제 세부상품명으로 저장한다.
         // 색상은 세부상품명과 섞지 않아 고객·송장 화면에서 정확한 색상만 보이게 한다.
-        color: brandGroup ? (registeredOptionColor.trim() || "없음") : registeredOptionStorageColor,
-        size: registeredOptionSize,
+        // [2026-12-16] 손님이 «직접 적은» 사이즈·한 줄 주문 내용만 XS·S·M·L·XL·2XL 로 통일(고르는 칸은 그대로)
+        color: brandGroup ? (registeredOptionColor.trim() || "없음") : (colorMode === "input" && getCustomInputLabel(product) ? normalizeSizesInText(registeredOptionStorageColor) : registeredOptionStorageColor),
+        size: sizeMode === "input" ? normalizeSizeLabel(registeredOptionSize) : registeredOptionSize,
         qty: registeredOptionQty,
         ...(requiresCustomerDetail
           ? { displayName: customerDetailDisplayName }
@@ -6898,6 +6900,12 @@ export default function OrderPage() {
     if (!toNumber(targetItem.product_price)) {
       showCustomerNotice("금액을 입력해 주세요.", "warning");
       return;
+    }
+
+    // [2026-12-16] 직접 입력 상품의 사이즈도 XS·S·M·L·XL·2XL 로 통일(숫자 사이즈는 그대로)
+    if (!targetItem.product_id && String(targetItem.size || "").trim()) {
+      const unified = normalizeSizeLabel(String(targetItem.size));
+      if (unified !== targetItem.size) updateItem(directInputTargetIndex, "size", unified);
     }
 
     const doFinalize = () => {
