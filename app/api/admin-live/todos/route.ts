@@ -32,13 +32,16 @@ export async function GET(request: NextRequest) {
     const sb = admin();
     const countOnly = request.nextUrl.searchParams.get("count") === "1";
 
-    const [tasksRes, memosRes, aiRes] = await Promise.all([
+    const [tasksRes, memosRes, aiRes, vendorRes] = await Promise.all([
       sb.from("admin_tasks").select("*").or("status.is.null,status.not.in.(deleted,done)").is("resolved_at", null).order("created_at", { ascending: false }).limit(600),
       sb.from("admin_memos").select("id,created_at,scope,nickname,order_lookup_code,body,is_todo,done_at").eq("is_todo", true).is("done_at", null).is("deleted_at", null).order("created_at", { ascending: true }).limit(200),
       sb.from("admin_assistant_memos").select("id,created_at,kind,body,due_date,who,product,status").eq("kind", "todo").eq("status", "open").order("created_at", { ascending: true }).limit(200),
+      // [12-16] 해결완료했지만 업체 반납 표시가 있는 이슈 — 반납 전이면 할 일에 남는다(판단은 buildTodoItems)
+      sb.from("admin_tasks").select("*").or("status.eq.done,resolved_at.not.is.null").filter("raw_payload->vendor_return->>needed", "eq", "true").order("created_at", { ascending: false }).limit(200),
     ]);
     if (tasksRes.error) throw new Error(tasksRes.error.message);
     const tasks = (tasksRes.data || []) as Row[];
+    if (!vendorRes.error) { const have = new Set(tasks.map((t) => String(t.id ?? ""))); for (const t of (vendorRes.data || []) as Row[]) if (!have.has(String(t.id ?? "")) && String(t.status ?? "") !== "deleted") tasks.push(t); }
     const memos = memosRes.error ? [] : ((memosRes.data || []) as Row[]);
     const aiMemos = aiRes.error ? [] : ((aiRes.data || []) as Row[]);
 

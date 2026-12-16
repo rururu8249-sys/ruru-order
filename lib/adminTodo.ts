@@ -4,7 +4,7 @@
 //   기준은 «고객이슈 상태»(이슈가 끝났으면 장부가 남아 있어도 안 뜸). 다음 단계 규칙은 lib/issueActions 그대로 씀.
 //   순수 함수 — 읽은 행을 받아 줄을 만든다. 돈·주문·장부 쓰기 없음.
 import { isCustomerIssueDeleted, isCustomerIssueResolved, isCustomerIssueTask } from "./customerIssueStatus";
-import { ISSUE_STEP_LABEL, ISSUE_STEP_QUESTION, issueBodyField, issueNextStep, isRefundKindTask } from "./issueActions";
+import { ISSUE_STEP_LABEL, ISSUE_STEP_QUESTION, issueBodyField, issueNextStep, isRefundKindTask, issueVendorReturn, vendorReturnPending } from "./issueActions";
 import { splitIssueBody } from "./issueBodyMeta";
 import { pickPrimaryLedger } from "./refundLedger";
 
@@ -94,7 +94,9 @@ function firstMemoLine(task: Row): string {
 
 /** 이슈 한 건 → 할 일 한 줄(진행 중·고객이슈만, 아니면 null). */
 export function issueTodo(task: Row, ledgersForTask: Row[], now: number): TodoItem | null {
-  if (!isCustomerIssueTask(task) || isCustomerIssueResolved(task) || isCustomerIssueDeleted(task)) return null;
+  if (!isCustomerIssueTask(task) || isCustomerIssueDeleted(task)) return null;
+  // [12-16 사장님 「안 까먹게」] 해결완료한 건은 업체 반납이 남았을 때만 할 일에 남긴다
+  const resolvedVendorOnly = isCustomerIssueResolved(task);
   const id = s(task.id);
   if (!id) return null;
   const orderCode = issueBodyField(task, "주문번호:");
@@ -108,12 +110,19 @@ export function issueTodo(task: Row, ledgersForTask: Row[], now: number): TodoIt
   };
 
   if (!isRefundKindTask(task as { task_type?: string | null; raw_payload?: Record<string, unknown> | null })) {
+    if (resolvedVendorOnly) return null;
     return { ...base, kind: "기타", question: firstMemoLine(task) || product || "내용 확인", action: "resolve", actionLabel: "해결완료" };
   }
 
   const exchange = isExchangeTask(task);
   const kind = exchange ? "교환" : "환불";
   const primary = pickPrimaryLedger(ledgersForTask);
+  // [12-16] 업체 반납이 남았으면(해결완료·돈 보냄이어도) 그게 할 일 — 목록 버튼과 같은 규칙
+  if (primary && (!s(primary.admin_task_id) || s(primary.admin_task_id) === id) && vendorReturnPending(task as never, primary)) {
+    const vn = issueVendorReturn(task as never).name;
+    return { ...base, kind, question: `${vn ? `${vn}에 ` : "업체에 "}반납했나요?`, action: "vendor", actionLabel: ISSUE_STEP_LABEL.vendor, ledgerId: s(primary.id) };
+  }
+  if (resolvedVendorOnly) return null;
   if (!primary) {
     return { ...base, kind, question: `${kind} 처리 시작 전이에요`, action: "process", actionLabel: "열기", canResolve: false };
   }

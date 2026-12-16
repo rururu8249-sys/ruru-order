@@ -21,3 +21,15 @@ assert.equal(vendorReturnPending({ ...done, raw_payload: { issue_types: ['refund
 assert.equal(vendorReturnPending(task('품절 환불'), L()), false);
 assert.equal(issueNextStep(done, L(), { representative: true, deleted: true }), null);
 console.log('ok test-vendor-return-pending');
+// 할 일: 해결완료+반납 전 → 업체 반납 할 일 / 반납하면 사라짐 / 진행 중·돈 보냄+반납 전 → 업체 반납(«해결완료만 남음» 아님)
+{
+  const { issueTodo } = load('lib/adminTodo.ts');
+  const t = { ...task('상품불량 환불'), title: '[고객이슈] 손님', created_at: '2026-12-10T10:00:00+09:00', source: 'admin-live' };
+  const resolved = { ...t, status: 'done', resolved_at: '2026-12-15T10:00:00Z' };
+  const now = Date.parse('2026-12-16T09:00:00Z');
+  const a = issueTodo(resolved, [L({ stage: '완료', done_at: '2026-12-15' })], now);
+  assert.equal(a?.action, 'vendor'); assert.match(a.question, /용석이네에 반납했나요/);
+  assert.equal(issueTodo(resolved, [L({ stage: '완료', vendor_returned_on: '2026-12-16' })], now), null);
+  assert.equal(issueTodo(t, [L({ transferred_at: '2026-12-15', return_received_on: '2026-12-14' })], now)?.action, 'vendor');
+  console.log('ok todo vendor');
+}

@@ -7,7 +7,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { showAdminToast } from "@/lib/adminToast";
-import IssueProgressChips, { StepBox } from "./IssueProgressChips";
+import IssueTracks from "./IssueTracks";
 import { ISSUE_STEP_LABEL, vendorReturnPending, issueVendorReturn, isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, type IssueStep } from "@/lib/issueActions";
 import { splitIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, isImportantPriority, issuePhotoList, type IssueExtraItem } from "@/lib/issueTaskPatch";
@@ -568,28 +568,14 @@ export function IssueCard({
               </div>
             </div>
           ) : null}
-          {/* 💳 상태 1줄 */}
-          {chips.length > 0 || nextStep ? (
-            <div className="mt-1 flex min-w-0 items-start gap-1.5 text-[13px]">
-              <span className="shrink-0 text-ink-mute" aria-hidden>처리</span>
-              <span className="min-w-0" title={String(ledgerLine).replace(/📦\s?/gu, "")}><IssueProgressChips chips={chips} between={nextStep && onStep && ledgerInfo?.id ? (
-                <button type="button" onClick={(e) => { e.stopPropagation(); void onStep(task, String(ledgerInfo.id), nextStep); }} disabled={busy}
-                  title="누르면 오늘 날짜로 기록돼요(날짜는 처리창 「정보 수정」에서 고칠 수 있어요)"
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border border-warn-tx bg-warn-bg px-2.5 text-[12px] font-bold text-warn-tx hover:opacity-90 disabled:opacity-50">
-                  <StepBox />{ISSUE_STEP_LABEL[nextStep]}
-                </button>
-              ) : null} /></span>
-              {transferText ? (
-                <button type="button" onClick={async (e) => { e.stopPropagation(); try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }} title={transferText} className="h-9 shrink-0 whitespace-nowrap rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
-              ) : null}
-            </div>
-          ) : null}
-          {/* [12-16 사장님 「업체명 밖에서 보이게」] 업체 반납 — 업체 이름·반납했는지 */}
-          {vendor.needed ? (
-            <div className="mt-1 flex min-w-0 items-baseline gap-1.5">
-              <span className="shrink-0 text-ink-mute" aria-hidden>업체</span>
-              <span className="min-w-0 font-bold text-ink [overflow-wrap:anywhere]">{vendor.name || "이름 없음"}</span>
-              <span className={`shrink-0 text-[12px] font-semibold ${clean(ledgerInfo?.vendor_returned_on) ? "text-ink-soft" : "text-warn-tx"}`}>{clean(ledgerInfo?.vendor_returned_on) ? `✓ 반납 ${clean(ledgerInfo?.vendor_returned_on).slice(5).replace("-", "/")}` : "업체 반납 대기"}</span>
+          {/* [12-16 사장님 「한눈에·중복 없이」] 처리 = 물건 줄 / 돈 줄 — 지금 할 일은 주황 버튼 하나 */}
+          {chips.length > 0 || nextStep || vendor.needed ? (
+            <div className="mt-1 text-[13px]" title={String(ledgerLine).replace(/📦\s?/gu, "")}>
+              <IssueTracks chips={chips} nextStep={nextStep && onStep && ledgerInfo?.id ? nextStep : null} busy={busy}
+                onStep={() => { if (nextStep && onStep && ledgerInfo?.id) void onStep(task, String(ledgerInfo.id), nextStep); }}
+                vendor={{ needed: vendor.needed, name: vendor.name, returned: !!clean(ledgerInfo?.vendor_returned_on) }}
+                transferText={transferText || undefined}
+                onCopy={async () => { if (!transferText) return; try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }} />
             </div>
           ) : null}
           {/* [12-14] 교환 «바꿀 상품» 둘째 줄부터 적은 메모 */}

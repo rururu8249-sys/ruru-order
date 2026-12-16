@@ -22,7 +22,7 @@ import AdminLiveCustomerBlockReasonModal from "./AdminLiveCustomerBlockReasonMod
 import { requestAdminCustomerBlock } from "@/lib/adminCustomerBlock";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
 import { issueKindTaskType, pickPrimaryLedger, issueProgressChips } from "@/lib/refundLedger";
-import IssueProgressChips, { StepBox } from "./IssueProgressChips";
+import IssueTracks from "./IssueTracks";
 import { bankDisplayName } from "@/lib/parseBankAccount";
 import { splitIssueBody, fieldFromIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, type IssueExtraItem } from "@/lib/issueTaskPatch";
@@ -31,7 +31,7 @@ import { pickPullMovedToText, pullReasonForScreen, pulledForOf } from "@/lib/ord
 import { fetchExchangeMarks } from "@/lib/exchangeMarks";
 import CardRepayModal from "./CardRepayModal";
 import { issueMarkKind, issueTargetItemIds, isStrikeKind, targetTextFromReturnReason, type IssueMarkKind } from "@/lib/orderIssueMarks";
-import { ISSUE_STEP_LABEL, isIssueResolved, issueNextStep, issueVendorReturn, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, unresolveIssue, type IssueLedgerLike } from "@/lib/issueActions";
+import { isIssueResolved, issueNextStep, issueVendorReturn, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, unresolveIssue, type IssueLedgerLike } from "@/lib/issueActions";
 
 type Props = {
   order: LiveOrder;
@@ -2242,22 +2242,19 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                         {task && !hideTarget && target && target !== "상품 지정 없음" ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">상품</span><span className="min-w-0 whitespace-pre-wrap text-ink">{target}</span></div> : null}
                         {add ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">추가</span><span className="min-w-0 whitespace-pre-wrap text-ink">{add}</span></div> : null}
                         {memo ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">메모</span><span className="min-w-0 whitespace-pre-wrap text-ink">{memo}</span></div> : null}
-                        {chips.length > 0 ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">처리</span><IssueProgressChips chips={chips} /></div> : null}
+                        {task ? (() => {
+                          const vr = issueVendorReturn(task);
+                          const canStep = !!(nextStep && ledger?.id);
+                          return <IssueTracks chips={chips} nextStep={canStep ? nextStep : null} busy={issueBusy}
+                            rowClass="flex min-w-0 items-start gap-2" labelClass="w-8 shrink-0 text-ink-mute"
+                            onStep={async () => { if (!nextStep || !ledger?.id) return; setIssueBusy(true); try { if (await markIssueLedgerStep(String(ledger.id), nextStep, who)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
+                            vendor={{ needed: vr.needed, name: vr.name, returned: !!clean((ledger as Record<string, unknown> | null)?.vendor_returned_on) }}
+                            transferText={!resolved && transferText ? transferText : undefined}
+                            onCopy={async () => { try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }} />;
+                        })() : null}
                       </div>
                       {task ? (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
-                          {nextStep && ledger?.id ? (
-                            <button type="button" disabled={issueBusy}
-                              onClick={async () => { setIssueBusy(true); try { if (await markIssueLedgerStep(String(ledger.id), nextStep, who)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
-                              title="누르면 오늘 날짜로 기록돼요(날짜는 「열기」 › 「정보 수정」에서 고칠 수 있어요)"
-                              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-warn-tx bg-warn-bg px-2.5 text-[12px] font-bold text-warn-tx hover:opacity-90 disabled:opacity-50">
-                              <StepBox />{ISSUE_STEP_LABEL[nextStep]}
-                            </button>
-                          ) : null}
-                          {!resolved && transferText ? (
-                            <button type="button" onClick={async () => { try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }}
-                              title={transferText} className="h-9 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2">이체정보 복사</button>
-                          ) : null}
                           {!resolved && !isCanceled && items.length > 0 && !typeText.includes("환불") ? (
                             <button type="button" disabled={issueBusy} onClick={() => setIssuePullTask(task)}
                               title="이 이슈 상품을 다른 방송·날짜 주문서로 옮겨 그때 같이 챙겨 보내기(주문·금액 무변경)"

@@ -10,7 +10,8 @@ import { patchIssueTask, isImportantPriority, issuePhotoList, type IssueExtraIte
 import IssuePhotoAttach, { IssuePhotoStrip } from "./IssuePhotoAttach";
 import { exchangeMain, exchangeNote } from "@/lib/exchangeOptionText";
 import IssueExtraItems from "./IssueExtraItems";
-import IssueProgressChips, { StepBox } from "./IssueProgressChips";
+import { StepBox } from "./IssueProgressChips";
+import IssueTracks from "./IssueTracks";
 import { ISSUE_STEP_LABEL, issueNextStep, markIssueLedgerStep, memoNoReturn } from "@/lib/issueActions";
 import LiveOrderRegisteredProductPicker from "./LiveOrderRegisteredProductPicker";
 import { parseBankAccount, bankDisplayName, isExcludedHolder } from "@/lib/parseBankAccount";
@@ -604,14 +605,19 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
             {/* [12-14] 사진 — 읽기 화면에서도 바로 넣고 뺄 수 있게(바로 저장) */}
             {stepTask ? <section className="border-b border-line pt-3"><IssuePhotoAttach photos={photos} onChange={changePhotos} /></section> : null}
 
-            {/* [12-16 사장님 「업체명 밖에서 보이게」] 업체 반납 — 업체 이름·반납했는지 */}
-            {!isEtc && vendorNeeded ? (
-              <section className="flex items-baseline gap-2 border-b border-line py-3 text-[14px]">
-                <span className="shrink-0 text-[13px] font-semibold text-ink-mute">업체 반납</span>
-                <b className="min-w-0 text-ink [overflow-wrap:anywhere]">{vendorName.trim() || "업체 이름 없음"}</b>
-                <span className={`shrink-0 font-semibold ${clean((item as Record<string, unknown>).vendor_returned_on) ? "text-ink-soft" : "text-warn-tx"}`}>{clean((item as Record<string, unknown>).vendor_returned_on) ? `✓ 반납 ${clean((item as Record<string, unknown>).vendor_returned_on).slice(5).replace("-", "/")}` : "아직 반납 전"}</span>
-              </section>
-            ) : null}
+            {/* [12-16 사장님 「한눈에·중복 없이」] 진행 = 물건 줄(회수·도착·업체 반납+업체 이름) / 돈 줄(카드취소·끝난 결과).
+                보낼 돈·계좌는 바로 아래 «돌려줄 돈» 칸에 있으니 여기선 안 되풀이. 지금 할 일은 맨 아래 검정 버튼. */}
+            {(() => {
+              const chipsHere = progressChips.filter((c) => c.tone !== "next");
+              const vReturned = !!clean((item as Record<string, unknown>).vendor_returned_on);
+              if (isEtc || (chipsHere.length === 0 && !(vendorNeeded && !vReturned))) return null;
+              return (
+                <section className="space-y-1 border-b border-line py-3 text-[14px]">
+                  <IssueTracks chips={chipsHere} nextStep={null} vendor={{ needed: vendorNeeded, name: vendorName, returned: vReturned }}
+                    labelClass="w-8 shrink-0 text-[13px] font-semibold text-ink-mute" />
+                </section>
+              );
+            })()}
 
             {/* 돈 (환불) / 바꿀 상품 (교환) */}
             {!isEtc && !isExchange ? (
@@ -645,13 +651,6 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               </section>
             ) : null}
 
-            {/* 진행 — [2026-12-13] 회색 ✓ 한 단계 · 주황 아직 안 한 일 · 초록 끝(목록과 같은 칩). 다음 단계는 아래 주버튼 */}
-            {progressChips.length > 0 || stepNext ? (
-              <section className="py-3">
-                <div className="mb-1.5 text-[13px] font-semibold text-ink-mute">진행</div>
-                {progressChips.length > 0 ? <IssueProgressChips chips={progressChips} /> : null}
-              </section>
-            ) : null}
           </div>
         ) : (
         <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
