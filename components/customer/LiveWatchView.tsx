@@ -603,6 +603,8 @@ export default function LiveWatchView(props: Props) {
   // [2026-12-08 사장님 06:43] 방송 접수 목록 — 관리자 모드(사장님)만. 채팅 글에 마우스 올리면 「접수」, 위 「접수 N」 = 목록·주문서 맞춰 보기
   const [acceptOpen, setAcceptOpen] = useState(false);
   const accepts = useLiveAccepts(props.broadcastId, viewCanAccept, acceptOpen);
+  // [2026-12-17] 접수 누르면 접수 창이 열리고 그 글의 «상품 적기» 칸이 바로 뜸
+  const [acceptEditMid, setAcceptEditMid] = useState<number | null>(null);
   const acceptTodo = useMemo(() => accepts.items.filter((x) => (x.nickname || x.body) && (acceptStatus(x) === "wait" || acceptStatus(x) === "check")).length, [accepts.items]);
   const adminDual = Boolean(isWidePc && (viewCanManage || (!chat?.canManage && chat?.canQuickPhrases)) && videoId);
   const [siteShowYt, setSiteShowYtState] = useState(false);
@@ -1923,7 +1925,7 @@ export default function LiveWatchView(props: Props) {
                   return (
                     <button type="button" data-accept-btn={on ? "on" : "off"} disabled={accepts.busyIds.has(m.id)}
                       onPointerDown={(e) => e.stopPropagation()}
-                      onClick={async (e) => { e.stopPropagation(); const r = await accepts.toggle(m.id, !on); setChatHint(r.ok ? (on ? `${displayNick} 접수 취소` : `${displayNick} 접수 · 위 「접수」에서 주문서 맞춰 보기`) : (r.message || "저장하지 못했어요.")); }}
+                      onClick={async (e) => { e.stopPropagation(); const r = await accepts.toggle(m.id, !on); if (r.ok && !on) { setAcceptEditMid(m.id); setAcceptOpen(true); } setChatHint(r.ok ? (on ? `${displayNick} 접수 취소` : `${displayNick} 접수 · 오른쪽에서 상품을 적어 주세요`) : (r.message || "저장하지 못했어요.")); }}
                       aria-label={on ? `${displayNick} 접수 취소` : `${displayNick} 접수`}
                       title={on ? "누르면 접수 취소" : "방송 접수 목록에 넣기"}
                       style={{ display: "inline-flex", alignItems: "center", verticalAlign: "middle", marginLeft: 8, height: 26, padding: "0 10px", borderRadius: 9999, border: on ? "1px solid #2E6B43" : "1px solid #555", background: on ? "#16301F" : "#262626", color: on ? "#8BE0A8" : "#FFFFFF", fontSize: 12, fontWeight: 700, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
@@ -2164,7 +2166,8 @@ export default function LiveWatchView(props: Props) {
 
       {/* 오른쪽 클릭 — 손님은 복사, 관리자는 기존 관리 창도 열 수 있다. */}
       {acceptOpen && viewCanAccept ? (
-        <LiveAcceptPanel items={accepts.items} error={accepts.error} busyIds={accepts.busyIds} onReload={() => void accepts.reload()} onClose={() => setAcceptOpen(false)}
+        <LiveAcceptPanel items={accepts.items} error={accepts.error} busyIds={accepts.busyIds} onReload={() => void accepts.reload()} onClose={() => { setAcceptOpen(false); setAcceptEditMid(null); }}
+          catalog={accepts.catalog} editMid={acceptEditMid} onSaveLines={async (mid, lines) => { const r = await accepts.saveLines(mid, lines); if (!r.ok) setChatHint(r.message || "저장하지 못했어요."); }}
           onRemove={async (mid) => { const r = await accepts.toggle(mid, false); if (!r.ok) setChatHint(r.message || "저장하지 못했어요."); }} />
       ) : null}
       {viewCanAccept ? <style>{`[data-accept-btn="off"]{opacity:0;transition:opacity .12s}[data-chat-id]:hover [data-accept-btn="off"],[data-accept-btn="off"]:focus-visible{opacity:1}@media (hover:none){[data-accept-btn="off"]{display:none}}`}</style> : null}
@@ -2180,7 +2183,7 @@ export default function LiveWatchView(props: Props) {
           }} style={{ position: "absolute", left: chatMenu.x, top: chatMenu.y, width: "220px", padding: "6px", boxSizing: "border-box", border: "1px solid #555", borderRadius: "12px", background: "#272727", boxShadow: "0 8px 24px rgba(0,0,0,0.4)" }}>
             <button autoFocus type="button" onClick={() => void copyChatMessage()} style={{ width: "100%", minHeight: "44px", border: "none", borderRadius: "8px", background: "transparent", color: "#FFF", fontSize: "15px", fontFamily: "inherit", textAlign: "left", padding: "10px 12px", cursor: "pointer" }}>글 복사하기</button>
             {!chatMenu.message.deletedByAuthor && !chatMenu.message.privateCommand && chat?.ownIds?.includes(chatMenu.message.id) && chat.onDeleteOwn ? <button type="button" onClick={async () => { const id = chatMenu.message.id; closeChatMenu(); const r = await chat.onDeleteOwn!(id); setChatHint(r.message || (r.ok ? "내 글을 삭제했어요." : "삭제하지 못했어요.")); }} style={{ width: "100%", minHeight: 44, border: 0, borderRadius: 8, background: "transparent", color: "#ffb4b4", textAlign: "left", padding: "10px 12px", fontSize: 15 }}>내 글 삭제하기</button> : null}
-            {viewCanAccept && Number.isInteger(chatMenu.message.id) && chatMenu.message.badge !== "bot" && !chatMenu.message.privateCommand ? (() => { const mid = chatMenu.message.id; const on = accepts.acceptedIds.has(mid); return <button type="button" onClick={async () => { closeChatMenu(); const r = await accepts.toggle(mid, !on); setChatHint(r.ok ? (on ? "접수 취소" : "접수 · 위 「접수」에서 주문서 맞춰 보기") : (r.message || "저장하지 못했어요.")); }} style={{ width: "100%", minHeight: "44px", border: "none", borderRadius: "8px", background: "transparent", color: on ? "#FFFFFF" : "#8BE0A8", fontSize: "15px", fontFamily: "inherit", textAlign: "left", padding: "10px 12px", cursor: "pointer" }}>{on ? "접수 취소" : "방송 접수"}</button>; })() : null}
+            {viewCanAccept && Number.isInteger(chatMenu.message.id) && chatMenu.message.badge !== "bot" && !chatMenu.message.privateCommand ? (() => { const mid = chatMenu.message.id; const on = accepts.acceptedIds.has(mid); return <button type="button" onClick={async () => { closeChatMenu(); const r = await accepts.toggle(mid, !on); if (r.ok && !on) { setAcceptEditMid(mid); setAcceptOpen(true); } setChatHint(r.ok ? (on ? "접수 취소" : "접수 · 오른쪽에서 상품을 적어 주세요") : (r.message || "저장하지 못했어요.")); }} style={{ width: "100%", minHeight: "44px", border: "none", borderRadius: "8px", background: "transparent", color: on ? "#FFFFFF" : "#8BE0A8", fontSize: "15px", fontFamily: "inherit", textAlign: "left", padding: "10px 12px", cursor: "pointer" }}>{on ? "접수 취소" : "방송 접수"}</button>; })() : null}
             {!viewerMode && chatMenu.canManage ? <button type="button" onClick={() => { setModTarget(chatMenu.message); setBanConfirm(false); setChatMenu(null); }} style={{ width: "100%", minHeight: "44px", border: "none", borderRadius: "8px", background: "transparent", color: "#FFF", fontSize: "15px", fontFamily: "inherit", textAlign: "left", padding: "10px 12px", cursor: "pointer" }}>채팅 관리</button> : null}
           </div>
         </div>

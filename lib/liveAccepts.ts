@@ -8,7 +8,24 @@ import { chatNickKey, similarAuthors } from "./youtubeChatLog";
 export const LIVE_ACCEPTS_PREFIX = "live_accepts_v1:";
 export const LIVE_ACCEPTS_MAX = 500;
 
-export type AcceptEntry = { mid: number; addedAt: string };
+/** [2026-12-17 사장님 00:49 「접수 누르면 상품·옵션·사이즈·수량을 내가 적어 두고, 주문서 들어오면 맞춰 보기」] 관리자만 보는 접수 상품 줄 */
+export type AcceptLine = { productId: string; name: string; color: string; size: string; qty: number };
+export const ACCEPT_LINES_MAX = 10;
+export type AcceptEntry = { mid: number; addedAt: string; lines?: AcceptLine[] };
+
+const lineText = (v: unknown, max = 80) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
+export function cleanAcceptLines(raw: unknown): AcceptLine[] {
+  if (!Array.isArray(raw)) return [];
+  const out: AcceptLine[] = [];
+  for (const it of raw) {
+    const name = lineText((it as { name?: unknown })?.name);
+    if (!name) continue;
+    const qty = Math.floor(Number((it as { qty?: unknown })?.qty));
+    out.push({ productId: lineText((it as { productId?: unknown })?.productId, 40), name, color: lineText((it as { color?: unknown })?.color, 40), size: lineText((it as { size?: unknown })?.size, 40), qty: Number.isFinite(qty) && qty >= 1 ? Math.min(qty, 99) : 1 });
+    if (out.length >= ACCEPT_LINES_MAX) break;
+  }
+  return out;
+}
 
 export function liveAcceptsKey(broadcastId: string): string {
   return `${LIVE_ACCEPTS_PREFIX}${broadcastId}`;
@@ -24,7 +41,8 @@ export function parseAccepts(raw: unknown): AcceptEntry[] {
     const mid = Number((it as { mid?: unknown })?.mid);
     if (!Number.isInteger(mid) || mid <= 0 || seen.has(mid)) continue;
     seen.add(mid);
-    out.push({ mid, addedAt: String((it as { addedAt?: unknown })?.addedAt ?? "") });
+    const lines = cleanAcceptLines((it as { lines?: unknown })?.lines);
+    out.push({ mid, addedAt: String((it as { addedAt?: unknown })?.addedAt ?? ""), ...(lines.length ? { lines } : {}) });
   }
   return out.slice(-LIVE_ACCEPTS_MAX);
 }
@@ -33,7 +51,8 @@ export function serializeAccepts(items: AcceptEntry[]): string {
   return JSON.stringify({ v: 1, items: items.slice(-LIVE_ACCEPTS_MAX) });
 }
 
-export type AcceptOrderGroup = { code: string; nickname: string; name: string; createdAt: string; status: string; payment: string; canceled: boolean; items: string[]; kakaoId: string; sizes?: string[] };
+export type AcceptOrderGroup = { code: string; nickname: string; name: string; createdAt: string; status: string; payment: string; canceled: boolean; items: string[]; kakaoId: string; sizes?: string[]; rows?: AcceptOrderRow[] };
+export type AcceptOrderRow = { name: string; color: string; size: string; qty: number; canceled: boolean };
 export type AcceptMatch = { level: "same" | "similar" | "maybe" | "none"; how: "account" | "nickname" | "name" | ""; nickname: string; orders: AcceptOrderGroup[] };
 
 /** 접수 글 하나 ↔ 그 방송 주문서. 취소된 주문서만 맞으면 그대로 보여 주되 canceled 표시. */
@@ -94,4 +113,61 @@ export function acceptSizeMismatch(body: string, orders: AcceptOrderGroup[]): { 
   const missLetter = orderLetter.size ? chatLetter.filter((s) => !orderLetter.has(s)) : [];
   if (!missShoe.length && !missLetter.length) return null;
   return { chat: [...missShoe, ...missLetter], order: orderSizes };
+}
+
+/**
+ * [2026-12-17] 접수 상품 줄 ↔ 맞춘 주문서 상품 줄. 표시만 — 주문·돈 무접촉.
+ *   이름은 띄어쓰기·하이픈·대소문자 무시하고 같거나 한쪽이 다른 쪽을 품으면 같은 상품. 사이즈·색상은 «둘 다 적혀 있을 때만» 비교.
+ *   lines[].state: ok(주문서에 있음) · qty(수량 다름) · missing(주문서에 없음) / extra = 주문서에만 있는 상품(접수 기록 없음)
+ */
+const optKey = (v: unknown) => { const t = String(v ?? "").replace(/[\s\-_./]/g, "").toLowerCase(); return t === "없음" || t === "free" || t === "프리" ? "" : t; };
+const nameKey = (v: unknown) => String(v ?? "").replace(/\([^)]*\)/g, "").replace(/[\s\-_./]/g, "").toLowerCase();
+function sameItem(line: { name: string; color: string; size: string }, row: { name: string; color: string; size: string }): boolean {
+  const a = nameKey(line.name), b = nameKey(row.name);
+  if (!a || !b) return false;
+  // 주문 줄은 «MC-319 블랙»처럼 이름에 색이 붙기도, 색 칸에 따로 있기도 함 → 이름+색을 합친 글자로도 비교
+  const rowFull = b + optKey(row.color), lineFull = a + optKey(line.color);
+  const nameOk = a === b || lineFull === rowFull || lineFull === b || a === rowFull || (a.length >= 4 && b.length >= 4 && (rowFull.includes(a) || lineFull.includes(b)));
+  if (!nameOk) return false;
+  const ls = optKey(line.size), rs = optKey(row.size);
+  if (ls && rs && ls !== rs) return false;
+  const lc = optKey(line.color), rc = optKey(row.color);
+  if (lc && rc && lc !== rc && !rowFull.includes(lc) && !lineFull.includes(rc)) return false;
+  return true;
+}
+export type AcceptLineState = AcceptLine & { state: "ok" | "qty" | "missing"; orderedQty: number };
+export type AcceptCompare = { lines: AcceptLineState[]; extra: AcceptOrderRow[] };
+export function compareAcceptLines(lines: AcceptLine[], orders: AcceptOrderGroup[]): AcceptCompare {
+  const rows = orders.filter((o) => !o.canceled).flatMap((o) => o.rows || []).filter((r) => !r.canceled);
+  const used = new Set<number>();
+  const out: AcceptLineState[] = lines.map((line) => {
+    let orderedQty = 0;
+    rows.forEach((r, i) => { if (!used.has(i) && sameItem(line, r)) { used.add(i); orderedQty += r.qty; } });
+    return { ...line, orderedQty, state: orderedQty === 0 ? "missing" : orderedQty === line.qty ? "ok" : "qty" };
+  });
+  return { lines: out, extra: rows.filter((_, i) => !used.has(i)) };
+}
+
+/** 채팅 글에서 사이즈·색상·수량 짐작(미리 채우기용 — 관리자가 보고 고침). 상품은 부르는 쪽이 pickProductForChat 으로 찾는다. */
+export function guessAcceptOptions(body: string, colors: string[], sizes: string[]): { color: string; size: string; qty: number } {
+  const text = String(body || "");
+  const flat = text.replace(/\s/g, "").toLowerCase();
+  const SIZE_WORDS: Record<string, string[]> = { XS: ["엑스스몰", "xs"], S: ["스몰", "에스"], M: ["미디움", "미듐", "엠"], L: ["라지", "엘"], XL: ["엑스라지", "엑라", "xl"], "2XL": ["투엑라", "투엑스라지", "xxl", "2xl"], "3XL": ["쓰리엑라", "xxxl", "3xl"] };
+  let size = "";
+  const bySpec = sizes.slice().sort((a, b) => b.length - a.length);
+  for (const z of bySpec) {
+    const zk = z.replace(/\s/g, "").toLowerCase();
+    const base = zk.replace(/\(.*\)/, "");
+    const up = base.toUpperCase();
+    if (/^\d+$/.test(base)) { if (new RegExp(`(^|[^0-9a-z\\-])${base}(?![0-9])`, "i").test(text.replace(/\s+/g, " "))) { size = z; break; } continue; }
+    const words = SIZE_WORDS[up];
+    if (words && words.some((w) => /^[a-z0-9]+$/.test(w) ? new RegExp(`(^|[^a-z0-9])${w}(?![a-z0-9])`, "i").test(text) : flat.includes(w))) { size = z; break; }
+    if (!words && base.length >= 2 && flat.includes(base)) { size = z; break; }
+    if (words && new RegExp(`(^|[^A-Za-z0-9])${up}(?![A-Za-z0-9])`).test(text.toUpperCase())) { size = z; break; }
+  }
+  let color = "";
+  for (const c of colors.slice().sort((a, b) => b.length - a.length)) { const ck = c.replace(/\s/g, "").toLowerCase(); if (ck.length >= 2 && flat.includes(ck)) { color = c; break; } }
+  const q = text.match(/(\d{1,2})\s*(개|장|벌|켤레|족)/);
+  const qty = q ? Math.min(Math.max(Number(q[1]) || 1, 1), 99) : 1;
+  return { color, size, qty };
 }

@@ -1,0 +1,52 @@
+// [2026-12-17] 접수 창 «접수 상품» — 채팅 글에서 미리 채움 → 넣기 → 주문서와 비교 표시 → 삭제 (실제 컴포넌트)
+import assert from "node:assert/strict";
+import React from "react";
+import Renderer, { act } from "react-test-renderer";
+import { createUiLoader } from "./admin-ui-test-loader.mjs";
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+globalThis.window = { setInterval: () => 1, clearInterval: () => {}, addEventListener: () => {}, removeEventListener: () => {} };
+const { default: Panel } = createUiLoader()("components/customer/LiveAcceptPanel.tsx");
+const catalog = [
+  { productId: "748", detailName: "MC-319 블랙", name: "MC-319 블랙", texts: ["MC-319 블랙", "MC-319"], imageUrl: "", soldOut: false, colors: [], sizes: ["M", "L", "XL"] },
+  { productId: "751", detailName: "BB-58 베이지", name: "BB-58 베이지", texts: ["BB-58 베이지", "BB-58"], imageUrl: "", soldOut: false, colors: [], sizes: ["S", "M"] },
+];
+const order = (rows) => ({ code: "C1", nickname: "호호호", name: "김혜숙", createdAt: "2026-12-16T11:50:00Z", status: "입금대기", payment: "무통장", canceled: false, items: rows.map((r) => r.name), kakaoId: "1", rows });
+const item = (o = {}) => ({ mid: 1, addedAt: "2026-12-16T11:41:00Z", at: "2026-12-16T11:41:00Z", nickname: "@hohoho-ps2f", body: "몽319 블랙 엑라 저요", fromYoutube: true, lines: [], match: { level: "none", how: "", nickname: "", orders: [] }, ...o });
+let saved = null, tree;
+const mount = async (it, extra = {}) => act(async () => { tree = Renderer.create(React.createElement(Panel, { items: [it], error: "", busyIds: new Set(), onRemove() {}, onClose() {}, onReload() {}, catalog, filter: "all", onSaveLines: async (mid, lines) => { saved = { mid, lines }; }, ...extra })); });
+const flat = (n) => n == null ? "" : typeof n === "string" ? n : Array.isArray(n) ? n.map(flat).join("") : flat(n.children) + " ";
+const text = () => flat(tree.toJSON());
+const btn = (label) => tree.root.findAll((n) => n.type === "button" && n.children.join("").includes(label))[0];
+const click = async (label) => { const b = btn(label); assert.ok(b, `버튼 없음: ${label}`); await act(async () => { await b.props.onClick({ stopPropagation() {} }); }); };
+
+// ① 방금 접수한 글 → 상품 적기 칸이 열리고, 채팅 글에서 상품·사이즈가 미리 채워짐
+await mount(item(), { editMid: 1 });
+assert.ok(text().includes("MC-319 블랙"), "채팅 글에서 상품을 읽어 미리 채움");
+assert.equal(btn("XL").props["aria-pressed"], true, "엑라 → XL 선택");
+await click("넣기");
+assert.deepEqual(saved, { mid: 1, lines: [{ productId: "748", name: "MC-319 블랙", color: "", size: "XL", qty: 1 }] });
+await act(async () => tree.unmount());
+
+// ② 주문서 아직 — 접수 상품만 보이고 비교 표시 없음
+await mount(item({ lines: saved.lines }));
+assert.ok(text().includes("접수 상품 1개") && !text().includes("주문서에 있음") && !text().includes("주문서에 없음"));
+await act(async () => tree.unmount());
+
+// ③ 주문서 들어옴 · 같은 상품 → ✓ / 다른 사이즈 + 접수 안 한 상품 → 표시
+const same = { level: "same", how: "account", nickname: "호호호" };
+await mount(item({ lines: saved.lines, match: { ...same, orders: [order([{ name: "MC-319 블랙", color: "", size: "XL", qty: 1, canceled: false }])] } }));
+assert.ok(text().includes("할 일이 없어요"), "다 맞으면 할 일에서 빠짐");
+await click("전체");
+assert.ok(text().includes("✓ 주문서에 있음") && !text().includes("접수 안 한 상품"));
+await act(async () => tree.unmount());
+await mount(item({ lines: saved.lines, match: { ...same, orders: [order([{ name: "MC-319 블랙", color: "", size: "L", qty: 1, canceled: false }, { name: "BB-58 베이지", color: "", size: "M", qty: 1, canceled: false }])] } }));
+const t = text();
+assert.ok(t.includes("주문서에 없음"), "접수한 XL 이 주문서에 없음");
+assert.ok(t.includes("접수 안 한 상품이 주문서에 있어요") && t.includes("BB-58 베이지"), "주문서에만 있는 상품 표시");
+assert.ok(t.includes("상품 다름"), "상품 다름 칩");
+
+// ④ 고치기 → 삭제 = 빈 줄로 저장
+await click("고치기"); await click("삭제");
+assert.deepEqual(saved, { mid: 1, lines: [] });
+await act(async () => tree.unmount());
+console.log("test-accept-lines-panel OK");
