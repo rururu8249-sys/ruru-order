@@ -2246,7 +2246,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                       </div>
                       {task ? (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
-                          {!resolved && nextStep && ledger?.id ? (
+                          {nextStep && ledger?.id ? (
                             <button type="button" disabled={issueBusy}
                               onClick={async () => { setIssueBusy(true); try { if (await markIssueLedgerStep(String(ledger.id), nextStep, who)) await afterIssueChange(); } finally { setIssueBusy(false); } }}
                               title="누르면 오늘 날짜로 기록돼요(날짜는 「열기」 › 「정보 수정」에서 고칠 수 있어요)"

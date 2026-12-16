@@ -24,7 +24,7 @@ console.log('test-issue-register-simple OK');
 const rail = fs.readFileSync('components/admin-live/AdminLiveCustomerIssueRail.tsx', 'utf8') + fs.readFileSync('lib/issueActions.ts', 'utf8'); // [2026-12-08] 단계 기록 규칙은 lib/issueActions
 assert.match(rail, /\["open", "진행 중", openCount\]/);
 assert.match(rail, /\["resolved", "완료", resolvedCount\]/);
-assert.match(rail, /sortMode \|\| \(activeTab === "open" \? "oldest" : "newest"\)/, '진행 중=오래된 순 기본');
+assert.match(rail, /sortMode \|\| \(activeTab === "open" \|\| activeTab === "vendor" \? "oldest" : "newest"\)/, '진행 중=오래된 순 기본');
 assert.match(rail, /const ISSUE_LATE_DAYS = 7;/);
 assert.match(rail, /\{!done && !deleted \? \(\(\) => \{/, '경과일은 진행 중만');
 console.log('test-issue-list OK');
@@ -35,7 +35,7 @@ assert.match(rail, /\{ id: ledgerId, card_cancel_requested_on: today \}/, "[2026
 assert.match(rail, /\{ id: ledgerId, vendor_returned_on: today \}/, "[2026-12-10] 업체 반납 = 날짜만");
 assert.ok(!/stage: "회수 대기"[^}]*amount/.test(rail), '단계 버튼은 금액을 안 보냄');
 assert.match(rail, /품절\|재고\\s\?없\|주문\\s\?취소\|챙기기 전/, "[2026-12-10] 재고 없음 교환도 회수 건너뜀");
-assert.match(rail, /clean\(ledger(Info)?\.transferred_at\) && clean\(ledger\.method\) !== "카드취소"\) return null/, '보낸 기록엔 단계 버튼 없음');
+assert.match(rail, /clean\(ledger(Info)?\.transferred_at\) && clean\(ledger\.method\) !== "카드취소"\) return vendorLeft \? "vendor" : null/, '보낸 기록엔 단계 버튼 없음');
 const ledgerRoute = fs.readFileSync('app/api/admin-live/refund-ledger/route.ts', 'utf8');
 assert.match(ledgerRoute, /if \(!partial \|\| body\.amount_base !== undefined \|\| body\.adjustments !== undefined\)/, 'PATCH 는 금액 안 보내면 금액 유지');
 console.log('test-issue-steps OK');

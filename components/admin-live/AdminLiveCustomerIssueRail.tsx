@@ -8,7 +8,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { showAdminToast } from "@/lib/adminToast";
 import IssueProgressChips, { StepBox } from "./IssueProgressChips";
-import { ISSUE_STEP_LABEL, issueVendorReturn, isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, type IssueStep } from "@/lib/issueActions";
+import { ISSUE_STEP_LABEL, vendorReturnPending, issueVendorReturn, isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, type IssueStep } from "@/lib/issueActions";
 import { splitIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, isImportantPriority, issuePhotoList, type IssueExtraItem } from "@/lib/issueTaskPatch";
 import { IssuePhotoStrip } from "./IssuePhotoAttach";
@@ -74,7 +74,7 @@ type Props = {
 };
 
 // [2026-09-23] 「지운 건」 탭 추가 — hide 는 DB 삭제가 아니라 status='deleted' 라 되살릴 수 있다.
-type IssueTab = "open" | "all" | "resolved" | "deleted";
+type IssueTab = "open" | "all" | "resolved" | "deleted" | "vendor";
 // [2026-12-03] 진행 중 이슈 경과일 — 실제 해결까지 중앙값 3~5일(운영 DB 실측) → 7일 넘으면 빨간 글자
 const ISSUE_LATE_DAYS = 7;
 function issueElapsedDays(createdAt: unknown, now: number = Date.now()): number | null {
@@ -589,7 +589,7 @@ export function IssueCard({
             <div className="mt-1 flex min-w-0 items-baseline gap-1.5">
               <span className="shrink-0 text-ink-mute" aria-hidden>업체</span>
               <span className="min-w-0 font-bold text-ink [overflow-wrap:anywhere]">{vendor.name || "이름 없음"}</span>
-              <span className={`shrink-0 text-[12px] font-semibold ${clean(ledgerInfo?.vendor_returned_on) ? "text-ink-soft" : "text-warn-tx"}`}>{clean(ledgerInfo?.vendor_returned_on) ? `✓ 반납 ${clean(ledgerInfo?.vendor_returned_on).slice(5).replace("-", "/")}` : "반납 전"}</span>
+              <span className={`shrink-0 text-[12px] font-semibold ${clean(ledgerInfo?.vendor_returned_on) ? "text-ink-soft" : "text-warn-tx"}`}>{clean(ledgerInfo?.vendor_returned_on) ? `✓ 반납 ${clean(ledgerInfo?.vendor_returned_on).slice(5).replace("-", "/")}` : "업체 반납 대기"}</span>
             </div>
           ) : null}
           {/* [12-14] 교환 «바꿀 상품» 둘째 줄부터 적은 메모 */}
@@ -711,7 +711,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   const [typeFilter, setTypeFilter] = useState("");   // "" = 전체
   // [2026-12-03 고객이슈 재설계 3단계] 정렬 — 진행 중은 오래된 순(묵은 것부터), 완료·삭제함은 최근 순이 기본(Zendesk 방식)
   const [sortMode, setSortMode] = useState<"" | "oldest" | "newest">("");
-  const effectiveSort: "oldest" | "newest" = sortMode || (activeTab === "open" ? "oldest" : "newest");
+  const effectiveSort: "oldest" | "newest" = sortMode || (activeTab === "open" || activeTab === "vendor" ? "oldest" : "newest");
   useEffect(() => {
     if (!undoTarget) return;
     const timer = window.setTimeout(() => setUndoTarget(null), 5000);
@@ -778,6 +778,9 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   const liveTasks = useMemo(() => tasks.filter((task) => !isDeleted(task)), [tasks]);
   const deletedTasks = useMemo(() => tasks.filter(isDeleted), [tasks]);
 
+  // [12-16 사장님 「환불·교환 끝났어도 업체에 반납할 게 남은 건 따로」] 업체 반납 표시가 있는 이슈(반납 여부는 환불 기록에서 확인)
+  const vendorTasks = useMemo(() => liveTasks.filter((task) => isRefundKindTask(task) && issueVendorReturn(task).needed), [liveTasks]);
+  const [vendorPendingIds, setVendorPendingIds] = useState<Set<string>>(new Set());
   const openCount = useMemo(() => liveTasks.filter((task) => !isResolved(task)).length, [liveTasks]);
   const resolvedCount = useMemo(() => liveTasks.filter(isResolved).length, [liveTasks]);
 
@@ -785,9 +788,10 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
     if (activeTab === "open") return liveTasks.filter((task) => !isResolved(task));
     if (activeTab === "resolved") return liveTasks.filter(isResolved);
     if (activeTab === "deleted") return deletedTasks;
+    if (activeTab === "vendor") return liveTasks.filter((task) => vendorPendingIds.has(clean(task.id)));
 
     return liveTasks;
-  }, [activeTab, liveTasks, deletedTasks]);
+  }, [activeTab, liveTasks, deletedTasks, vendorPendingIds]);
 
   // [2026-11-26 VER3] 유형 칩 숫자 — 지금 상태 칸(해야 할 일·끝난 일·삭제함) 안에서 센다(검색 무관).
   const typeCounts = useMemo(() => {
@@ -852,7 +856,8 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   const [refundReloadTick, setRefundReloadTick] = useState(0);
   const [refundModalItem, setRefundModalItem] = useState<LedgerDetail | null>(null);
   const [refundModalMeta, setRefundModalMeta] = useState<{ openedFromOther: boolean; repDate: string }>({ openedFromOther: false, repDate: "" });
-  const refundOrderCodesKey = Array.from(new Set(pageTasks.filter(isRefundKindTask).map((t) => extractBodyField(t, "주문번호:")).filter(Boolean))).sort().join(",");
+  // [12-16] 업체 반납 표시가 있는 이슈는 페이지와 상관없이 같이 읽는다(「업체 반납 대기」 칸 숫자용)
+  const refundOrderCodesKey = Array.from(new Set([...pageTasks.filter(isRefundKindTask), ...vendorTasks].map((t) => extractBodyField(t, "주문번호:")).filter(Boolean))).sort().join(",");
   useEffect(() => {
     let alive = true;
     const codes = refundOrderCodesKey ? refundOrderCodesKey.split(",") : [];
@@ -895,6 +900,10 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
     }
     return out;
   }, [ledgerByOrder, deletedTaskIds]);
+  useEffect(() => {
+    const next = new Set(vendorTasks.filter((t) => { const code = extractBodyField(t, "주문번호:"); const pr = primaryByOrder[code]; return !!pr && vendorReturnPending(t, pr); }).map((t) => clean(t.id)));
+    setVendorPendingIds((prev) => (prev.size === next.size && [...next].every((id) => prev.has(id)) ? prev : next));
+  }, [vendorTasks, primaryByOrder]);
 
   // [2026-09-26] 목록 줄합계 — 주문번호가 있는 «모든» 페이지 줄의 주문 상품을 «주문번호로 한 번에» 조회(행마다 쿼리 금지).
   //   금액 = 매칭된 줄들의 줄합계(submitRowLineTotal 서버 계산) 합. 매칭 실패 시 생략(칸 비움).
@@ -1634,7 +1643,8 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
               ["open", "진행 중", openCount],
               ["resolved", "완료", resolvedCount],
               ["deleted", "삭제함", deletedTasks.length],
-            ] as const).map(([key, label, count]) => (
+              ["vendor", "업체 반납 대기", vendorPendingIds.size],
+            ] as const).filter(([key, , count]) => key !== "vendor" || count > 0 || activeTab === "vendor").map(([key, label, count]) => (
               <button
                 key={key}
                 type="button"

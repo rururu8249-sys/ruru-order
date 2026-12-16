@@ -97,12 +97,21 @@ export function issueVendorReturn(task: IssueTaskLike): { needed: boolean; name:
   return { needed: o.needed === true, name: clean(o.name).slice(0, 40) };
 }
 
+/** 업체에 반납해야 하는데 아직 안 한 건(삭제·회수 없는 사유 제외). 「업체 반납 대기」 칸·다음 단계가 같은 규칙. */
+export function vendorReturnPending(task: IssueTaskLike, ledger: IssueLedgerLike | null | undefined): boolean {
+  if (!isRefundKindTask(task) || issueNoReturn(task) || !issueVendorReturn(task).needed) return false;
+  return !clean(ledger?.vendor_returned_on);
+}
+
 /** 다음 기록 단계 — 회수 신청 → 도착 → (업체 반납) → (카드면 카드취소 요청 → 확인). 그다음은 돈 보내기·교환품 보내기·해결완료(기존 버튼).
  *  돌려받을 물건이 없으면 회수·도착·반납을 건너뛴다. 고객이슈 탭·주문상세·할 일이 같은 규칙. */
 export function issueNextStep(task: IssueTaskLike, ledger: IssueLedgerLike | null | undefined, opts?: { representative?: boolean; deleted?: boolean }): IssueStep | null {
-  if (isIssueResolved(task) || opts?.deleted || !isRefundKindTask(task) || opts?.representative === false || !ledger || !clean(ledger.id)) return null;
-  if (["완료", "거절·취소"].includes(clean(ledger.stage)) || clean(ledger.done_at)) return null;
-  if (clean(ledger.transferred_at) && clean(ledger.method) !== "카드취소") return null; // 돈 보낸 기록이면 남은 건 해결완료뿐(예전 규칙)
+  if (opts?.deleted || !isRefundKindTask(task) || opts?.representative === false || !ledger || !clean(ledger.id)) return null;
+  // [12-16 사장님 「환불·교환 끝나도 업체 반납 남은 건 따로」] 해결완료·환불 끝·돈 보냄이어도 업체 반납이 남았으면 그 단계만 남긴다.
+  const vendorLeft = vendorReturnPending(task, ledger);
+  if (isIssueResolved(task)) return vendorLeft ? "vendor" : null;
+  if (["완료", "거절·취소"].includes(clean(ledger.stage)) || clean(ledger.done_at)) return vendorLeft ? "vendor" : null;
+  if (clean(ledger.transferred_at) && clean(ledger.method) !== "카드취소") return vendorLeft ? "vendor" : null; // 돈 보낸 기록이면 남은 건 해결완료뿐(예전 규칙)
   if (!issueNoReturn(task)) {
     if (!clean(ledger.return_requested_on) && !clean(ledger.return_received_on)) return "requested";
     if (!clean(ledger.return_received_on)) return "received";
