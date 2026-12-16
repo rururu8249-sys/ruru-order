@@ -191,7 +191,12 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   // [반품 날짜] 접수/도착 — 표시·기록 전용(기본값 없음)
   const [returnRequestedOn, setReturnRequestedOn] = useState(clean(item.return_requested_on));
   const [returnReceivedOn, setReturnReceivedOn] = useState(clean(item.return_received_on));
-  const [editingReturnDate, setEditingReturnDate] = useState<"" | "req" | "recv">("");
+  // [12-16 사장님 「카드취소 체크 잘못했는데 수정」] 업체 반납·카드취소 요청·확인 날짜도 「정보 수정」에서 고치고 지우기
+  const itemRec0 = item as unknown as Record<string, unknown>;
+  const [vendorReturnedOn, setVendorReturnedOn] = useState(clean(itemRec0.vendor_returned_on));
+  const [cardReqOn, setCardReqOn] = useState(clean(itemRec0.card_cancel_requested_on));
+  const [cardDoneOn, setCardDoneOn] = useState(clean(itemRec0.card_cancel_done_on));
+  const [editingReturnDate, setEditingReturnDate] = useState<"" | "req" | "recv" | "vend" | "cardReq" | "cardDone">("");
   const todayKST = () => new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Seoul" });
   const [shippingFee, setShippingFee] = useState(0);
   const [pointUsed, setPointUsed] = useState(0);
@@ -363,6 +368,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
         bank, account_number: account, account_holder: holder,
         exchange_option: exchangeOption, memo,
         return_requested_on: returnRequestedOn, return_received_on: returnReceivedOn,
+        ...(item.id ? { vendor_returned_on: vendorReturnedOn, card_cancel_requested_on: cardReqOn, card_cancel_done_on: cardDoneOn } : {}),
         product_snapshot: snapshot,
         ...(reasonToSend !== undefined ? { reason: reasonToSend } : {}),
         ...(item.id ? {} : {
@@ -805,15 +811,34 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               {!isEtc && !createMode && !memoNoReturn(issueMemo) ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <span className="text-[12px] text-ink-mute">반품 날짜</span>
-                {([["req", "회수 신청", returnRequestedOn, setReturnRequestedOn], ["recv", "도착", returnReceivedOn, setReturnReceivedOn]] as const).map(([key, label, val, setVal]) => {
+                {([["req", "회수 신청", returnRequestedOn, setReturnRequestedOn], ["recv", "도착", returnReceivedOn, setReturnReceivedOn], ...(vendorNeeded || clean(vendorReturnedOn) ? [["vend", "업체 반납", vendorReturnedOn, setVendorReturnedOn]] : [])] as unknown as Array<readonly [typeof editingReturnDate, string, string, (v: string) => void]>).map(([key, label, val, setVal]) => {
                   const on = !!clean(val);
                   return editingReturnDate === key ? (
                     <span key={key} className="flex items-center gap-1">
                       <input type="date" aria-label={`${label}일`} value={clean(val).slice(0, 10)} autoFocus onBlur={() => setEditingReturnDate("")} onChange={(e) => setVal(e.target.value)} className="h-9 rounded-lg border border-line px-2 text-[14px] font-bold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink" />
-                      <button type="button" onClick={() => { setVal(""); setEditingReturnDate(""); }} className="h-9 rounded-lg border border-line px-2 text-[12px] font-semibold text-ink-mute">지우기</button>
+                      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setVal(""); setEditingReturnDate(""); }} className="h-9 rounded-lg border border-line px-2 text-[12px] font-semibold text-danger-tx">체크 지우기</button>
                     </span>
                   ) : (
                     <button key={key} type="button" title={on ? "누르면 날짜 수정" : "누르면 오늘 날짜"} onClick={() => { if (!on) setVal(todayKST()); else setEditingReturnDate(key); }}
+                      className={`h-9 rounded-lg border px-3 text-[13px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ink ${on ? "border-ink bg-surface font-bold text-ink" : "border-dashed border-line bg-surface font-semibold text-ink-mute hover:bg-surface-2"}`}>
+                      {label}{on ? ` ${dateShortKo(val)}` : " +"}
+                    </button>
+                  );
+                })}
+              </div>
+              ) : null}
+              {!isEtc && !createMode && (isCardCancel || clean(cardReqOn) || clean(cardDoneOn)) ? (
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-[12px] text-ink-mute">카드취소</span>
+                {([["cardReq", "요청", cardReqOn, setCardReqOn], ["cardDone", "확인", cardDoneOn, setCardDoneOn]] as unknown as Array<readonly [typeof editingReturnDate, string, string, (v: string) => void]>).map(([key, label, val, setVal]) => {
+                  const on = !!clean(val);
+                  return editingReturnDate === key ? (
+                    <span key={key} className="flex items-center gap-1">
+                      <input type="date" aria-label={`카드취소 ${label}일`} value={clean(val).slice(0, 10)} autoFocus onBlur={() => setEditingReturnDate("")} onChange={(e) => setVal(e.target.value)} className="h-9 rounded-lg border border-line px-2 text-[14px] font-bold text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink" />
+                      <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setVal(""); setEditingReturnDate(""); }} className="h-9 rounded-lg border border-line px-2 text-[12px] font-semibold text-danger-tx">체크 지우기</button>
+                    </span>
+                  ) : (
+                    <button key={key} type="button" title={on ? "누르면 날짜 수정·지우기" : "누르면 오늘 날짜"} onClick={() => { if (!on) setVal(todayKST()); else setEditingReturnDate(key); }}
                       className={`h-9 rounded-lg border px-3 text-[13px] tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ink ${on ? "border-ink bg-surface font-bold text-ink" : "border-dashed border-line bg-surface font-semibold text-ink-mute hover:bg-surface-2"}`}>
                       {label}{on ? ` ${dateShortKo(val)}` : " +"}
                     </button>
