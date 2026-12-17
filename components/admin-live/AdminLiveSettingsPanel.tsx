@@ -332,7 +332,6 @@ export default function AdminLiveSettingsPanel({ onOpenNotice, onOpenEvent, onNa
     const nextOverseasShippingFee = Math.max(0, Math.round(toNumber(overseasShippingFee)));
     const nextOverseasRemoteShippingFee = Math.max(nextOverseasShippingFee, Math.round(toNumber(overseasRemoteShippingFee)));
     const nextPointEarnRate = Math.min(100, Math.max(0, toNumber(pointEarnRate)));
-    const nextPromoPointEarnRate = Math.min(100, Math.max(0, toNumber(promoPointEarnRate)));
     // 장바구니 선점 유지시간: 분으로 환산, 10분~30일(43200분) 클램프 — API 쪽 클램프와 동일 기준
     const nextHoldMinutes = Math.min(43200, Math.max(10, Math.round(toNumber(holdAmount) * HOLD_UNIT_MULT[holdUnit])));
 
@@ -352,7 +351,8 @@ export default function AdminLiveSettingsPanel({ onOpenNotice, onOpenEvent, onNa
           { key: "overseas_remote_area_shipping_fee", value: String(nextOverseasRemoteShippingFee) },
           { key: "point_auto_earn_enabled", value: pointAutoEarn ? "true" : "false" },
           { key: "point_earn_rate", value: String(nextPointEarnRate) },
-          { key: "subscribe_free_ship_point_earn_rate", value: String(nextPromoPointEarnRate) },
+          // 2026-12-18 사장님 「적립률 설정하면 그거에 따라 적립」 — 구독 무배 주문도 같은 적립률(따로 두던 칸 폐지, DB 가 읽는 키엔 같은 값을 같이 저장)
+          { key: "subscribe_free_ship_point_earn_rate", value: String(nextPointEarnRate) },
           { key: "cart_hold_minutes", value: String(nextHoldMinutes) },
           { key: "direct_input_enabled", value: directInputEnabled ? "true" : "false" },
           { key: "howto_enabled", value: howtoEnabled ? "true" : "false" },
@@ -553,8 +553,8 @@ export default function AdminLiveSettingsPanel({ onOpenNotice, onOpenEvent, onNa
 
               <div className={pointAutoEarn ? "" : "pointer-events-none opacity-50"}>
                 <SettingInput
-                  label="일반 주문 적립률"
-                  desc="예) 1.5 → 1만원에 150P"
+                  label="적립률"
+                  desc="예) 1.5 → 1만원에 150P · 구독 무료배송 주문도 같은 적립률"
                   value={pointEarnRate}
                   suffix="%"
                   type="number"
@@ -563,19 +563,6 @@ export default function AdminLiveSettingsPanel({ onOpenNotice, onOpenEvent, onNa
                   max="100"
                   inputMode="decimal"
                   onChange={(value) => setPointEarnRate(decimalInput(value))}
-                />
-                <div className="mt-3" />
-                <SettingInput
-                  label="구독 인증 1회 무료배송 주문 적립률"
-                  desc="실제로 구독 인증으로 배송비가 면제된 주문에만 적용 · 기본 0.5%"
-                  value={promoPointEarnRate}
-                  suffix="%"
-                  type="number"
-                  step="0.1"
-                  min="0"
-                  max="100"
-                  inputMode="decimal"
-                  onChange={(value) => setPromoPointEarnRate(decimalInput(value))}
                 />
               </div>
 

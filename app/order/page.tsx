@@ -1928,7 +1928,6 @@ export default function OrderPage() {
   // [2026-11-26] 서버가 알려 준 혜택 방식(1회면 true) — 「(1회)」 문구용(표시 전용)
   const [subscribeOnce, setSubscribeOnce] = useState(false);
   const [subscribeStatusReload, setSubscribeStatusReload] = useState(0);
-  const [subscribePromoEarnRate, setSubscribePromoEarnRate] = useState(0.5);
   const [subscribeNow, setSubscribeNow] = useState(() => Date.now());
   const [subscribeDetailOpen, setSubscribeDetailOpen] = useState(false);
   const [pointEarnRateForDisplay, setPointEarnRateForDisplay] = useState(0);
@@ -2847,7 +2846,6 @@ export default function OrderPage() {
         "overseas_remote_area_shipping_fee",
         "point_auto_earn_enabled",
         "point_earn_rate",
-        "subscribe_free_ship_point_earn_rate",
         "direct_input_enabled",
         "howto_enabled",
         "howto_steps",
@@ -2915,7 +2913,6 @@ export default function OrderPage() {
       String((data || []).find((item: any) => item.key === "point_auto_earn_enabled")?.value || "").trim() === "true";
     const pointEarnRate = Math.min(100, Math.max(0, readNumber("point_earn_rate", 0)));
     setPointEarnRateForDisplay(pointAutoEarnEnabled ? pointEarnRate : 0);
-    setSubscribePromoEarnRate(pointAutoEarnEnabled ? Math.min(100, Math.max(0, readNumber("subscribe_free_ship_point_earn_rate", 0.5))) : 0);
 
     // [2026-09-22 사장님] 주문 안내 문구의 «전체 기본값»(설정 → 주문서 표시). 상품별 설정이 없을 때만 쓰인다.
     setProductNoticeGlobal({
@@ -9516,7 +9513,7 @@ export default function OrderPage() {
                   pointUseInput={commaNumberText(pointUseInput)}
                   pointUsedAmount={selectedPointUseAmount}
                   finalAmount={finalPaymentAmount}
-                  pointEarnRate={subscribeWaivedAmount > 0 ? subscribePromoEarnRate : pointEarnRateForDisplay}
+                  pointEarnRate={pointEarnRateForDisplay}
                   showPointUse={customerPointBalance >= 1000 && totalAmount > 0}
                   onPointUseInputChange={(value) => setPointUseInput(onlyNumber(value))}
                   onUseAllPoints={() => setPointUseInput(String(Math.min(customerPointBalance, totalAmount)))}
