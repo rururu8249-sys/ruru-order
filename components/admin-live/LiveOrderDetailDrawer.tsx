@@ -2032,7 +2032,9 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
             // [2026-12-08] 고객이슈 카드 「출고 넘기기」 — 이슈 대상 상품 미리 체크, 교환이면 사유 「교환 재발송」(고객이슈 탭과 같음)
             const t = issuePullTask;
             const kind = issueMarkKind({ task_type: t.task_type, raw_payload: t.raw_payload });
-            const pre = issueTargetItemIds(items.map((it) => ({ id: String(it.id), productId: it.productId, productName: it.productName, color: it.color, size: it.size, qty: it.qty })), { raw_payload: t.raw_payload, targetText: fieldFromIssueBody(String(t.body ?? ""), "대상상품:") });
+            // [2026-12-17] 환불 이슈 안에 교환할 상품이 같이 있으면 옮길 건 «교환 상품»
+            const exRaw = (t.raw_payload as Record<string, unknown> | null | undefined)?.exchange_items;
+            const pre = issueTargetItemIds(items.map((it) => ({ id: String(it.id), productId: it.productId, productName: it.productName, color: it.color, size: it.size, qty: it.qty })), Array.isArray(exRaw) && exRaw.length > 0 ? { raw_payload: { items: exRaw } } : { raw_payload: t.raw_payload, targetText: fieldFromIssueBody(String(t.body ?? ""), "대상상품:") });
             return (
               <PickingPullModal
                 orderNo={order.orderNo || order.groupId}
@@ -2215,6 +2217,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                   const body = task ? String(task.body ?? "") : "";
                   const target = task ? fieldFromIssueBody(body, "대상상품:") : "";
                   const add = task ? fieldFromIssueBody(body, "추가상품:") : "";
+                  const exWith = task ? fieldFromIssueBody(body, "교환상품:") : ""; // [2026-12-17] 환불 이슈 안에 같이 교환할 상품
                   const memo = task ? splitIssueBody(body).memo.split("\n").filter(Boolean).slice(0, 3).join("\n") : String((order as any).returnReason || "").replace(/^\[[^\]]*\]\s*/, "");
                   const hideTarget = !!add && (!target || target === "상품 지정 없음");
                   const resolved = task ? isIssueResolved(task) : !!issueLatest?.isResolved;
@@ -2240,6 +2243,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                       </div>
                       <div className="mt-2 space-y-1 text-[13px] leading-5">
                         {task && !hideTarget && target && target !== "상품 지정 없음" ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">상품</span><span className="min-w-0 whitespace-pre-wrap text-ink">{target}</span></div> : null}
+                        {exWith ? <div className="flex gap-2"><span className="w-8 shrink-0 font-bold text-warn-tx">교환</span><span className="min-w-0 whitespace-pre-wrap text-ink">{exWith}</span></div> : null}
                         {add ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">추가</span><span className="min-w-0 whitespace-pre-wrap text-ink">{add}</span></div> : null}
                         {memo ? <div className="flex gap-2"><span className="w-8 shrink-0 text-ink-mute">메모</span><span className="min-w-0 whitespace-pre-wrap text-ink">{memo}</span></div> : null}
                         {task ? (() => {
@@ -2255,7 +2259,7 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
                       </div>
                       {task ? (
                         <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-line pt-2">
-                          {!resolved && !isCanceled && items.length > 0 && !typeText.includes("환불") ? (
+                          {!resolved && !isCanceled && items.length > 0 && (!typeText.includes("환불") || !!exWith) ? (
                             <button type="button" disabled={issueBusy} onClick={() => setIssuePullTask(task)}
                               title="이 이슈 상품을 다른 방송·날짜 주문서로 옮겨 그때 같이 챙겨 보내기(주문·금액 무변경)"
                               className="h-9 rounded-lg border border-line bg-surface px-2.5 text-[12px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-50">주문 옮기기</button>
@@ -2491,9 +2495,9 @@ export default function LiveOrderDetailDrawer({ order, onOpenManualMatch, onClos
           extraInitial={((issueProcessTask.raw_payload as Record<string, unknown> | null)?.extra_items as IssueExtraItem[]) || []}
           vendorReturnInitial={issueVendorReturn(issueProcessTask)}
           stepTask={issueProcessTask as unknown as Record<string, unknown>}
-          onSaveIssue={async ({ issueType, memo, items, extraItems, vendorReturn, important, photos }) => {
+          onSaveIssue={async ({ issueType, memo, items, exchangeItems, extraItems, vendorReturn, important, photos }) => {
             const issueTypeKey = issueKindTaskType(issueType);
-            const r = await patchIssueTask(issueProcessTask, { issueTypeKey, memo, items, extraItems, vendorReturn, important, photos });
+            const r = await patchIssueTask(issueProcessTask, { issueTypeKey, memo, items, exchangeItems, extraItems, vendorReturn, important, photos });
             if (!r.ok) showAdminToast("고객이슈 저장 실패\n\n" + (r.message || "알 수 없는 오류"), "error");
             return r.ok;
           }}

@@ -7,7 +7,7 @@
 import { showAdminConfirm } from "./adminConfirm";
 import { showAdminToast } from "./adminToast";
 import { splitIssueBody } from "./issueBodyMeta";
-import { transferCopyBlock } from "./refundLedger";
+import { transferCopyBlock, ledgerHasExchangePart } from "./refundLedger";
 import { bankDisplayName } from "./parseBankAccount";
 import { isCustomerIssueResolved } from "./customerIssueStatus";
 
@@ -39,6 +39,9 @@ export type IssueLedgerLike = {
   account_number?: unknown;
   account_holder?: unknown;
   adjustments?: Array<{ label?: unknown; amount?: unknown }> | null;
+  /** [2026-12-17] 환불 기록 안에 교환 상품이 같이 든 건 판정용(줄의 kind) */
+  kind?: unknown;
+  product_snapshot?: unknown;
 };
 
 const clean = (v: unknown) => String(v ?? "").trim();
@@ -181,7 +184,10 @@ export async function resolveIssueWithLedger(task: IssueTaskLike, opts?: { resol
   // [2026-12-13 사장님 「문장 헷갈림」] 확인창은 «무엇을 끝냈는지» 한 줄로. 동작(장부 완료 → 이슈 해결) 무변경.
   const m = clean(primary?.method);
   const amt = Number(primary?.amount_final) || 0;
+  const withExchange = ledgerHasExchangePart(primary); // 환불 + 교환 같이 든 이슈 → 교환품도 보냈는지 같이 묻는다
   const q = !primaryIncomplete ? { body: "이 고객이슈를 끝낼까요?", ok: "해결완료" }
+    : withExchange && m === "계좌이체" ? { body: `${amt.toLocaleString("ko-KR")}원 보내고, 교환품도 보냈나요?`, ok: "둘 다 했어요 · 해결완료" }
+    : withExchange ? { body: "환불 처리하고, 교환품도 보냈나요?", ok: "둘 다 했어요 · 해결완료" }
     : m === "계좌이체" ? { body: `${amt.toLocaleString("ko-KR")}원 보냈나요?`, ok: "보냈어요 · 해결완료" }
       : m === "카드취소" ? { body: "페이스터에서 카드 취소했나요?", ok: "취소했어요 · 해결완료" }
         : m === "포인트" ? { body: `포인트 ${amt.toLocaleString("ko-KR")}원 지급했나요?`, ok: "지급했어요 · 해결완료" }

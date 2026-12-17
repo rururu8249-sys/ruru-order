@@ -32,6 +32,8 @@ export const ISSUE_META_PREFIXES = [
   "대상상품:",
   // [2026-09-30] 기타 이슈에서 «따로 추가한 관련 상품» 요약 줄(자동 기록·메모 아님).
   "추가상품:",
+  // [2026-12-17] 환불 이슈 안에 «같이 교환할 상품» 요약 줄(자동 기록·메모 아님). 대상상품 = 환불 상품만.
+  "교환상품:",
 ] as const;
 
 export function isIssueMetaLine(line: string): boolean {

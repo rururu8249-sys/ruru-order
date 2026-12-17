@@ -9,8 +9,11 @@ export type LedgerLike = { kind?: unknown; stage?: unknown; done_at?: unknown; e
 
 const s = (v: unknown) => String(v ?? "").trim();
 
+const hasExchangeLines = (l: LedgerLike) => (Array.isArray(l.product_snapshot) ? l.product_snapshot : []).some((e) => s((e as { kind?: unknown })?.kind) === "교환");
+
 export function exchangeOpen(l: LedgerLike): boolean {
-  if (!["교환", "재발송"].includes(s(l.kind))) return false;
+  // [2026-12-17] 환불 기록 안에 교환할 상품이 같이 든 건(줄에 kind 교환)도 교환 표식 대상
+  if (!["교환", "재발송"].includes(s(l.kind)) && !hasExchangeLines(l)) return false;
   if (s(l.done_at) || ["완료", "거절·취소"].includes(s(l.stage))) return false;
   return Boolean(s(l.exchange_option));
 }
@@ -20,7 +23,9 @@ export function exchangeMarksFromLedgers(ledgers: readonly LedgerLike[]): Map<st
   const out = new Map<string, string>();
   for (const l of ledgers) {
     if (!exchangeOpen(l)) continue;
-    const snap = Array.isArray(l.product_snapshot) ? (l.product_snapshot as Array<Record<string, unknown>>) : [];
+    const all = Array.isArray(l.product_snapshot) ? (l.product_snapshot as Array<Record<string, unknown>>) : [];
+    // 교환만인 기록 = 모든 줄, 환불+교환 기록 = 교환 줄만(환불 줄엔 안 붙임)
+    const snap = ["교환", "재발송"].includes(s(l.kind)) ? all : all.filter((e) => s(e.kind) === "교환");
     for (const e of snap) {
       const id = s(e.lineId);
       if (id) out.set(id, `교환: ${exchangeMain(l.exchange_option)}`); // [12-14] 첫 줄만(둘째 줄부터 메모는 송장에 안 감)

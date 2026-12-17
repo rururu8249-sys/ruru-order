@@ -53,7 +53,8 @@ export default function IssueTracks({
   const cardDone = chips.filter((c) => c.tone === "done" && !isGoodsText(c.text)).map((c) => c.text);
   const cardNext = nextStep && !isGoodsStep(nextStep) ? nextStep : null;
   const money = chips.filter((c) => c.tone !== "done");
-  const isExchange = money.some((c) => c.text.startsWith("교환품") || c.text.startsWith("재발송"));
+  // 교환만이면 「교환」 줄, 환불(+교환 같이)이면 「돈」 줄
+  const isExchange = money.length > 0 && money.every((c) => c.text.startsWith("교환품") || c.text.startsWith("재발송"));
   const showMoneyRow = showMoney && (cardDone.length > 0 || !!cardNext || money.length > 0 || !!transferText);
 
   if (!showGoods && !showMoneyRow) return null;

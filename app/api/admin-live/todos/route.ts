@@ -20,7 +20,7 @@ function admin() {
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
 }
 
-const LEDGER_COLS_OLD = "id,created_at,admin_task_id,order_lookup_code,stage,method,amount_final,done_at,transferred_at,return_requested_on,return_received_on,kind";
+const LEDGER_COLS_OLD = "id,created_at,admin_task_id,order_lookup_code,stage,method,amount_final,done_at,transferred_at,return_requested_on,return_received_on,kind,product_snapshot";
 // [2026-12-10] 카드취소 요청·확인, 업체 반납 날짜 칸 — SQL(refund_ledger_steps_20261210) 실행 전이면 옛 칸만 읽는다(할 일 목록이 멈추지 않게)
 const LEDGER_COLS = `${LEDGER_COLS_OLD},card_cancel_requested_on,card_cancel_done_on,vendor_returned_on`;
 

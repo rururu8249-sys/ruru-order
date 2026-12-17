@@ -22,7 +22,7 @@ import PickingPullModal from "./PickingPullModal";
 import { ISSUE_OPEN_EVENT, clearIssueOpenRequest, peekIssueOpenRequest, type IssueOpenRequest } from "@/lib/issueOpenRequest";
 import { RefundProcessModal, type LedgerDetail } from "./AdminLiveRefundLedgerPanel";
 import IssueRegisterModal, { type IssueRegisterSubmit } from "./IssueRegisterModal";
-import { issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix, issueStepTrail, issueProgressChips, type IssueChip } from "@/lib/refundLedger";
+import { ledgerHasExchangePart, issueKindTaskType, productSnapshotFromItems, ledgerSummaryLine, pickPrimaryLedger, restoreSelectionFromSnapshot, listAmountParts, dateShortLabel, returnStagePrefix, issueStepTrail, issueProgressChips, type IssueChip } from "@/lib/refundLedger";
 
 // [2026-09-26] refund_ledger 목록 요약 행(대표 선택·표시용). 같은 주문에 여러 개면 pickPrimaryLedger 로 1개.
 type LedgerRow = {
@@ -386,6 +386,8 @@ export function IssueCard({
   const product = extractBodyField(task, "대상상품:") || clean(task.related_product);
   // [⑱ D] 기타 이슈에 따로 추가한 관련 상품(있으면 「➕ 추가:」 한 줄).
   const extra = extractBodyField(task, "추가상품:");
+  // [2026-12-17] 환불 이슈 안에 같이 교환할 상품(있으면 「교환」 한 줄)
+  const exchangeWith = extractBodyField(task, "교환상품:");
   // [2026-09-23 사장님] 「고객 이슈 들어가면 내용이 다 안보임 수정 눌러야만 전체 내용 확인 가능」
   //   원인은 칸 폭이나 줄 제한이 아니라 «읽는 함수»였다. getIssueText 는 본문을 줄로 쪼갠 뒤
   //   첫 줄 하나만 돌려준다(212~230행). 그래서 「불량 교환 완료 / 반품택배 미도착」의 둘째 줄이
@@ -549,6 +551,12 @@ export function IssueCard({
               <span className="min-w-0 xl:truncate font-black text-ink" title={product}>{product}</span>
             </div>
           ) : null}
+          {exchangeWith ? (
+            <div className="mt-0.5 flex min-w-0 items-baseline gap-1.5">
+              <span className="shrink-0 rounded bg-warn-bg px-1.5 text-[12px] font-bold text-warn-tx">교환</span>
+              <span className="min-w-0 xl:truncate font-bold text-ink-soft" title={exchangeWith}>{exchangeWith}</span>
+            </div>
+          ) : null}
           {/* [⑱ D] ➕ 추가 상품 1줄(truncate) */}
           {extra ? (
             <div className="mt-0.5 flex min-w-0 items-baseline gap-1.5">
@@ -644,7 +652,7 @@ export function IssueCard({
           <>
             {/* [11-26 리뉴얼] 「열기」 버튼 삭제 — 줄 아무 데나 누르면 열린다(같은 onProcess). 버튼 = 출고 넘기기(있을 때) + 해결완료 */}
             {/* [2026-12-13] 주문 옮기기 = 다시 보낼 물건이 있는 교환·기타만(환불·해결완료엔 필요 없음). 빈 자리는 남겨 줄 맞춤 */}
-            {onPull && !done && !issueTypes.includes("refund") && !issueTypes.includes("return") ? (
+            {onPull && !done && (!!exchangeWith || (!issueTypes.includes("refund") && !issueTypes.includes("return"))) ? (
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onPull(task); }}
@@ -914,11 +922,14 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   }, [pageOrderCodesKey]);
 
   // [B5 → 2026-10-22 공용화] 이슈의 «대상 상품 줄» 매칭 — 목록 금액과 「오늘 챙기기」 미리 체크가 같은 규칙을 쓴다.
-  const matchIssueLines = (t: AdminIssueTask, lines: Array<Record<string, unknown>>, primary: LedgerRow | null | undefined): Array<Record<string, unknown>> => {
+  //   [2026-12-17] 환불+교환이 한 기록에 같이 든 건: part "refund" = 환불 줄만(금액), "exchange" = 교환 줄만(주문 옮기기 미리 체크).
+  const matchIssueLines = (t: AdminIssueTask, lines: Array<Record<string, unknown>>, primary: LedgerRow | null | undefined, part: "refund" | "exchange" = "refund"): Array<Record<string, unknown>> => {
     const lite = lines.map((l) => ({ id: clean(l.id), product_id: clean(l.product_id), product_name: clean(l.product_name), color: clean(l.color), size: clean(l.size), qty: Number(l.qty) || 1 }));
     if (primary && Array.isArray(primary.product_snapshot) && primary.product_snapshot.length > 0) {
       // 대표 기록 있으면 그 snapshot 을 «엄격 매처»(productId+이름/옵션)로 — 창과 완전히 같은 결과.
-      const restored = restoreSelectionFromSnapshot(lite, primary.product_snapshot);
+      const isEx = (e: unknown) => clean((e as { kind?: unknown })?.kind) === "교환";
+      const snap = ledgerHasExchangePart(primary) ? primary.product_snapshot.filter((e) => (part === "exchange" ? isEx(e) : !isEx(e))) : primary.product_snapshot;
+      const restored = restoreSelectionFromSnapshot(lite, snap);
       return lines.filter((l) => (restored[clean(l.id)] || 0) > 0);
     }
     // 기록 없음 — raw_payload 대상상품을 «같은 엄격 매처»로(productId includes 필터는 product_id 중복 시 과다매칭).
@@ -1603,12 +1614,12 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
     items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>,
     extraItems?: IssueExtraItem[],
     vendorReturn?: { needed: boolean; name: string },
-    more?: { important?: boolean; photos?: string[] },
+    more?: { important?: boolean; photos?: string[]; exchangeItems?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }> },
   ): Promise<boolean> => {
     const id = clean(task.id);
     if (!id) { showAdminToast("고객이슈 ID가 없습니다.", "error"); return false; }
     // [⑰] 저장(fetch·메타줄·items 규칙)은 공용 lib patchIssueTask 로 통일. Rail 은 성공 시 목록 갱신만.
-    const r = await patchIssueTask(task, { issueTypeKey, memo: memoRaw, items, extraItems, vendorReturn, important: more?.important, photos: more?.photos });
+    const r = await patchIssueTask(task, { issueTypeKey, memo: memoRaw, items, exchangeItems: more?.exchangeItems, extraItems, vendorReturn, important: more?.important, photos: more?.photos });
     if (!r.ok) { showAdminToast(r.message || "고객이슈 저장 실패", "error"); return false; }
     setIssuePage(1);
     setReloadKey((value) => value + 1);
@@ -1853,9 +1864,9 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
           extraInitial={processTask ? (((processTask.raw_payload as Record<string, unknown> | null)?.extra_items as IssueExtraItem[]) || []) : []}
           vendorReturnInitial={processTask ? issueVendorReturn(processTask) : undefined}
           stepTask={processTask as unknown as Record<string, unknown> | null}
-          onSaveIssue={processTask ? async ({ issueType, memo, items, extraItems, vendorReturn, important, photos }) => {
+          onSaveIssue={processTask ? async ({ issueType, memo, items, exchangeItems, extraItems, vendorReturn, important, photos }) => {
             const key = issueKindTaskType(issueType);
-            return patchIssueFields(processTask, key, memo, items, extraItems, vendorReturn, { important, photos });
+            return patchIssueFields(processTask, key, memo, items, extraItems, vendorReturn, { important, photos, exchangeItems });
           } : undefined}
           onDelete={processTask ? () => { const t = processTask; setRefundModalItem(null); setProcessTask(null); void deleteIssueTask(t); } : undefined}
           onResolve={processTask && !isResolved(processTask) && !isDeleted(processTask) ? () => { const t = processTask; setRefundModalItem(null); setProcessTask(null); void resolveIssueTask(t); } : undefined}
@@ -1912,7 +1923,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
         const code = extractBodyField(pullTask, "주문번호:");
         const meta = linesByOrder[code];
         const lines = meta?.lines || [];
-        const matched = new Set(matchIssueLines(pullTask, lines, primaryByOrder[code]).map((l) => clean(l.id)));
+        const matched = new Set(matchIssueLines(pullTask, lines, primaryByOrder[code], "exchange").map((l) => clean(l.id)));
         const typeLabel = getIssueTypes(pullTask).map(getIssueTypeLabel).filter(Boolean).join("·");
         return (
           <PickingPullModal

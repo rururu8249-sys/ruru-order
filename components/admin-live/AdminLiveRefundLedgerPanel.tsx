@@ -39,6 +39,7 @@ import {
   parseAmountInput,
   type RefundLineSel,
   type RefundAdjustment,
+  snapshotExchangeLineIds,
 } from "@/lib/refundLedger";
 
 // [2026-09-26] 은행 select 목록
@@ -112,7 +113,7 @@ function presetDisplay(kind: IssueKind, label: string) {
 }
 
 // ── 시안 ③ 처리 창 ──
-export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssue = false, repIssueDate = "", issueTypesInitial = [], issueBodyMemo = "", onSaveIssue, onDelete, createMode = false, earnedPoints = 0, extraInitial = [], onCreateIssue, onResolve, vendorReturnInitial, stepTask }: { item: LedgerDetail; onResolve?: () => void; stepTask?: Record<string, unknown> | null; onClose: () => void; onSaved: () => void; openedFromOtherIssue?: boolean; repIssueDate?: string; issueTypesInitial?: string[]; issueBodyMemo?: string; onSaveIssue?: (d: { issueType: IssueKind; memo: string; items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>; extraItems?: IssueExtraItem[]; vendorReturn?: { needed: boolean; name: string }; important?: boolean; photos?: string[] }) => Promise<boolean>; vendorReturnInitial?: { needed: boolean; name: string }; onDelete?: () => void; createMode?: boolean; earnedPoints?: number; extraInitial?: IssueExtraItem[]; onCreateIssue?: (d: { issueType: IssueKind; memo: string; selectedRowIds: number[]; rowQty: Record<string, number> }) => Promise<{ taskId: string } | null> }) {
+export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssue = false, repIssueDate = "", issueTypesInitial = [], issueBodyMemo = "", onSaveIssue, onDelete, createMode = false, earnedPoints = 0, extraInitial = [], onCreateIssue, onResolve, vendorReturnInitial, stepTask }: { item: LedgerDetail; onResolve?: () => void; stepTask?: Record<string, unknown> | null; onClose: () => void; onSaved: () => void; openedFromOtherIssue?: boolean; repIssueDate?: string; issueTypesInitial?: string[]; issueBodyMemo?: string; onSaveIssue?: (d: { issueType: IssueKind; memo: string; items?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>; exchangeItems?: Array<{ productId: string; productName: string; color: string; size: string; qty: number }>; extraItems?: IssueExtraItem[]; vendorReturn?: { needed: boolean; name: string }; important?: boolean; photos?: string[] }) => Promise<boolean>; vendorReturnInitial?: { needed: boolean; name: string }; onDelete?: () => void; createMode?: boolean; earnedPoints?: number; extraInitial?: IssueExtraItem[]; onCreateIssue?: (d: { issueType: IssueKind; memo: string; selectedRowIds: number[]; rowQty: Record<string, number> }) => Promise<{ taskId: string } | null> }) {
   const orderCode = clean(item.order_lookup_code);
   // [2026-12-10 사장님 「반품 들어온 거 업체에 반납해야 하는지」] 체크하면 도착 뒤 할 일에 「업체에 반납했나요?」
   const [vendorNeeded, setVendorNeeded] = useState(vendorReturnInitial?.needed === true);
@@ -139,12 +140,10 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   const toggleImportant = () => { const v = !important; setImportant(v); void quickSave({ important: v }); };
   const changePhotos = (v: string[]) => { setPhotos(v); void quickSave({ photos: v }); };
   const isEtc = issueType === "etc" || isShip;
-  const kind = issueType === "exchange" ? "교환" : "반품";
-  const isExchange = kind === "교환";
 
   // [5차] 상태 칩 폐지 — stage 는 저장값 유지(완료 버튼만 stage 를 명시적으로 바꾼다)
   const [stage] = useState(item.stage || "접수");
-  const [method, setMethod] = useState(item.method && item.method !== "없음" ? item.method : (isExchange ? "교환재발송" : "계좌이체"));
+  const [methodRaw, setMethod] = useState(item.method && item.method !== "없음" ? item.method : (initIssueType === "exchange" ? "교환재발송" : "계좌이체"));
   const [exchangeOption, setExchangeOption] = useState(clean(item.exchange_option));
   const [memo] = useState(clean(item.memo)); // refund_ledger.memo — 화면에서 편집 안 함(doPatch 로 값 유지). 표시 메모는 issueMemo(이슈 내용).
   const [issueMemo, setIssueMemo] = useState(clean(issueBodyMemo)); // [②] 공통 상단 메모 = admin_tasks 이슈 내용
@@ -209,6 +208,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   const [combinedWith, setCombinedWith] = useState("");
   const [combinedShipFee, setCombinedShipFee] = useState(0);
   const [sel, setSel] = useState<Record<string, number>>({});
+  // [2026-12-17 사장님 「신칠라는 환불, 가디건은 교환 — 한 이슈에 같이」] 상품 줄마다 환불/교환. 안 고른 줄은 위 유형을 따른다.
+  const [lineKind, setLineKind] = useState<Record<string, "환불" | "교환">>({});
   const [includeShipping, setIncludeShipping] = useState(false);
   const [shippingTouched, setShippingTouched] = useState(false);
   const [shipFee, setShipFee] = useState(0); // 편집 가능한 배송비 금액
@@ -247,10 +248,13 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
         // [㉑] 기타(초기 유형 etc) + 환불기록 없음(!item.id) + 저장 대상 없음(savedSnap 0개) → 자동 전체 체크 금지(0개로 연다)
         const etcNoTarget = initIssueType === "etc" && !item.id && savedSnap.length === 0;
         setSel(etcNoTarget ? {} : derived.sel);
+        // 환불 기록 안에 교환 줄이 같이 저장돼 있으면(줄의 kind) 줄마다 복원
+        const exIds = item.kind === "교환" ? [] : snapshotExchangeLineIds(savedSnap);
+        if (exIds.length > 0) setLineKind(Object.fromEntries(got.map((l) => [String(l.id), exIds.includes(String(l.id)) ? "교환" as const : "환불" as const])));
         setSnapshotUnmatched(derived.matchedNone);
         // 카드결제 주문 → 방법 기본 항상 「카드취소」(저장 방법 없을 때만). 카드는 전체 취소가 원칙.
         //   [C4] 카드 감지 이전 저장 기록이 「계좌이체」(계좌번호 없음)로 열려 이체 사고 위험(김미성 MTD0B5AY) → 그 경우도 카드취소로.
-        if (clean(entry?.paymentMethod).includes("카드") && !isExchange && (!item.method || item.method === "없음" || (item.method === "계좌이체" && !clean(item.account_number)))) {
+        if (clean(entry?.paymentMethod).includes("카드") && initIssueType !== "exchange" && (!item.method || item.method === "없음" || (item.method === "계좌이체" && !clean(item.account_number)))) {
           setMethod("카드취소");
         }
         setLinesLoaded(true);
@@ -263,9 +267,26 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
 
   const matchFailed = linesLoaded && !linesError && lines.length === 0;
   const isCardOrder = orderPaymentMethod.includes("카드");
+  // ── 줄마다 환불/교환 → 이 이슈의 실제 유형. 환불 줄이 하나라도 있으면 «환불»(교환 줄은 같이 기록), 교환 줄만이면 «교환».
+  const kindOfLine = (id: string): "환불" | "교환" => lineKind[id] ?? (issueType === "exchange" ? "교환" : "환불");
+  const pickedLines = isEtc ? [] : lines.filter((l) => (sel[l.id] || 0) > 0);
+  const exLines = pickedLines.filter((l) => kindOfLine(l.id) === "교환");
+  const rfLines = pickedLines.filter((l) => kindOfLine(l.id) === "환불");
+  const hasExLines = exLines.length > 0;
+  const mixed = hasExLines && rfLines.length > 0;
+  const effType: IssueKind = isEtc ? issueType : rfLines.length > 0 ? "refund" : hasExLines ? "exchange" : issueType;
+  const kind = effType === "exchange" ? "교환" : "반품";
+  const isExchange = kind === "교환";
+  const method = isExchange ? "교환재발송" : methodRaw === "교환재발송" ? (isCardOrder ? "카드취소" : "계좌이체") : methodRaw;
+  // 돈 계산에 넣는 수량 — 환불+교환이 섞이면 교환 줄은 뺀다(교환만인 이슈는 예전 그대로)
+  const moneyQty = (id: string) => (mixed && kindOfLine(id) === "교환" ? 0 : (sel[id] || 0));
+  const toItem = (l: OrderLineRow) => ({ productId: String(l.product_id ?? ""), productName: l.product_name, color: l.color || "", size: l.size || "", qty: sel[l.id] });
+  const pickLineKind = (id: string, k: "환불" | "교환") => {
+    setLineKind(Object.fromEntries(lines.map((l) => [String(l.id), String(l.id) === id ? k : kindOfLine(l.id)])));
+  };
   const isCardCancel = method === "카드취소";
   // [7차] 전체 반품 = 모든 줄이 «전체 수량»으로 선택됨(공용 isFullReturnSel).
-  const isFullReturn = isFullReturnSel(lines.map((l) => ({ qty: l.qty, selectedQty: sel[l.id] || 0 })));
+  const isFullReturn = isFullReturnSel(lines.map((l) => ({ qty: l.qty, selectedQty: moneyQty(l.id) })));
   // 배송비 — 이 주문 배송비가 0이고 합배송이면 «낸 쪽» 주문 배송비(combinedShipFee)를 정보로 쓴다.
   //   (order-lines 가 총액−상품−카드추가금으로 배송비를 이미 보정하므로, 대부분 shippingFee 에 실린다)
   const shipMovedToPeer = shippingFee === 0 && combinedShipping && combinedShipFee > 0;
@@ -286,7 +307,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
     setIncludeShipping(isFullReturn && effectiveShippingFee > 0 && !combinedShipping);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFullReturn, effectiveShippingFee, combinedShipping, shippingTouched]);
-  const selList: RefundLineSel[] = lines.map((l) => ({ lineTotal: l.lineTotal, qty: l.qty, unit: l.unit, selectedQty: sel[l.id] || 0 }));
+  const selList: RefundLineSel[] = lines.map((l) => ({ lineTotal: l.lineTotal, qty: l.qty, unit: l.unit, selectedQty: moneyQty(l.id) }));
   const autoBase = computeRefundBase(selList, includeShipping, shipFee);
   // 참고용 부가세율(카드 결제 안내 줄) — 표시만, 계산엔 안 씀.
   const totalLineSum = lines.reduce((s, l) => s + l.lineTotal, 0);
@@ -314,20 +335,21 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   const productSum = matchFailed ? manualBase : computeRefundBase(selList, false, 0); // 체크 상품 줄합계(배송비 제외)
   const shipIncludedAmount = includeShipping ? shipFee : 0;
   const selectedCount = lines.filter((l) => (sel[l.id] || 0) > 0).length;
+  const moneySelCount = lines.filter((l) => moneyQty(l.id) > 0).length; // 환불 금액에 들어가는 상품 수
   const lineCount = lines.length;
   const isPartial = !matchFailed && lineCount > 0 && !isFullReturn;
   const orderTotalAll = totalLineSum + effectiveShippingFee; // 주문 총 결제금액(무통장)
   const cardProductAmount = Math.max(0, cardTotalDisplay - cardExtra); // 카드: 상품금액 = 카드총액 − 부가세
   // [기준 줄] 카드 주문이면 카드총액 기준(cardBaseSummaryLine), 아니면 총 결제 기준(baseSummaryLine).
   const baseSummaryText = isCardOrder
-    ? cardBaseSummaryLine({ cardTotal: cardTotalDisplay, productAll: totalLineSum, shippingFee: effectiveShippingFee, isPartial, lineCount, selectedCount })
-    : baseSummaryLine({ orderTotal: orderTotalAll, productAll: totalLineSum, shippingFee: effectiveShippingFee, isPartial, lineCount, selectedCount });
+    ? cardBaseSummaryLine({ cardTotal: cardTotalDisplay, productAll: totalLineSum, shippingFee: effectiveShippingFee, isPartial, lineCount, selectedCount: moneySelCount })
+    : baseSummaryLine({ orderTotal: orderTotalAll, productAll: totalLineSum, shippingFee: effectiveShippingFee, isPartial, lineCount, selectedCount: moneySelCount });
   const shippingStatusText = (() => {
     if (effectiveShippingFee === 0) return "무료배송";
     if (shippingTouched) return includeShipping ? "직접 포함" : "직접 제외";
     if (combinedShipping && !includeShipping) return `같이 배송된 주문 ${combinedWith || ""} · 미포함`.replace("  ", " ").trim();
     if (isFullReturn && includeShipping && !combinedShipping) return "주문 상품 전부 반품 · 포함";
-    if (isPartial && !includeShipping) return `남는 상품 ${Math.max(0, lineCount - selectedCount)}개 · 미포함`;
+    if (isPartial && !includeShipping) return `남는 상품 ${Math.max(0, lineCount - moneySelCount)}개 · 미포함`;
     return includeShipping ? "포함" : "미포함";
   })();
 
@@ -360,7 +382,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
       // [D] 저장 snapshot = «현재 체크된 줄»에서 생성(lineId 포함). 매칭 실패(직접입력)일 때만 기존 값 유지.
       const snapshot = matchFailed
         ? (item.product_snapshot ?? [])
-        : buildSnapshotFromSelection(lines, sel);
+        : buildSnapshotFromSelection(lines, sel, mixed ? Object.fromEntries(exLines.map((l) => [String(l.id), "교환"])) : undefined);
       const body: Record<string, unknown> = {
         id: item.id || undefined,
         admin_task_id: item.admin_task_id || undefined,
@@ -404,12 +426,13 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
   const saveOnly = async () => {
     // [⑬ 초안 모드] 주문상세 「+ 고객이슈 등록」 — order-return 으로 이슈 생성(포인트 회수 규칙은 서버가), 받은 taskId 로 환불 기록 연결.
     if (createMode) {
-      const chosen = lines.filter((l) => (sel[l.id] || 0) > 0);
+      // 환불+교환이 섞이면 서버(포인트 회수·대상상품)엔 «환불 상품»만 보낸다 — 교환 상품은 아래에서 따로 기록
+      const chosen = mixed ? rfLines : lines.filter((l) => (sel[l.id] || 0) > 0);
       const ids = chosen.map((l) => Number(l.id)).filter((n) => n > 0);
       if (!isEtc && ids.length === 0) { showAdminToast("대상 상품을 1개 이상 선택해주세요.", "warning"); return; } // [⑭] 기타는 0개 허용
       const rowQty = Object.fromEntries(chosen.map((l) => [String(l.id), sel[l.id]])); // [⑯] 고른 수량 → 서버 회수 비율
       setSaving(true);
-      const created = await onCreateIssue?.({ issueType, memo: issueMemo, selectedRowIds: ids, rowQty });
+      const created = await onCreateIssue?.({ issueType: effType, memo: issueMemo, selectedRowIds: ids, rowQty });
       setSaving(false);
       if (!created?.taskId) return;                       // 실패 토스트는 onCreateIssue 쪽에서
       if (isEtc) {
@@ -425,15 +448,15 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
         onSaved(); return;
       }
       const okLedger = await doPatch({ admin_task_id: created.taskId });
-      if (vendorNeeded || important || photos.length > 0) {
+      if (vendorNeeded || important || photos.length > 0 || mixed) {
         // [2026-12-10] 업체 반납 체크 → 방금 만든 이슈에 기록 · [12-14] 중요·사진도 같이(order-return 서버 무변경, 메모·상품 줄 그대로)
         try {
           const fr = await fetch(`/api/admin-live/order-return/find-task?orderCode=${encodeURIComponent(orderCode)}`, { cache: "no-store" });
           const fp = await fr.json().catch(() => null);
           const t = fp?.ok && fp.latest?.task && clean(fp.latest.task.id) === clean(created.taskId) ? fp.latest.task : null;
-          if (t) await patchIssueTask(t, { issueTypeKey: issueKindTaskType(issueType), memo: issueMemo, vendorReturn: vendorNeeded ? { needed: true, name: vendorName } : undefined, important, photos });
-          else showAdminToast("업체 반납·중요·사진은 저장하지 못했어요. 고객이슈를 열어 다시 넣어 주세요.", "warning");
-        } catch { showAdminToast("업체 반납·중요·사진은 저장하지 못했어요. 고객이슈를 열어 다시 넣어 주세요.", "warning"); }
+          if (t) await patchIssueTask(t, { issueTypeKey: issueKindTaskType(effType), memo: issueMemo, exchangeItems: mixed ? exLines.map(toItem) : undefined, vendorReturn: vendorNeeded ? { needed: true, name: vendorName } : undefined, important, photos });
+          else showAdminToast("교환 상품·업체 반납·중요·사진은 저장하지 못했어요. 고객이슈를 열어 다시 저장해 주세요.", "warning");
+        } catch { showAdminToast("교환 상품·업체 반납·중요·사진은 저장하지 못했어요. 고객이슈를 열어 다시 저장해 주세요.", "warning"); }
       }
       if (!okLedger) { showAdminToast("고객이슈는 등록됐지만 환불 기록 저장에 실패했어요. 고객이슈 탭 「처리」에서 이어서 저장해 주세요.", "warning"); onSaved(); return; }
       onSaved(); return; // 「등록 완료」 안내는 주문상세(onCreateIssue)가 한 번만 띄움
@@ -441,9 +464,10 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
     // 1) 고객이슈(admin-tasks) 저장 — 기존 수정 경로(메타줄 보존). 호출은 rail 이 넘긴 onSaveIssue.
     //   [⑰] 이슈의 대상상품·수량은 «화면 선택»과 같아야 하므로 유형 상관없이 items 를 넘긴다(환불·교환 기록은 doPatch 가 별도 저장).
     if (onSaveIssue) {
-      const items = lines.filter((l) => (sel[l.id] || 0) > 0).map((l) => ({ productId: String(l.product_id ?? ""), productName: l.product_name, color: l.color || "", size: l.size || "", qty: sel[l.id] }));
+      // 대상상품 = 환불+교환이 섞이면 «환불 상품»만(취소선·환불 표시는 환불 상품에만), 교환 상품은 exchangeItems 로 따로
+      const items = (mixed ? rfLines : lines.filter((l) => (sel[l.id] || 0) > 0)).map(toItem);
       // [⑱] 기타일 때만 추가 상품(extra) 저장. 환불·교환은 화면에서 숨기므로 넘기지 않음(값 보존).
-      const okIssue = await onSaveIssue({ issueType, memo: issueMemo, items, extraItems: isEtc ? extra : undefined, vendorReturn: isEtc ? undefined : { needed: vendorNeeded, name: vendorName }, important, photos });
+      const okIssue = await onSaveIssue({ issueType: effType, memo: issueMemo, items, exchangeItems: isEtc ? undefined : (mixed ? exLines.map(toItem) : []), extraItems: isEtc ? extra : undefined, vendorReturn: isEtc ? undefined : { needed: vendorNeeded, name: vendorName }, important, photos });
       if (!okIssue) { setSaveError("고객이슈 저장에 실패했어요. 다시 시도해 주세요."); showAdminToast("고객이슈 저장 실패", "error"); return; }
     }
     // 2) 기타면 환불 기록은 만들지도 바꾸지도 않는다(💳 은 유형이 general 이라 목록에서 자동 숨김).
@@ -503,7 +527,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
     <div className="mb-2">
       <label className={`block ${SUB_LABEL}`}>메모 (선택)
         <textarea ref={(el) => { memoRef.current = el; autoGrow(el); }} onInput={(e) => autoGrow(e.currentTarget)} value={issueMemo} onChange={(e) => setIssueMemo(e.target.value)}
-          placeholder={presetLabel === "기타" ? "사유를 적어 주세요" : isShip ? "예: 방송 끝나고 주문 — 이번 출고에 같이" : issueType === "etc" ? "예: 차콜 XL 미발송, S 1개로 출고 요청" : isExchange ? "예: 오배송 — 베이지 M 으로 재발송" : "예: 사이즈 작아서 반품"}
+          placeholder={presetLabel === "기타" ? "사유를 적어 주세요" : isShip ? "예: 방송 끝나고 주문 — 이번 출고에 같이" : mixed ? "예: 신칠라 환불, 가디건은 M 으로 교환" : issueType === "etc" ? "예: 차콜 XL 미발송, S 1개로 출고 요청" : isExchange ? "예: 오배송 — 베이지 M 으로 재발송" : "예: 사이즈 작아서 반품"}
           className="mt-1.5 block w-full resize-none rounded-lg border border-line bg-surface p-3 text-[16px] leading-6 text-ink outline-none focus-visible:ring-2 focus-visible:ring-ink" style={{ minHeight: 76 }} />
       </label>
     </div>
@@ -537,7 +561,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
         {/* 머리 — 제목 · 손님 한 줄 · 닫기 */}
         <div className="flex items-start justify-between gap-2 border-b border-line px-4 pt-4 pb-3">
           <div className="min-w-0">
-            <h3 className="text-[20px] font-bold text-ink">{createMode ? "고객이슈 등록" : ISSUE_KIND_LABEL[issueType]}</h3>
+            <h3 className="text-[20px] font-bold text-ink">{createMode ? "고객이슈 등록" : mixed ? "환불 · 교환" : ISSUE_KIND_LABEL[effType]}</h3>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] leading-5 text-ink-soft">
               <span className="min-w-0 truncate"><span className="font-bold text-ink">{clean(item.nickname) || "—"}</span>{clean(item.customer_name) ? ` · ${clean(item.customer_name)}` : ""}{orderCode ? ` · ${orderCode}` : ""}</span>
               {orderPaymentMethod ? <span className="rounded bg-surface-2 px-1.5 py-0.5 text-[12px] font-semibold text-ink-soft">{isCardOrder ? "카드" : "무통장"}</span> : null}
@@ -557,8 +581,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
             {/* 상품 · 사유 */}
             <section className="border-b border-line py-3">
               <div className="mb-2 flex items-center justify-between text-[13px] font-semibold text-ink-mute">
-                <span>{isShip ? "출고할 상품" : issueType === "etc" ? "관련 상품" : isExchange ? "교환할 상품" : "돌려받을 상품"}</span>
-                {issueType !== "etc" && (presetLabel || reasonChip) ? <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-bold text-ink">{presetLabel ? presetDisplay(issueType, presetLabel) : reasonChip}</span> : null}
+                <span>{isShip ? "출고할 상품" : issueType === "etc" ? "관련 상품" : mixed ? "환불 · 교환할 상품" : isExchange ? "교환할 상품" : "돌려받을 상품"}</span>
+                {issueType !== "etc" && (presetLabel || reasonChip) ? <span className="rounded-full bg-surface-2 px-2.5 py-1 text-[12px] font-bold text-ink">{presetLabel ? presetDisplay(effType, presetLabel) : reasonChip}</span> : null}
               </div>
               {!linesLoaded ? (
                 <div className="text-[13px] text-ink-mute">불러오는 중…</div>
@@ -582,7 +606,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                             <span className="block truncate text-[16px] font-bold text-ink">{l.product_name}</span>
                             <span className="block truncate text-[13px] text-ink-soft">{[optLabel(l.color, l.size), `${q}개`].filter(Boolean).join(" · ")}</span>
                           </span>
-                          {!isEtc ? <span className="shrink-0 text-[16px] font-bold tabular-nums text-ink">{won(q === l.qty ? l.lineTotal : l.unit * q)}</span> : null}
+                          {mixed ? <span className={`shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold ${kindOfLine(l.id) === "교환" ? "bg-warn-bg text-warn-tx" : "bg-danger-bg text-danger-tx"}`}>{kindOfLine(l.id)}</span> : null}
+                          {!isEtc && !(mixed && kindOfLine(l.id) === "교환") ? <span className="shrink-0 text-[16px] font-bold tabular-nums text-ink">{won(q === l.qty ? l.lineTotal : l.unit * q)}</span> : null}
                         </div>
                       );
                     })}
@@ -643,7 +668,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                   )
                 ) : null}
               </section>
-            ) : isExchange ? (
+            ) : null}
+            {!isEtc && (isExchange || hasExLines) ? (
               <section className="border-b border-line py-3">
                 <div className="mb-1 text-[13px] font-semibold text-ink-mute">무엇으로 바꾸나요</div>
                 <div className={`text-[16px] font-bold ${exchangeMain(exchangeOption) ? "text-ink" : "text-ink-mute"}`}>{exchangeMain(exchangeOption) || "아직 안 정했어요"}</div>
@@ -658,16 +684,17 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
           <div role="radiogroup" aria-label="유형" className={`mb-5 grid ${createMode ? "grid-cols-3" : "grid-cols-4"} gap-1 rounded-lg bg-surface-2 p-1`}>
             {/* [2026-12-03 고객이슈 재설계 2단계] 새 등록은 환불·교환·기타 3개(출고는 옛 기록 열 때만) */}
             {(createMode ? ISSUE_KINDS.filter((k) => k !== "ship") : ISSUE_KINDS).map((t) => (
-              <button key={t} type="button" role="radio" aria-checked={issueType === t} onClick={() => {
-                  if (t === issueType) return;
+              <button key={t} type="button" role="radio" aria-checked={effType === t} onClick={() => {
+                  if (t === effType && !mixed) return;
                   setIssueType(t);
-                  setPresetLabel("");
+                  setLineKind({}); // 위 유형을 누르면 모든 상품이 그 유형으로
+                  if (t !== effType) setPresetLabel("");
                   // [⑭] 기타·출고로 바꾸면 선택 비움(고른 것만 대상). 환불·교환으로 바꿀 때 선택이 0개면 전체 체크(반품 기본).
                   if (t === "etc" || t === "ship") setSel({});
                   else if (!lines.some((l) => (sel[l.id] || 0) > 0)) setSel(Object.fromEntries(lines.map((l) => [String(l.id), Math.max(1, Number(l.qty) || 1)])));
-                  if (t === "exchange") setMethod("교환재발송"); else if (t === "refund" && (method === "교환재발송" || method === "없음")) setMethod("계좌이체");
+                  if (t === "exchange") setMethod("교환재발송"); else if (t === "refund" && (methodRaw === "교환재발송" || methodRaw === "없음")) setMethod("계좌이체");
                 }}
-                className={`h-9 rounded-lg text-[14px] font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${issueType === t ? "bg-ink text-white" : "text-ink-soft hover:bg-surface"}`}>
+                className={`h-9 rounded-lg text-[14px] font-bold outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${effType === t ? "bg-ink text-white" : "text-ink-soft hover:bg-surface"}`}>
                 {ISSUE_KIND_LABEL[t]}
               </button>
             ))}
@@ -676,7 +703,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
           {/* 2. 상품 */}
           <div className="mb-4">
             <div className="mb-1.5 flex items-baseline justify-between gap-2">
-              <span className="text-[13px] font-semibold text-ink-mute">{isShip ? "출고할 상품 (선택)" : issueType === "etc" ? "관련 상품 (선택)" : isExchange ? "교환할 상품" : "돌려받을 상품"}</span>
+              <span className="text-[13px] font-semibold text-ink-mute">{isShip ? "출고할 상품 (선택)" : issueType === "etc" ? "관련 상품 (선택)" : mixed ? "환불 · 교환할 상품" : isExchange ? "교환할 상품" : "돌려받을 상품"}</span>
               {linesLoaded && !linesError && !matchFailed && (lines.length > 1 || isEtc) ? <span className="text-[12px] tabular-nums text-ink-mute">{lines.length}개 중 <b className="font-bold text-ink">{selectedCount}개</b> 선택</span> : null}
             </div>
             {!linesLoaded ? (
@@ -709,13 +736,13 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                   const on = multi ? picked > 0 : true;
                   const lineShown = on ? (picked === l.qty ? l.lineTotal : l.unit * picked) : l.lineTotal; // 체크 안 돼도 줄금액 표시(회색)
                   return (
-                    <div key={l.id} className="flex items-center gap-2 border-b border-line last:border-b-0">
+                    <div key={l.id} className="flex flex-wrap items-center gap-x-2 border-b border-line last:border-b-0">
                       {/* [A3] 체크·사진·이름 전체가 «이 줄» 토글 버튼(44px+) — 다른 줄에 영향 없음 */}
                       <button
                         type="button"
                         onClick={multi ? () => setQty(l.id, on ? 0 : l.qty, l.qty) : undefined}
                         aria-label={multi ? "이 상품 선택" : undefined}
-                        className={`flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left outline-none ${multi ? "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink" : "cursor-default"}`}
+                        className={`flex min-w-[180px] flex-1 items-center gap-2 px-2 py-2 text-left outline-none ${multi ? "focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink" : "cursor-default"}`}
                       >
                         {multi ? (
                           <span className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border text-[13px] ${on ? "border-ink bg-ink text-white" : "border-line bg-surface text-transparent"}`}>✓</span>
@@ -730,6 +757,8 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                         </span>
                       </button>
                       {/* [⑰] 한 줄 주문도 수량 조절 노출. 한 줄(비multi)은 1까지만(0 은 multi 일 때만 — 선택 해제). */}
+                      {/* 좁은 폰에선 수량·환불/교환·금액이 아랫줄 오른쪽으로 내려간다(상품명이 잘리지 않게) */}
+                      <div className="ml-auto flex shrink-0 items-center gap-2 pb-1.5 pl-2 sm:pb-0">
                       {l.qty > 1 && on ? (
                         <div className="flex shrink-0 items-center gap-1">
                           <button type="button" aria-label="수량 줄이기" onClick={() => setQty(l.id, Math.max(multi ? 0 : 1, picked - 1), l.qty)} className="h-9 w-9 rounded-lg border border-line text-[14px] font-bold text-ink-soft">−</button>
@@ -737,12 +766,23 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                           <button type="button" aria-label="수량 늘리기" onClick={() => setQty(l.id, picked + 1, l.qty)} className="h-9 w-9 rounded-lg border border-line text-[14px] font-bold text-ink-soft">+</button>
                         </div>
                       ) : null}
-                      <div className={`w-20 shrink-0 pr-2 text-right text-[14px] font-bold tabular-nums ${on ? "text-ink" : "text-ink-mute"}`}>{formatComma(lineShown)}원</div>
+                      {/* [2026-12-17] 상품이 2개 이상이면 줄마다 환불/교환을 따로 고른다 */}
+                      {!isEtc && lines.length > 1 && on ? (
+                        <div role="radiogroup" aria-label={`${l.product_name} 환불 또는 교환`} className="flex shrink-0 rounded-lg bg-surface-2 p-0.5">
+                          {(["환불", "교환"] as const).map((k) => (
+                            <button key={k} type="button" role="radio" aria-checked={kindOfLine(l.id) === k} onClick={() => pickLineKind(String(l.id), k)}
+                              className={`h-9 rounded-lg px-2.5 text-[13px] font-bold outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ink ${kindOfLine(l.id) === k ? "bg-ink text-white" : "text-ink-soft"}`}>{k}</button>
+                          ))}
+                        </div>
+                      ) : null}
+                      <div className={`w-20 shrink-0 pr-2 text-right text-[14px] font-bold tabular-nums ${on && !(mixed && kindOfLine(l.id) === "교환") ? "text-ink" : "text-ink-mute"}`}>{formatComma(lineShown)}원</div>
+                      </div>
                     </div>
                   );
                 })}
               </div>
             )}
+            {mixed ? <div className="mt-1.5 text-[12px] text-ink-mute">환불 금액엔 「환불」 상품만 들어가요 · 「교환」 상품은 아래 「바꿀 상품」에</div> : null}
             {snapshotUnmatched ? (
               <div className="mt-1.5 text-[12px] text-danger-tx">저장된 상품을 주문에서 못 찾았어요 — 상품을 다시 선택해 주세요.</div>
             ) : null}
@@ -755,15 +795,15 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
 
           {/* 3. 사유 — [2026-10-25 사장님 「자주 쓰는 내용·사유 중복」] 칩 한 줄로 합침. 칩 하나가 메모 첫머리 + 사유(반품비 판정)를 같이 정한다.
                reason 값(단순변심/상품문제/기타)·반품비 규칙은 예전 사유 칩과 같다. 기타 유형은 사유 없음. */}
-          {(ISSUE_MEMO_PRESETS[issueType] || []).length > 0 ? (
+          {(ISSUE_MEMO_PRESETS[effType] || []).length > 0 ? (
             <div className="mb-5">
               <div className={SUB_LABEL}>{isShip ? "출고 이유" : isEtc ? "무슨 일인가요?" : "사유"}</div>
               <div className="flex flex-wrap gap-2">
-                {visiblePresets(issueType, presetLabel).map((p) => {
+                {visiblePresets(effType, presetLabel).map((p) => {
                   const on = presetLabel === p.label;
                   return (
                     <button key={p.label} type="button" aria-pressed={on} onClick={() => {
-                        const list = ISSUE_MEMO_PRESETS[issueType];
+                        const list = ISSUE_MEMO_PRESETS[effType];
                         const prev = list.find((x) => x.label === presetLabel);
                         const cur = clean(issueMemo);
                         const curIsPrev = Boolean(prev?.memo) && cur === prev?.memo;
@@ -783,7 +823,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                         }
                       }}
                       className={CHIP(on)}>
-                      {presetDisplay(issueType, p.label)}
+                      {presetDisplay(effType, p.label)}
                     </button>
                   );
                 })}
@@ -965,14 +1005,15 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
                 ) : null}
               </div>
             </>
-          ) : (
+          ) : null}
+          {isExchange || hasExLines ? (
             /* [2026-10-23 사장님] 교환 — «무엇으로 바꿀까요?» 같은 상품 다른 옵션 / 다른 등록상품을 골라 exchange_option 에 「원래 → 새 상품」으로 기록(재고·주문 무접촉).
                송장 칸은 [A3]에서 삭제(reship_tracking 저장값 보존). */
             <div className="mb-4">
-              <div className={SUB_LABEL}>바꿀 상품</div>
+              <div className={SUB_LABEL}>{mixed ? `바꿀 상품 · ${exLines.map((l) => l.product_name).join(", ")}` : "바꿀 상품"}</div>
               {/* [2026-10-25] 고른 값이 상자와 입력칸에 두 번 보이던 것 → 입력칸 하나(고르면 여기에 채워지고, 직접 고쳐도 됨) */}
               <div className="flex flex-wrap gap-2">
-                <button type="button" disabled={selectedCount === 0} onClick={() => setExPicker("same")} className="h-10 rounded-lg border border-line bg-surface px-3 text-[14px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-40">같은 상품 · 옵션 바꾸기</button>
+                <button type="button" disabled={(hasExLines ? exLines.length : selectedCount) === 0} onClick={() => setExPicker("same")} className="h-10 rounded-lg border border-line bg-surface px-3 text-[14px] font-semibold text-ink hover:bg-surface-2 disabled:opacity-40">같은 상품 · 옵션 바꾸기</button>
                 <button type="button" onClick={() => setExPicker("other")} className="h-10 rounded-lg border border-line bg-surface px-3 text-[14px] font-semibold text-ink hover:bg-surface-2">다른 상품으로</button>
               </div>
               {/* [2026-12-14 사장님 「메모장처럼 줄바꿈」] 여러 줄 — 첫 줄은 송장·물건챙기기에 나가는 «바꿀 상품», 둘째 줄부터는 메모(엔터로 줄바꿈) */}
@@ -985,7 +1026,7 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
               </div>
               {exchangeOption.includes("\n") ? <div className="mt-1 text-[12px] text-ink-mute">송장·물건챙기기엔 첫 줄만 나가요</div> : null}
             </div>
-          )}
+          ) : null}
           </>
           ) : null}
 
@@ -1034,10 +1075,10 @@ export function RefundProcessModal({ item, onClose, onSaved, openedFromOtherIssu
             adding={false}
             title={exPicker === "same" ? "같은 상품 · 바꿀 옵션 고르기" : "바꿀 상품 고르기"}
             confirmLabel="이걸로 교환"
-            initialSearch={exPicker === "same" ? (lines.find((l) => (sel[l.id] || 0) > 0)?.product_name || "") : ""}
+            initialSearch={exPicker === "same" ? ((exLines[0] || lines.find((l) => (sel[l.id] || 0) > 0))?.product_name || "") : ""}
             onClose={() => setExPicker("")}
             onAdd={async (inp) => {
-              const from = lines.find((l) => (sel[l.id] || 0) > 0);
+              const from = exLines[0] || lines.find((l) => (sel[l.id] || 0) > 0);
               const fromOpt = from ? optLabel(from.color, from.size) : "";
               const toOpt = optLabel(inp.color, inp.size);
               // [14:57 사장님] 송장·챙기기에서도 알아보게 상품 이름까지 — 「아크네스튜디오 청바지 XS → S」 / 다른 상품이면 「A XS → B M」

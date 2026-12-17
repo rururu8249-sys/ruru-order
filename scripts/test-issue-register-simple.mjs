@@ -11,7 +11,7 @@ assert.match(panel, /function visiblePresets\(kind: IssueKind, _current: string\
 assert.match(panel, /업체에 반납해야 해요/, '[2026-12-10] 업체 반납 체크');
 assert.match(panel, /label === "기타" \? "직접입력"/, '기타 칩 이름 = 직접입력');
 // 저장 경로 무변경: 등록은 onCreateIssue(order-return) → doPatch(refund-ledger)
-assert.match(panel, /const created = await onCreateIssue\?\.\(\{ issueType, memo: issueMemo, selectedRowIds: ids, rowQty \}\)/);
+assert.match(panel, /const created = await onCreateIssue\?\.\(\{ issueType: effType, memo: issueMemo, selectedRowIds: ids, rowQty \}\)/); // [2026-12-17] 줄마다 환불/교환 → 실제 유형(effType)
 assert.match(panel, /const okLedger = await doPatch\(\{ admin_task_id: created\.taskId \}\)/);
 const reg = fs.readFileSync('components/admin-live/IssueRegisterModal.tsx', 'utf8');
 assert.ok(!/chatgpt\.com/.test(reg), 'ChatGPT 상자 삭제');

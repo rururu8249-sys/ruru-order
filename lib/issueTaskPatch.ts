@@ -42,7 +42,7 @@ export function issuePhotoList(v: unknown): string[] {
 
 export async function patchIssueTask(
   task: IssueTaskLike,
-  { issueTypeKey, memo: memoRaw, items, extraItems, vendorReturn, important, photos }: { issueTypeKey: string; memo: string; items?: IssueTaskItem[]; extraItems?: IssueExtraItem[]; /** [2026-12-10] 업체에 반납해야 하는지(raw_payload.vendor_return) */ vendorReturn?: { needed: boolean; name: string }; /** [2026-12-14] 중요 표시(priority high) — 안 주면 그대로 */ important?: boolean; /** [2026-12-14] 첨부 사진 주소(raw_payload.photos) — 안 주면 그대로 */ photos?: string[] },
+  { issueTypeKey, memo: memoRaw, items, exchangeItems, extraItems, vendorReturn, important, photos }: { issueTypeKey: string; memo: string; items?: IssueTaskItem[]; /** [2026-12-17] 환불 이슈 안에서 «교환»으로 고른 상품(대상상품엔 안 넣는다 — 취소선은 환불 상품에만). 주면 「교환상품:」 줄·raw_payload.exchange_items 를 새로 쓴다(0개면 지움) */ exchangeItems?: IssueTaskItem[]; extraItems?: IssueExtraItem[]; /** [2026-12-10] 업체에 반납해야 하는지(raw_payload.vendor_return) */ vendorReturn?: { needed: boolean; name: string }; /** [2026-12-14] 중요 표시(priority high) — 안 주면 그대로 */ important?: boolean; /** [2026-12-14] 첨부 사진 주소(raw_payload.photos) — 안 주면 그대로 */ photos?: string[] },
 ): Promise<{ ok: boolean; message?: string }> {
   const id = clean(task.id);
   if (!id) return { ok: false, message: "고객이슈 ID가 없습니다." };
@@ -56,6 +56,13 @@ export async function patchIssueTask(
       : "상품 지정 없음";
     metaLines = metaLines.filter((l) => !l.startsWith("대상상품:")).concat(`대상상품: ${summary}`);
     rawExtra.items = items.map((i) => ({ productId: i.productId, productName: i.productName, color: i.color, size: i.size, qty: i.qty }));
+  }
+  if (exchangeItems) {
+    metaLines = metaLines.filter((l) => !l.startsWith("교환상품:"));
+    if (exchangeItems.length) {
+      metaLines = metaLines.concat(`교환상품: ${issueProductSummary(exchangeItems.map((i) => ({ product_name: i.productName, color: i.color, size: i.size, qty: i.qty })))}`);
+    }
+    rawExtra.exchange_items = exchangeItems.map((i) => ({ productId: i.productId, productName: i.productName, color: i.color, size: i.size, qty: i.qty }));
   }
   if (extraItems) {
     // [2026-09-30] «추가상품:» 줄은 항상 새로 쓴다(0개면 줄 없음). raw_payload.extra_items 는 목록(photo 제외).

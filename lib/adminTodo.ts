@@ -6,7 +6,7 @@
 import { isCustomerIssueDeleted, isCustomerIssueResolved, isCustomerIssueTask } from "./customerIssueStatus";
 import { ISSUE_STEP_LABEL, ISSUE_STEP_QUESTION, issueBodyField, issueNextStep, isRefundKindTask, issueVendorReturn, vendorReturnPending } from "./issueActions";
 import { splitIssueBody } from "./issueBodyMeta";
-import { pickPrimaryLedger } from "./refundLedger";
+import { pickPrimaryLedger, ledgerHasExchangePart } from "./refundLedger";
 
 export type TodoAction =
   | "requested"   // 회수 신청함 — 장부 날짜·단계만
@@ -138,6 +138,8 @@ export function issueTodo(task: Row, ledgersForTask: Row[], now: number): TodoIt
   // 카드취소까지 확인했으면 남은 건 해결완료뿐
   if (s(primary.method) === "카드취소" && s(primary.card_cancel_done_on)) return { ...base, kind, question: "해결완료만 남음", action: "resolve", actionLabel: "해결완료", ledgerId: s(primary.id) };
   if (exchange) return { ...base, kind, question: "교환품 보냈나요?", action: "pull", actionLabel: "주문 옮기기", canResolve: true, ledgerId: s(primary.id) };
+  // [2026-12-17] 환불 + 교환 같이 든 이슈 — 둘 다 남은 일
+  if (ledgerHasExchangePart(primary)) return { ...base, kind, question: "돈 보내고, 교환품도 보냈나요?", action: "process", actionLabel: "환불 처리", canResolve: true, ledgerId: s(primary.id) };
   return { ...base, kind, question: "돈 보냈나요?", action: "process", actionLabel: "환불 처리", canResolve: true, ledgerId: s(primary.id) };
 }
 

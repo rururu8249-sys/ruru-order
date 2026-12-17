@@ -152,18 +152,34 @@ type SnapEntry = { lineId?: unknown; productId?: unknown; productName?: unknown;
 type OrderLineLite = { id: string; product_id: string; product_name: string; color: string; size: string; qty: number };
 
 // [2026-09-27] 저장 snapshot 을 «현재 체크된 줄»에서 생성 — lineId(주문 행 id)까지 담아 다음 복원이 정확하게.
+// [2026-12-17 사장님 「신칠라는 환불, 가디건은 교환 — 한 이슈에 같이」] kinds[줄 id]==="교환" 인 줄에만 kind:"교환" 을 붙인다(환불 줄은 예전 모양 그대로).
 export function buildSnapshotFromSelection(
   lines: Array<{ id: unknown; product_id: unknown; product_name: unknown; color: unknown; size: unknown; qty: unknown }>,
   sel: Record<string, number>,
-): Array<{ lineId: string; productId: string; productName: string; color: string; size: string; qty: number }> {
-  const out: Array<{ lineId: string; productId: string; productName: string; color: string; size: string; qty: number }> = [];
+  kinds?: Record<string, string>,
+): Array<{ lineId: string; productId: string; productName: string; color: string; size: string; qty: number; kind?: "교환" }> {
+  const out: Array<{ lineId: string; productId: string; productName: string; color: string; size: string; qty: number; kind?: "교환" }> = [];
   for (const l of Array.isArray(lines) ? lines : []) {
     const id = String(l.id ?? "").trim();
     const q = Math.max(0, Math.round(Number(sel?.[id])) || 0);
     if (q <= 0) continue;
-    out.push({ lineId: id, productId: String(l.product_id ?? "").trim(), productName: String(l.product_name ?? "").trim(), color: String(l.color ?? "").trim(), size: String(l.size ?? "").trim(), qty: q });
+    out.push({ lineId: id, productId: String(l.product_id ?? "").trim(), productName: String(l.product_name ?? "").trim(), color: String(l.color ?? "").trim(), size: String(l.size ?? "").trim(), qty: q, ...(kinds?.[id] === "교환" ? { kind: "교환" as const } : {}) });
   }
   return out;
+}
+/** 저장 snapshot 에서 «교환» 줄의 주문 행 id 목록(환불 기록 안에 같이 든 교환 상품). */
+export function snapshotExchangeLineIds(snapshot: unknown): string[] {
+  return (Array.isArray(snapshot) ? snapshot : [])
+    .filter((e) => String((e as { kind?: unknown })?.kind ?? "").trim() === "교환")
+    .map((e) => String((e as { lineId?: unknown }).lineId ?? "").trim())
+    .filter(Boolean);
+}
+/** 환불 기록인데 교환할 상품도 같이 든 건(환불+교환 한 이슈). 교환만인 기록(kind 교환)은 false. */
+export function ledgerHasExchangePart(l: { kind?: unknown; product_snapshot?: unknown } | null | undefined): boolean {
+  if (!l) return false;
+  const k = String(l.kind ?? "").trim();
+  if (k === "교환" || k === "재발송") return false;
+  return (Array.isArray(l.product_snapshot) ? l.product_snapshot : []).some((e) => String((e as { kind?: unknown })?.kind ?? "").trim() === "교환");
 }
 export function restoreSelectionFromSnapshot(lines: OrderLineLite[], snapshot: SnapEntry[] | null | undefined): Record<string, number> {
   const norm = (v: unknown) => { const s = String(v ?? "").trim(); return s === "없음" ? "" : s; };
@@ -303,6 +319,7 @@ export function issueProgressChips(li: (LedgerSummaryInput & { return_requested_
     else if (method === "카드취소") out.push({ tone: "result", text: `카드취소 끝 ${dd}`.trim() });
     else if (method === "포인트") out.push({ tone: "result", text: `포인트 ${won} 지급 ${dd}`.trim() });
     else { const last4 = s(li.account_last4); out.push({ tone: "result", text: `${won} 보냄 ${dd}`.trim() + (last4 ? ` · ${s(bankName) ? `${s(bankName)} ` : ""}****${last4}` : "") }); }
+    if (stage !== "거절·취소" && ledgerHasExchangePart(li)) out.push({ tone: "result", text: "교환품 보냄" });
     return out;
   }
   // [2026-12-13 실화면] 다음 단계 버튼이 있어도 «남은 일»(보낼 돈·계좌·교환품 출고)은 보여 준다 — 숨기면 계좌가 안 보였음. pendingButton 은 «해결완료만 남음»만 숨김.
@@ -321,6 +338,11 @@ export function issueProgressChips(li: (LedgerSummaryInput & { return_requested_
     else if (amt <= 0) out.push({ tone: "next", text: "환불 금액 입력 전" });
     else if (!acct) out.push({ tone: "next", text: `${won} · 계좌 입력 전` });
     else out.push({ tone: "next", text: `${won} 보내기 전 · ${[s(bankName), acct, isExcludedHolder(li.account_holder) ? "예금주 확인" : s(li.account_holder)].filter(Boolean).join(" ")}` });
+  }
+  // [2026-12-17] 환불 기록에 교환할 상품도 같이 있으면 — 교환품 보내기도 남은 일로 보여 준다(까먹지 않게)
+  if (!isExchange && ledgerHasExchangePart(li)) {
+    const opt = exchangeMain(li.exchange_option);
+    out.push({ tone: "next", text: `교환품 출고 전${opt ? ` · ${opt}` : ""}` });
   }
   return out;
 }
@@ -417,6 +439,7 @@ export type LedgerSummaryInput = {
   kind?: unknown; method?: unknown; amount_final?: unknown; stage?: unknown;
   done_at?: unknown; bank?: unknown; account_holder?: unknown; exchange_option?: unknown;
   account_number?: unknown; account_last4?: unknown; card_total?: unknown; adjustments?: unknown;
+  product_snapshot?: unknown;
 };
 // [2026-09-26 6차] 💳 요약 문구 — 사람말. 값 없으면 "".
 //   bankName = 은행 전체이름(호출부에서 bankDisplayName 적용).
