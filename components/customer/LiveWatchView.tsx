@@ -157,7 +157,6 @@ type Props = {
 };
 
 const SHEET_Z = 70;
-const isSiteStaffBadgeValue = (b: unknown) => b === "crown" || b === "crown_pink" || b === "mod";
 
 function readGuideSeen(): boolean {
   try { return window.localStorage.getItem(LIVE_WATCH_GUIDE_SEEN_KEY) === "1"; } catch { return true; }
@@ -1920,7 +1919,7 @@ export default function LiveWatchView(props: Props) {
                   {botProduct ? (
                     <span style={{ display: "inline", marginLeft: "6px", color: "inherit", fontSize: "1em", fontWeight: 500, textDecoration: "underline", textUnderlineOffset: "3px", whiteSpace: "nowrap" }}>‹ 담기</span>
                   ) : null}
-                {viewCanAccept && !localLine && m.badge !== "bot" && !m.deletedByAuthor && !m.privateCommand && !isSiteStaffBadgeValue(m.badge) ? (() => {
+                {viewCanAccept && !localLine && m.badge !== "bot" && !m.deletedByAuthor && !m.privateCommand ? (() => { /* [2026-12-17] 채팅 관리자(R)·왕관 글도 접수 가능 — 에이치_더블처럼 관리자 표시가 있는 손님도 주문함 */
                   const on = accepts.acceptedIds.has(m.id);
                   return (
                     <button type="button" data-accept-btn={on ? "on" : "off"} disabled={accepts.busyIds.has(m.id)}
