@@ -29,7 +29,7 @@ await act(async () => tree.unmount());
 
 // ② 주문서 아직 — 접수 상품만 보이고 비교 표시 없음
 await mount(item({ lines: saved.lines }));
-assert.ok(text().includes("접수 상품 1개") && !text().includes("주문서에 있음") && !text().includes("주문서에 없음"));
+assert.ok(text().includes("MC-319 블랙") && text().includes("주문서 아직") && !text().includes("✓ 맞음") && !text().includes("주문서에 없음"));
 await act(async () => tree.unmount());
 
 // ③ 주문서 들어옴 · 같은 상품 → ✓ / 다른 사이즈 + 접수 안 한 상품 → 표시
@@ -37,13 +37,13 @@ const same = { level: "same", how: "account", nickname: "호호호" };
 await mount(item({ lines: saved.lines, match: { ...same, orders: [order([{ name: "MC-319 블랙", color: "", size: "XL", qty: 1, canceled: false }])] } }));
 assert.ok(text().includes("할 일이 없어요"), "다 맞으면 할 일에서 빠짐");
 await click("전체");
-assert.ok(text().includes("✓ 주문서에 있음") && !text().includes("주문서에만 있음"));
+assert.ok(text().includes("✓ 맞음") && text().includes("✓ 주문서 맞음") && !text().includes("주문서에만 있음"));
 await act(async () => tree.unmount());
 await mount(item({ lines: saved.lines, match: { ...same, orders: [order([{ name: "MC-319 블랙", color: "", size: "L", qty: 1, canceled: false }, { name: "BB-58 베이지", color: "", size: "M", qty: 1, canceled: false }])] } }));
 const t = text();
 assert.ok(t.includes("주문서에 없음"), "접수한 XL 이 주문서에 없음");
 assert.ok(t.includes("주문서에만 있음") && t.includes("BB-58 베이지"), "주문서에만 있는 상품 표시");
-assert.ok(t.includes("상품 다름"), "상품 다름 칩");
+assert.ok(t.includes("상품 다름") && t.includes("주문서와 다름"), "상품 다름 칩·알약");
 
 // ④ 고치기 → 삭제 = 빈 줄로 저장
 await click("고치기"); await click("삭제");
@@ -68,7 +68,7 @@ const g1 = item({ mid: 7, nickname: "@hp_gray", body: "XS 화이트 한개주세
 const g2 = item({ mid: 8, nickname: "@hp_gray", body: "저 검정XS 1개 주세요", lines: [{ productId: "900", name: "아미 롱슬리브", color: "블랙", size: "XS", qty: 1 }], match: o2 });
 await act(async () => { tree = Renderer.create(React.createElement(Panel, { items: [g1, g2], error: "", busyIds: new Set(), onRemove() {}, onClose() {}, onReload() {}, catalog: [ami], onSaveLines: async () => {} })); });
 await click("전체");
-assert.ok(text().includes("방송 접수 1명") && text().includes("접수 글 2개"), "한 칸으로 묶임");
+assert.ok(text().includes("방송 접수 1명") && text().includes("XS 화이트 한개주세요") && text().includes("저 검정XS 1개 주세요"), "한 칸으로 묶임");
 assert.ok(!text().includes("주문서에만 있음") && !text().includes("주문서에 없음"), "합쳐서 비교");
 await act(async () => tree.unmount());
 console.log("test-accept-lines-panel OK");

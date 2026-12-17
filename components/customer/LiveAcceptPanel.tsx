@@ -48,7 +48,8 @@ const cellKey = (c: string, z: string) => `${c}\u0001${z}`;
  *  [2026-12-17 사장님 20:16 「등록 상품 고르기 쉽게 · 여러 개 시키는 사람 접수가 어렵다」]
  *   상품 = 채팅 글에서 읽음 → 못 읽으면 방금 접수한 상품(대부분 지금 소개 중인 상품) → 최근 접수 상품 사진 버튼 → 검색.
  *   옵션 = 색상×사이즈 표에서 칸을 누르면 +1(여러 칸 한 번에) → 「넣기」 한 번. 넣은 뒤에도 상품은 그대로라 다음 줄을 바로 누른다. */
-function AcceptLinesBox({ items, compare, catalog, recent, editMid, onSave }: {
+function AcceptLinesBox({ items, compare, catalog, recent, editMid, onSave, below }: {
+  below?: React.ReactNode;
   items: LiveAcceptItem[]; compare: AcceptCompare | null; catalog: AcceptCatalogItem[]; recent: AcceptCatalogItem[]; editMid: number | null;
   onSave: (mid: number, lines: AcceptLine[]) => Promise<void>;
 }) {
@@ -126,16 +127,13 @@ function AcceptLinesBox({ items, compare, catalog, recent, editMid, onSave }: {
   };
 
   return (
-    <div ref={boxRef} style={{ marginTop: 8, borderTop: "1px solid rgba(255,255,255,0.12)", paddingTop: 8 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-        <span style={{ fontSize: 13, fontWeight: 700, color: "#BBBBBB" }}>접수 상품{lines.length ? ` ${lines.reduce((a, l) => a + l.qty, 0)}개` : ""}</span>
-        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} style={{ ...miniBtn(), marginLeft: "auto" }}>{open ? "접기" : lines.length ? "고치기" : "+ 상품 적기"}</button>
-      </div>
+    <div ref={boxRef} style={{ marginTop: 6 }}>
+      {!lines.length && !(compare && compare.extra.length) ? <div style={{ fontSize: 14, color: "#8A8A8A" }}>상품 안 적음</div> : null}
       {lines.map((l, i) => {
         const s = compare?.lines[i];
-        const badge = !s ? null : s.state === "ok" ? { t: "✓ 주문서에 있음", c: "#8BE0A8" } : s.state === "qty" ? { t: `수량 다름 · 주문서 ${s.orderedQty}개`, c: "#FFD66B" } : { t: "주문서에 없음", c: "#FFB4B4" };
+        const badge = !s ? null : s.state === "ok" ? { t: "✓ 맞음", c: "#8BE0A8" } : s.state === "qty" ? { t: `수량 다름 · 주문서 ${s.orderedQty}개`, c: "#FFD66B" } : { t: "주문서에 없음", c: "#FFB4B4" };
         return (
-          <div key={`${l.mid}-${l.idx}`} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, fontSize: 14 }}>
+          <div key={`${l.mid}-${l.idx}`} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 4, fontSize: 16, color: "#FFFFFF" }}>
             <span style={{ minWidth: 0, flex: 1, wordBreak: "break-word" }}><b style={{ color: "#FFF" }}>{l.name}</b>{optText(l) ? ` · ${optText(l)}` : ""} · {l.qty}개</span>
             {badge ? <span style={{ flexShrink: 0, fontSize: 13, fontWeight: 700, color: badge.c }}>{badge.t}</span> : null}
             {open ? <button type="button" disabled={saving} onClick={() => remove(l)} style={{ flexShrink: 0, height: 36, padding: "0 8px", border: "none", background: "transparent", color: "#FFB4B4", fontSize: 13, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>삭제</button> : null}
@@ -150,8 +148,12 @@ function AcceptLinesBox({ items, compare, catalog, recent, editMid, onSave }: {
           {target ? <button type="button" disabled={saving} onClick={() => void saveMid(target.mid, [...(target.lines || []), { productId: "", name: r.name, color: r.color, size: r.size, qty: r.qty }])} style={{ ...miniBtn(), height: 32, flexShrink: 0 }}>접수에 넣기</button> : null}
         </div>
       )) : null}
+      {below}
+      <div style={{ marginTop: 4 }}>
+        <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open} style={{ height: 32, padding: "0 10px", marginLeft: -10, border: "none", background: "transparent", color: "#9CC2FF", fontSize: 13, fontWeight: 700, fontFamily: "inherit", cursor: "pointer" }}>{open ? "접기" : lines.length ? "고치기" : "+ 상품 적기"}</button>
+      </div>
       {open ? (
-        <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: "rgba(0,0,0,0.3)", display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ marginTop: 4, padding: 10, borderRadius: 8, background: "rgba(0,0,0,0.3)", display: "flex", flexDirection: "column", gap: 8 }}>
           {picked ? (
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               {picked.imageUrl ? <img src={picked.imageUrl} alt="" style={{ width: 44, height: 44, objectFit: "cover", flexShrink: 0 }} /> : null}
@@ -281,7 +283,7 @@ export default function LiveAcceptPanel({ items, error, busyIds, onRemove, onClo
         {chip("todo", "할 일")}{chip("wait", "주문서 아직")}{chip("check", "확인 필요")}{counts.diff ? chip("diff", "상품 다름") : null}{chip("in", "주문서 들어옴")}{chip("all", "전체")}
       </div>
       {error ? <div style={{ margin: "0 16px 8px", padding: "8px 10px", borderRadius: 8, background: "#3A1F22", color: "#FFB4B4", fontSize: 13 }}>{error}</div> : null}
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "0 16px 16px", display: "flex", flexDirection: "column", gap: 10 }}>
         {shown.length === 0 ? (
           <div style={{ padding: "32px 8px", textAlign: "center", color: "#999", fontSize: 14, lineHeight: 1.6 }}>
             {counts.all === 0 ? <>채팅 글에 마우스를 올리고 「접수」를 누르면<br />여기에 모여요.</> : filter === "todo" ? "할 일이 없어요. 접수한 손님 주문서가 다 들어왔어요." : "이 칸에 해당하는 접수가 없어요."}
@@ -291,53 +293,51 @@ export default function LiveAcceptPanel({ items, error, busyIds, onRemove, onClo
           const waitMin = minsSince(it.at || it.addedAt, now); // 가장 먼저 접수한 글 기준
           const late = st === "wait" && waitMin >= LATE_MIN && !(m.orders.length && m.orders.every((o) => o.canceled));
           const sizeMiss = st !== "wait" ? group.map((g) => acceptSizeMismatch(g.body, m.orders)).find(Boolean) || null : null;
-          const tone = st === "in" ? { bg: "#16301F", bd: "#2E6B43", tx: "#8BE0A8", label: "주문서 들어옴" }
-            : st === "check" ? { bg: "#33290F", bd: "#7A5D16", tx: "#FFD66B", label: m.how === "name" ? "주문서 받는 분 이름이 같아요 — 확인 필요" : "비슷한 닉네임 — 확인 필요" }
-            : late ? { bg: "#3A1F22", bd: "#8A3A40", tx: "#FFB4B4", label: `주문서 아직 · ${waitMin}분 지남` }
-            : { bg: "#1F1F1F", bd: "#333", tx: "#BBBBBB", label: m.orders.length && m.orders.every((o) => o.canceled) ? "주문서 취소됨" : `주문서 아직 · ${waitMin}분 지남` };
+          const allCanceled = m.orders.length > 0 && m.orders.every((o) => o.canceled);
+          const diff = hasDiff(cmp);
+          // 한눈에: 왼쪽 색 띠 + 오른쪽 알약 하나 — 회색=기다림 · 빨강=오래 기다림 · 노랑=확인할 것 · 초록=끝
+          const tone = st === "check" ? { c: "#FFD66B", label: m.how === "name" ? "받는 분 이름 같음 · 확인" : "비슷한 닉네임 · 확인" }
+            : st === "in" && (diff || sizeMiss) ? { c: "#FFD66B", label: "주문서와 다름" }
+            : st === "in" ? { c: "#5FD38A", label: cmp ? "✓ 주문서 맞음" : "주문서 들어옴" }
+            : allCanceled ? { c: "#8A8A8A", label: "주문서 취소됨" }
+            : late ? { c: "#FF7A7A", label: `주문서 아직 ${waitMin}분` }
+            : { c: "#8A8A8A", label: `주문서 아직 ${waitMin}분` };
           const live = m.orders.filter((o) => !o.canceled);
           const list = (live.length ? live : m.orders).slice(0, 3);
-          return (
-            <div key={it.mid} style={{ border: `1px solid ${tone.bd}`, borderRadius: 12, background: tone.bg, padding: 12 }}>
-              <div style={{ display: "flex", alignItems: "baseline", gap: 8 }}>
-                <span style={{ fontSize: 15, fontWeight: 800, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.nickname}</span>
-                {it.fromYoutube ? <svg role="img" aria-label="유튜브 채팅" width="15" height="11" viewBox="0 0 15 11" style={{ flexShrink: 0 }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg> : null}
-                {group.length > 1 ? <span style={{ fontSize: 12, color: "#999", flexShrink: 0 }}>접수 글 {group.length}개</span> : null}
-              </div>
-              {group.map((g) => (
-                <div key={g.mid} style={{ display: "flex", alignItems: "baseline", gap: 8, marginTop: 4 }}>
-                  <span style={{ fontSize: 12, color: "#999", flexShrink: 0 }}>{kstTime(g.at)}</span>
-                  <span style={{ flex: 1, minWidth: 0, fontSize: 15, fontWeight: 600, color: "#FFFFFF", wordBreak: "break-word" }}>{g.body}</span>
-                  <button type="button" disabled={busyIds.has(g.mid)} onClick={() => onRemove(g.mid)}
-                    style={{ flexShrink: 0, height: 28, padding: "0 4px", borderRadius: 6, border: "none", background: "transparent", color: "#999", fontSize: 12, cursor: "pointer" }}>접수 취소</button>
+          const below = (
+            <>
+              {sizeMiss ? <div style={{ marginTop: 4, fontSize: 13, fontWeight: 700, color: "#FFB4B4" }}>사이즈 다름 · 채팅 {sizeMiss.chat.join(", ")} / 주문서 {sizeMiss.order.join(", ")}</div> : null}
+              {list.map((o) => (
+                <div key={o.code} style={{ marginTop: 4, fontSize: 13, lineHeight: 1.5, color: "#A8A8A8" }}>
+                  주문서 {kstTime(o.createdAt)} · {o.nickname || "-"}{o.name && o.name !== o.nickname ? ` · ${o.name}` : ""}{o.canceled ? " · 취소됨" : ""}{st !== "wait" && m.how === "account" ? " · 같은 카카오 계정" : ""}
+                  {cmp ? null : o.items.slice(0, 4).map((line, i) => <div key={i} style={{ color: "#D0D0D0" }}>{line}</div>)}
+                  {!cmp && o.items.length > 4 ? <div>외 {o.items.length - 4}개</div> : null}
                 </div>
               ))}
-              <div style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: tone.tx }}>{tone.label}{st !== "wait" && m.how === "account" ? " · 같은 카카오 계정" : ""}</div>
-              {sizeMiss ? (
-                <div style={{ marginTop: 6, padding: "6px 10px", borderRadius: 8, background: "#3A1F22", border: "1px solid #8A3A40", color: "#FFB4B4", fontSize: 13, fontWeight: 700 }}>
-                  사이즈 다름 · 채팅 {sizeMiss.chat.join(", ")} / 주문서 {sizeMiss.order.join(", ")}
+              {group.map((g) => (
+                <div key={g.mid} style={{ display: "flex", alignItems: "baseline", gap: 6, marginTop: 4, fontSize: 13, color: "#8A8A8A" }}>
+                  <span style={{ flexShrink: 0 }}>채팅 {kstTime(g.at)}</span>
+                  <span style={{ flex: 1, minWidth: 0, color: "#BDBDBD", wordBreak: "break-word" }}>{g.body}</span>
+                  <button type="button" disabled={busyIds.has(g.mid)} onClick={() => onRemove(g.mid)}
+                    style={{ flexShrink: 0, height: 28, padding: "0 4px", border: "none", background: "transparent", color: "#8A8A8A", fontSize: 12, fontFamily: "inherit", cursor: "pointer" }}>접수 취소</button>
                 </div>
-              ) : null}
-              {list.length ? (
-                <div style={{ marginTop: 6, display: "flex", flexDirection: "column", gap: 6 }}>
-                  {list.map((o) => (
-                    <div key={o.code} style={{ borderRadius: 8, background: "rgba(0,0,0,0.25)", padding: "8px 10px", fontSize: 13, lineHeight: 1.5 }}>
-                      <div style={{ color: "#DDD" }}>
-                        <b style={{ color: "#FFF" }}>{o.nickname || "-"}</b>{o.name ? ` · ${o.name}` : ""} · {kstTime(o.createdAt)} 주문서{o.canceled ? " · 취소됨" : o.status ? ` · ${o.status}` : ""}
-                      </div>
-                      {cmp ? null : o.items.slice(0, 4).map((line, i) => <div key={i} style={{ color: "#CCC" }}>{line}</div>)}
-                      {!cmp && o.items.length > 4 ? <div style={{ color: "#999" }}>외 {o.items.length - 4}개</div> : null}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              {onSaveLines ? <AcceptLinesBox items={group} compare={cmp} catalog={catalog} recent={recent} editMid={editMid} onSave={onSaveLines} /> : null}
+              ))}
+            </>
+          );
+          return (
+            <div key={it.mid} style={{ border: "1px solid #303030", borderLeft: `6px solid ${tone.c}`, borderRadius: 10, background: "#1E1E1E", padding: "10px 12px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                <span style={{ fontSize: 17, fontWeight: 800, color: "#FFFFFF", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{it.nickname}</span>
+                {it.fromYoutube ? <svg role="img" aria-label="유튜브 채팅" width="15" height="11" viewBox="0 0 15 11" style={{ flexShrink: 0 }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg> : null}
+                <span style={{ marginLeft: "auto", flexShrink: 0, height: 26, display: "inline-flex", alignItems: "center", padding: "0 10px", borderRadius: 9999, background: tone.c, color: "#111111", fontSize: 13, fontWeight: 800, whiteSpace: "nowrap" }}>{tone.label}</span>
+              </div>
+              {onSaveLines ? <AcceptLinesBox items={group} compare={cmp} catalog={catalog} recent={recent} editMid={editMid} onSave={onSaveLines} below={below} /> : below}
             </div>
           );
         })}
       </div>
       <div style={{ padding: "10px 16px 14px", borderTop: "1px solid #2A2A2A", fontSize: 12, color: "#888", lineHeight: 1.5 }}>
-        주문서는 같은 카카오 계정 → 같은 닉네임 → 비슷한 닉네임 순서로 찾아요. 접수 상품은 관리자만 보는 기록이에요. 손님 장바구니·재고는 안 바뀌고, 채팅창엔 아무 글도 안 올라가요.
+        접수 상품은 관리자만 봐요. 손님 화면·재고는 안 바뀌어요.
       </div>
     </div>
   );
