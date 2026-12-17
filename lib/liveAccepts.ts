@@ -121,6 +121,12 @@ export function acceptSizeMismatch(body: string, orders: AcceptOrderGroup[]): { 
  *   lines[].state: ok(주문서에 있음) · qty(수량 다름) · missing(주문서에 없음) / extra = 주문서에만 있는 상품(접수 기록 없음)
  */
 const optKey = (v: unknown) => { const t = String(v ?? "").replace(/[\s\-_./]/g, "").toLowerCase(); return t === "없음" || t === "free" || t === "프리" ? "" : t; };
+const sizeKeys = (v: unknown): string[] => {
+  const raw = String(v ?? "");
+  const m = raw.match(/^([^()（）]+)[(（]([^()（）]+)[)）]\s*$/u);
+  const out = (m ? [raw, m[1], m[2]] : [raw]).map(optKey).filter(Boolean);
+  return [...new Set(out)];
+};
 const nameKey = (v: unknown) => String(v ?? "").replace(/\([^)]*\)/g, "").replace(/[\s\-_./]/g, "").toLowerCase();
 function sameItem(line: { name: string; color: string; size: string }, row: { name: string; color: string; size: string }): boolean {
   const a = nameKey(line.name), b = nameKey(row.name);
@@ -129,8 +135,9 @@ function sameItem(line: { name: string; color: string; size: string }, row: { na
   const rowFull = b + optKey(row.color), lineFull = a + optKey(line.color);
   const nameOk = a === b || lineFull === rowFull || lineFull === b || a === rowFull || (a.length >= 4 && b.length >= 4 && (rowFull.includes(a) || lineFull.includes(b)));
   if (!nameOk) return false;
-  const ls = optKey(line.size), rs = optKey(row.size);
-  if (ls && rs && ls !== rs) return false;
+  // 「M(66)」「L(100)」처럼 글자+숫자로 저장된 사이즈는 M · 66 어느 쪽으로 적어도 같은 사이즈
+  const ls = sizeKeys(line.size), rs = sizeKeys(row.size);
+  if (ls.length && rs.length && !ls.some((k) => rs.includes(k))) return false;
   const lc = optKey(line.color), rc = optKey(row.color);
   if (lc && rc && lc !== rc && !rowFull.includes(lc) && !lineFull.includes(rc)) return false;
   return true;

@@ -50,5 +50,11 @@ console.log("name match OK");
   assert.equal(guessAcceptOptions("PD-240 블랙 주세요", [], ["235", "240"]).size, "", "상품번호 숫자는 사이즈 아님");
   assert.equal(guessAcceptOptions("예쁘다", ["블랙"], ["M"]).size, "");
   assert.equal(guessAcceptOptions("미디움으로 주세요", [], ["S", "M", "L"]).size, "M");
+  c = compareAcceptLines([L("BB-58 베이지", "M")], [og([R("BB-58 베이지", "", "M(66)")])]);
+  assert.equal(c.lines[0].state, "ok", "M ↔ M(66) 같은 사이즈");
+  c = compareAcceptLines([L("BB-58 베이지", "66")], [og([R("BB-58 베이지", "", "M(66)")])]);
+  assert.equal(c.lines[0].state, "ok", "66 ↔ M(66)");
+  c = compareAcceptLines([L("BB-58 베이지", "L")], [og([R("BB-58 베이지", "", "M(66)")])]);
+  assert.equal(c.lines[0].state, "missing", "L ↔ M(66) 다름");
   console.log("accept lines OK");
 }
