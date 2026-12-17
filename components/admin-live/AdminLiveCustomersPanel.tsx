@@ -127,6 +127,8 @@ const CUSTOMER_HISTORY_FIELD_LABEL: Record<string, string> = {
   zipcode: "우편번호",
   youtube_nickname: "유튜브 닉네임",
   customer_phone_change_skipped: "전화번호 변경 보류",
+  ship_name: "받는 분 이름(기본 배송지)",
+  ship_phone: "받는 분 연락처(기본 배송지)",
 };
 const customerHistoryFieldLabel = (field: unknown) => {
   const key = String(field ?? "").trim();
@@ -567,6 +569,9 @@ function CustomerDetailDrawer({
   //   번호는 포인트·합배송·입금매칭의 기준이라 전용 API 로만 처리한다.
   const [phoneEditOpen, setPhoneEditOpen] = useState(false);
   const [fNewPhone, setFNewPhone] = useState("");
+  // [2026-12-18] 기본 배송지의 받는 분 이름·연락처(손님 주문서 「받는 분」에 들어가는 값)
+  const [fShipName, setFShipName] = useState("");
+  const [fShipPhone, setFShipPhone] = useState("");
   const [fUnifyOrders, setFUnifyOrders] = useState(true);
   const [phoneSaving, setPhoneSaving] = useState(false);
   // [2026-08-30 사장님 요청] 사이트 안 쪽지 보내기 (카톡·웹푸시 제약 없이 접속만 하면 보인다)
@@ -597,6 +602,8 @@ function CustomerDetailDrawer({
     setFZip(clean((defaultShipping as any)?.zipcode) || clean(profile?.zipcode));
     setFAddr(clean((defaultShipping as any)?.address) || clean(profile?.address));
     setFDetail(clean((defaultShipping as any)?.detailAddress) || clean(profile?.detail_address));
+    setFShipName(clean((defaultShipping as any)?.name));
+    setFShipPhone(formatPhone(clean((defaultShipping as any)?.phone)) || clean((defaultShipping as any)?.phone));
     setFNewPhone("");
     setFUnifyOrders(true);
     setPhoneEditOpen(false);
@@ -733,6 +740,7 @@ function CustomerDetailDrawer({
         `닉네임: ${clean(fNick)}`,
         `이름: ${clean(fName)}`,
         `주소: ${[clean(fZip) ? `(${clean(fZip)})` : "", clean(fAddr), clean(fDetail)].filter(Boolean).join(" ") || "(변경 없음)"}`,
+        ...(defaultShipping ? [`받는 분: ${clean(fShipName) || "(변경 없음)"} · ${clean(fShipPhone) || "(변경 없음)"}`] : []),
         "",
         "※ 닉네임/이름은 이 회원의 주문서 표시에도 반영됩니다.",
         "※ 미입금 주문은 입금 자동매칭 기준(입금자명)도 새 닉네임으로 바뀝니다.",
@@ -752,6 +760,7 @@ function CustomerDetailDrawer({
           zipcode: clean(fZip),
           address: clean(fAddr),
           detail_address: clean(fDetail),
+          ...(defaultShipping ? { ship_name: clean(fShipName), ship_phone: clean(fShipPhone) } : {}),
         }),
       });
       const j = await res.json().catch(() => ({}));
@@ -927,6 +936,19 @@ function CustomerDetailDrawer({
                 <input aria-label="상세 주소" value={fDetail} onChange={(e) => setFDetail(e.target.value)} placeholder="상세주소 (동/호수 등 직접 입력)"
                   style={{ width: "100%", height: "44px", borderRadius: "8px", border: "1px solid var(--color-line)", background: "var(--color-surface)", padding: "0 12px", fontSize: "16px", fontWeight: 700, color: "var(--color-ink)" }} />
               </div>
+
+              {/* [2026-12-18] 받는 분(기본 배송지) — 손님 주문서 「받는 분」에 들어가는 이름·연락처 */}
+              {defaultShipping ? (
+                <div style={{ marginBottom: "8px" }}>
+                  <span style={{ display: "block", fontSize: "12px", fontWeight: 700, color: "var(--color-ink-soft)", marginBottom: "4px" }}>받는 분 (기본 배송지) · 다음 주문부터 적용</span>
+                  <div style={{ display: "flex", gap: "8px" }}>
+                    <input aria-label="받는 분 이름" value={fShipName} onChange={(e) => setFShipName(e.target.value)} placeholder="받는 분 이름"
+                      style={{ flex: 1, minWidth: 0, height: "44px", borderRadius: "8px", border: "1px solid var(--color-line)", background: "var(--color-surface)", padding: "0 12px", fontSize: "16px", fontWeight: 700, color: "var(--color-ink)" }} />
+                    <input aria-label="받는 분 연락처" value={fShipPhone} onChange={(e) => setFShipPhone(e.target.value)} inputMode="numeric" placeholder="받는 분 연락처"
+                      style={{ flex: 1, minWidth: 0, height: "44px", borderRadius: "8px", border: "1px solid var(--color-line)", background: "var(--color-surface)", padding: "0 12px", fontSize: "16px", fontWeight: 700, color: "var(--color-ink)" }} />
+                  </div>
+                </div>
+              ) : null}
 
               {/* [2026-08-30] 전화번호 변경 — 식별키라 전용 API 로만 처리한다.
                   손님이 번호를 잘못 넣은 경우가 실제로 반복돼서(루루짱929, 히무0) 화면에서 바로 고치게 한다. */}

@@ -29,6 +29,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
 import { conflictMessage, phoneDigits, phoneVariants, validateNewPhone } from "@/lib/customerPhoneChange";
+import { followShippingRecipient } from "@/lib/shippingRecipientSync";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -69,7 +70,7 @@ export async function POST(request: NextRequest) {
     // ① 대상 회원 확인
     const { data: target, error: readErr } = await sb
       .from("customers")
-      .select("id, youtube_nickname, customer_name, customer_phone, customer_history")
+      .select("id, youtube_nickname, customer_name, customer_phone, customer_history, shipping_addresses")
       .eq("customer_phone", currentPhone)
       .limit(1)
       .maybeSingle();
@@ -97,10 +98,18 @@ export async function POST(request: NextRequest) {
       ? ((target as Record<string, unknown>).customer_history as unknown[])
       : [];
 
+    // [2026-12-18] 배송지 연락처가 옛 번호와 같으면 같이 새 번호로(손님 주문서 「받는 분」 연락처가 여기서 채워진다).
+    //   다른 번호가 적힌 배송지는 그대로 둔다.
+    const shipFollow = followShippingRecipient((target as Record<string, unknown>).shipping_addresses, {
+      oldPhone: currentPhone,
+      newPhone,
+    });
+
     const { error: upErr } = await sb
       .from("customers")
       .update({
         customer_phone: newPhone,
+        ...(shipFollow.changed > 0 ? { shipping_addresses: shipFollow.list } : {}),
         customer_history: [
           ...prevHist,
           {

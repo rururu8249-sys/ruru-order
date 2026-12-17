@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
+import { followShippingRecipient, setDefaultShippingRecipient } from "@/lib/shippingRecipientSync";
 
 // 관리자: 회원의 닉네임/이름/주소를 교정한다(회원상세에서 호출).
 //   - 식별키 customer_phone(숫자만)은 절대 변경하지 않음(여기선 조회/대상 식별에만 사용).
@@ -105,6 +106,35 @@ export async function POST(request: NextRequest) {
       if (body.zipcode !== undefined) { patch.zipcode = nextZip; pushHist("zipcode", c.zipcode, nextZip); }
       if (body.address !== undefined) { patch.address = nextAddr; pushHist("address", c.address, nextAddr); }
       if (body.detail_address !== undefined) { patch.detail_address = nextDetail; pushHist("detail_address", c.detail_address, nextDetail); }
+    }
+
+    // [2026-12-18] 기본 배송지의 «받는 분 이름·연락처» — 손님 주문서 「받는 분」이 여기서 채워진다.
+    //   ① 회원 이름을 바꾸면, 옛 이름과 같던 배송지 이름은 따라 바꾼다(다른 사람 이름은 그대로).
+    //   ② 관리자가 받는 분 이름·연락처를 직접 적었으면 기본 배송지에 그대로 넣는다(빈 값 = 안 바꿈).
+    //   주소·우편번호·기본 여부, 이미 들어온 주문의 받는 분은 안 건드린다.
+    {
+      const shipNameIn = body.ship_name === undefined ? "" : text(body.ship_name);
+      const shipPhoneIn = body.ship_phone === undefined ? "" : digits(body.ship_phone);
+      if (shipPhoneIn && (shipPhoneIn.length < 9 || shipPhoneIn.length > 11)) {
+        return jsonError("받는 분 연락처는 숫자 9~11자리여야 합니다.");
+      }
+      const baseArr = (patch.shipping_addresses as unknown[] | undefined) ?? (Array.isArray(c.shipping_addresses) ? c.shipping_addresses : []);
+      const before = JSON.stringify(baseArr);
+      let work: unknown[] = baseArr;
+      if (patch.customer_name !== undefined) {
+        work = followShippingRecipient(work, { oldName: c.customer_name, newName: patch.customer_name }).list;
+      }
+      if (shipNameIn || shipPhoneIn) {
+        const defBefore = (work as any[]).find((a) => a?.isDefault) ?? (work as any[])[0] ?? null;
+        const r = setDefaultShippingRecipient(work, { name: shipNameIn, phone: shipPhoneIn });
+        work = r.list;
+        const defAfter = (work as any[]).find((a) => a?.isDefault) ?? (work as any[])[0] ?? null;
+        if (r.changed && defBefore && defAfter) {
+          pushHist("ship_name", defBefore.name, defAfter.name);
+          pushHist("ship_phone", digits(defBefore.phone), digits(defAfter.phone));
+        }
+      }
+      if (JSON.stringify(work) !== before) patch.shipping_addresses = work;
     }
 
     if (Object.keys(patch).length === 0) {
