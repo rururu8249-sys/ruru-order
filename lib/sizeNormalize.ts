@@ -101,6 +101,15 @@ export function normalizeSizeLabel(raw: string): string {
   if (hit) return hit;
   const num = numberSize(trimmed);
   if (num) return num;
+  // [2026-12-17 사장님 「엑라 1」] 사이즈 뒤에 수량을 붙여 적은 것 — 「엑라 1」「엑라1개」「라지 하나」 → XL · L, 2개 이상이면 「XL 2개」로 숫자는 남김
+  const q = trimmed.match(/^(.*?[^\d\s])\s*(\d|하나|한개|한 개|두개|두 개)\s*(개|장|벌)?\s*(요|주세요)?$/u);
+  if (q) {
+    const head = lookup(q[1]);
+    if (head) {
+      const n = q[2] === "하나" || q[2].startsWith("한") ? 1 : q[2].startsWith("두") ? 2 : Number(q[2]);
+      return n <= 1 ? head : `${head} ${n}개`;
+    }
+  }
   // 「엑라(105)」「m (66)」 — 괄호 앞만 바꾸고 괄호는 그대로
   const m = trimmed.match(/^([^()（）]+?)\s*([(（].*)$/u);
   if (m) {
