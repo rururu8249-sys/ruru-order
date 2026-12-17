@@ -78,13 +78,14 @@ function lookup(raw: string): string | undefined {
   return LOOKUP.get(k) ?? fuzzyHit(k);
 }
 // 글 안에서는 다른 뜻이 있는 말(미디 스커트 등)은 사이즈로 안 보고, 오타는 네 글자 이상만
-const TEXT_SKIP = new Set(["미디", "midi", "md", "med", "sm", "lg", "xx", "xxx", "스", "엘", "에스", "에쓰", "스모", "레지"]);
-function lookupInText(raw: string): string | undefined {
+const TEXT_SKIP = new Set(["미디", "midi", "md", "med", "sm", "lg", "xx", "xxx", "스", "엘", "에스", "에쓰", "스모", "레지", "미디어"]);
+// [2026-12-18 사장님 「투엑가」] 세 글자 오타는 줄의 «마지막 낱말»(사이즈 자리)일 때만 알아듣는다 — 중간 낱말은 상품명일 수 있어 네 글자 이상만
+function lookupInText(raw: string, last = false): string | undefined {
   const k = keyOf(raw);
   if (TEXT_SKIP.has(k)) return undefined;
   const hit = LOOKUP.get(k);
   if (hit) return hit;
-  if (/[가-힣]/.test(k) && [...k].length < 4) return undefined;
+  if (/[가-힣]/.test(k) && [...k].length < (last ? 3 : 4)) return undefined;
   return fuzzyHit(k);
 }
 function numberSize(raw: string): string | undefined {
@@ -135,7 +136,7 @@ export function normalizeSizeLabel(raw: string, color?: string): string {
     for (let i = 0; i < words.length; i += 1) {
       const two = i + 1 < words.length && !lookup(words[i]) ? lookup(words[i] + words[i + 1]) : undefined;
       if (two) { out.push(two); i += 1; changed = true; continue; }
-      const one = lookupInText(words[i]) ?? numberSize(words[i]);
+      const one = lookupInText(words[i], i === words.length - 1) ?? numberSize(words[i]);
       if (one) { out.push(one); changed = true; } else out.push(words[i]);
     }
     if (changed) return out.join(" ");
@@ -165,7 +166,7 @@ export function normalizeSizesInText(raw: string): string {
       const two = lookupInText(p + next);
       if (two && !lookupInText(p)) { out.push(two); i += 2; continue; }
     }
-    const hit = lookupInText(p);
+    const hit = lookupInText(p, i === lastWord);
     if (hit) { out.push(hit); continue; }
     if (/^\d+$/.test(p.trim()) || /(사이즈|싸이즈|size|호)$/iu.test(p)) {
       const sized = /(사이즈|싸이즈|size|호)$/iu.test(p) || (i === lastWord && i !== firstWord) || parts[i - 1] === "/";
