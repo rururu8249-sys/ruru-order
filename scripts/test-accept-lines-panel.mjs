@@ -49,4 +49,26 @@ assert.ok(t.includes("상품 다름"), "상품 다름 칩");
 await click("고치기"); await click("삭제");
 assert.deepEqual(saved, { mid: 1, lines: [] });
 await act(async () => tree.unmount());
+
+// ⑤ 여러 개 — 「네이비 엑라1. 흰색 엑라 1」: 상품은 방금 접수한 상품, 색상 두 칸이 미리 눌림 → 넣기 한 번에 두 줄
+const ami = { productId: "900", detailName: "", name: "아미 롱슬리브", texts: ["아미 롱슬리브"], imageUrl: "", soldOut: false, colors: ["블랙", "화이트", "네이비"], sizes: ["XS", "S", "M", "L", "XL"] };
+const prev = item({ mid: 5, nickname: "@hp_gray", body: "XS 화이트 한개주세요", lines: [{ productId: "900", name: "아미 롱슬리브", color: "화이트", size: "XS", qty: 1 }] });
+const multi = item({ mid: 6, addedAt: "2026-12-16T11:42:00Z", nickname: "@윤쏘", body: "저 네이비 엑라1. 흰색 엑라 1 주세요" });
+saved = null;
+await act(async () => { tree = Renderer.create(React.createElement(Panel, { items: [prev, multi], error: "", busyIds: new Set(), onRemove() {}, onClose() {}, onReload() {}, catalog: [...catalog, ami], editMid: 6, onSaveLines: async (mid, lines) => { saved = { mid, lines }; } })); });
+assert.ok(text().includes("고른 것 2개"), "색상 두 칸 미리 채움: " + text().slice(-300));
+await click("넣기");
+assert.deepEqual(saved, { mid: 6, lines: [{ productId: "900", name: "아미 롱슬리브", color: "화이트", size: "XL", qty: 1 }, { productId: "900", name: "아미 롱슬리브", color: "네이비", size: "XL", qty: 1 }] });
+assert.ok(text().includes("다른 상품"), "넣은 뒤에도 상품은 그대로");
+await act(async () => tree.unmount());
+
+// ⑥ 같은 손님 접수 글 2개 = 한 칸, 접수 상품을 합쳐서 비교(다른 글에서 접수한 상품이 «접수 안 한 상품»으로 안 뜸)
+const o2 = { ...same, orders: [order([{ name: "아미 롱슬리브", color: "화이트", size: "XS", qty: 1, canceled: false }, { name: "아미 롱슬리브", color: "블랙", size: "XS", qty: 1, canceled: false }])] };
+const g1 = item({ mid: 7, nickname: "@hp_gray", body: "XS 화이트 한개주세요", lines: [{ productId: "900", name: "아미 롱슬리브", color: "화이트", size: "XS", qty: 1 }], match: o2 });
+const g2 = item({ mid: 8, nickname: "@hp_gray", body: "저 검정XS 1개 주세요", lines: [{ productId: "900", name: "아미 롱슬리브", color: "블랙", size: "XS", qty: 1 }], match: o2 });
+await act(async () => { tree = Renderer.create(React.createElement(Panel, { items: [g1, g2], error: "", busyIds: new Set(), onRemove() {}, onClose() {}, onReload() {}, catalog: [ami], onSaveLines: async () => {} })); });
+await click("전체");
+assert.ok(text().includes("방송 접수 1명") && text().includes("접수 글 2개"), "한 칸으로 묶임");
+assert.ok(!text().includes("접수 안 한 상품") && !text().includes("주문서에 없음"), "합쳐서 비교");
+await act(async () => tree.unmount());
 console.log("test-accept-lines-panel OK");

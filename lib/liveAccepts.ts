@@ -178,3 +178,25 @@ export function guessAcceptOptions(body: string, colors: string[], sizes: string
   const qty = q ? Math.min(Math.max(Number(q[1]) || 1, 1), 99) : 1;
   return { color, size, qty };
 }
+
+/** [2026-12-17 사장님 20:16 「여러 개 시키는 사람 접수가 어렵다」] 채팅 글에 나온 색상 전부(「네이비 엑라1. 흰색 엑라 1」 → 네이비·화이트). 미리 채우기용. */
+const COLOR_WORDS: Record<string, string[]> = {
+  블랙: ["블랙", "검정", "검은", "까만", "깜장", "black"], 화이트: ["화이트", "흰색", "흰", "하양", "하얀", "white"], 네이비: ["네이비", "남색", "곤색", "navy"],
+  그레이: ["그레이", "회색", "grey", "gray"], 베이지: ["베이지", "beige"], 브라운: ["브라운", "갈색", "밤색", "brown"], 아이보리: ["아이보리", "ivory"], 크림: ["크림"],
+  레드: ["레드", "빨강", "빨간", "red"], 핑크: ["핑크", "분홍", "pink"], 블루: ["블루", "파랑", "파란", "blue"], 그린: ["그린", "초록", "녹색", "green"], 카키: ["카키", "khaki"],
+  옐로우: ["옐로우", "노랑", "노란", "yellow"], 퍼플: ["퍼플", "보라", "purple"], 차콜: ["차콜", "charcoal"], 와인: ["와인", "버건디"], 오렌지: ["오렌지", "주황"],
+};
+export function guessAcceptColors(body: string, colors: string[]): string[] {
+  const flat = String(body || "").replace(/\s/g, "").toLowerCase();
+  const found: { c: string; at: number }[] = [];
+  for (const c of colors) {
+    const ck = c.replace(/\s/g, "").toLowerCase();
+    if (!ck) continue;
+    const words = new Set<string>(ck.length >= 2 ? [ck] : []);
+    for (const [canon, list] of Object.entries(COLOR_WORDS)) if (ck === canon || list.includes(ck)) for (const w of [canon, ...list]) words.add(w);
+    let at = -1;
+    for (const w of words) { if (w.length < 2 && w !== "흰") continue; const i = flat.indexOf(w); if (i >= 0 && (at < 0 || i < at)) at = i; }
+    if (at >= 0) found.push({ c, at });
+  }
+  return found.sort((a, b) => a.at - b.at).map((x) => x.c);
+}

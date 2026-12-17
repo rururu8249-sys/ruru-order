@@ -22,7 +22,7 @@ const masked = matchAccept({ nickname: "@변은숙-a1", kakaoId: "" }, [g({ nick
 assert.equal(masked.level, "none");
 console.log("name match OK");
 {
-  const { cleanAcceptLines, compareAcceptLines, guessAcceptOptions } = createUiLoader()("lib/liveAccepts.ts");
+  const { cleanAcceptLines, compareAcceptLines, guessAcceptOptions, guessAcceptColors } = createUiLoader()("lib/liveAccepts.ts");
   const kept = parseAccepts(serializeAccepts([{ mid: 7, addedAt: "a", lines: [{ productId: "1", name: " MC-319  블랙 ", color: "", size: "XL", qty: "2" }, { name: "" }] }]));
   assert.deepEqual(kept[0].lines, [{ productId: "1", name: "MC-319 블랙", color: "", size: "XL", qty: 2 }]);
   assert.equal(cleanAcceptLines([{ name: "a", qty: 0 }])[0].qty, 1);
@@ -56,5 +56,8 @@ console.log("name match OK");
   assert.equal(c.lines[0].state, "ok", "66 ↔ M(66)");
   c = compareAcceptLines([L("BB-58 베이지", "L")], [og([R("BB-58 베이지", "", "M(66)")])]);
   assert.equal(c.lines[0].state, "missing", "L ↔ M(66) 다름");
+  assert.deepEqual(guessAcceptColors("저 네이비 엑라1. 흰색 엑라 1 주세요", ["블랙", "화이트", "네이비"]), ["네이비", "화이트"]);
+  assert.deepEqual(guessAcceptColors("사장님 저 검정XS 1개 주세요", ["블랙", "화이트", "네이비"]), ["블랙"]);
+  assert.deepEqual(guessAcceptColors("예뻐요", ["블랙", "화이트"]), []);
   console.log("accept lines OK");
 }

@@ -13,6 +13,7 @@ import { cleanAcceptLines, liveAcceptsKey, matchAccept, parseAccepts, serializeA
 import { loadChatCommandProducts } from "@/lib/liveChatProductCommandServer";
 import { detailProducts } from "@/lib/productDetailModel";
 import { readOrderItemOptionChoices } from "@/lib/orderItemOptionChoices";
+import { normalizeSizeLabel } from "@/lib/sizeNormalize";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -72,6 +73,22 @@ async function orderGroupsOfBroadcast(sb: Db, bc: string): Promise<AcceptOrderGr
 const uniq = (list: unknown[]) => [...new Set(list.map(text).filter((v) => v && v !== "없음"))];
 
 /** 접수 상품 고르기 목록 — 채팅 상품 선택(/상품)과 같은 방송 상품, 옵션은 상품 행에서 읽기만 */
+const LETTER_SIZES = new Set(["XS", "S", "M", "L", "XL", "2XL", "3XL"]);
+function specChipSizes(row: Record<string, unknown>): string[] {
+  let note: unknown = row.product_note;
+  if (typeof note === "string") { try { note = JSON.parse(note); } catch { note = null; } }
+  const chips = note && typeof note === "object" && Array.isArray((note as { spec_chips?: unknown }).spec_chips) ? (note as { spec_chips: unknown[] }).spec_chips : [];
+  const out: string[] = [];
+  for (const chip of chips) for (const part of String(chip ?? "").split(/[,/·\s]+/)) {
+    const t = part.trim();
+    if (!t) continue;
+    const n = normalizeSizeLabel(t);
+    if (LETTER_SIZES.has(n)) out.push(n);
+    else if (/^\d{2,3}$/.test(t)) out.push(t);
+    else return []; // 사이즈가 아닌 글이 섞인 칩(「블랙 S~M품절」 등)이면 안 씀
+  }
+  return out.length >= 2 ? uniq(out) : [];
+}
 async function acceptCatalog(sb: Db, bc: string) {
   const cands = await loadChatCommandProducts(sb, bc);
   const ids = [...new Set(cands.map((c) => c.productId))];
@@ -91,6 +108,8 @@ async function acceptCatalog(sb: Db, bc: string) {
       const ch = readOrderItemOptionChoices(row as { product_note?: unknown });
       if (ch) { colors = uniq(ch.rows.map((r) => r.color)); sizes = uniq(ch.rows.map((r) => r.size)); }
     }
+    // [2026-12-17 사장님 「한눈에 정보에 사이즈 표기 적어 둘 거」] 등록 사이즈가 없으면 한눈에 정보 칩 중 사이즈처럼 생긴 것(XS~3XL·숫자)을 고르기 버튼으로
+    if (row && !sizes.length) sizes = specChipSizes(row);
     return { productId: c.productId, detailName: c.detailName, name: text(c.texts[0]) || c.detailName, texts: c.texts, imageUrl: c.imageUrl || "", soldOut: c.soldOut, colors, sizes };
   });
 }
