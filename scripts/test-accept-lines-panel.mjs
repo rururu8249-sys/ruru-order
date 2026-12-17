@@ -50,6 +50,13 @@ await click("고치기"); await click("삭제");
 assert.deepEqual(saved, { mid: 1, lines: [] });
 await act(async () => tree.unmount());
 
+// ④-2 채팅 글에서 상품을 못 읽고 방금 접수한 상품도 없으면 — 방송 상품 목록이 바로 보임
+await mount(item({ body: "저요 하나 주세요" }), { editMid: 1 });
+assert.ok(text().includes("방송 상품 2개") && text().includes("MC-319 블랙") && text().includes("BB-58 베이지"), "검색 안 해도 목록");
+await act(async () => { await tree.root.findAll((n) => n.type === "button" && flat(n.children.map((c) => typeof c === "string" ? c : c.props?.children)).includes("BB-58 베이지"))[0].props.onClick({ stopPropagation() {} }); });
+assert.ok(text().includes("다른 상품"), "눌러서 고름");
+await act(async () => tree.unmount());
+
 // ⑤ 여러 개 — 「네이비 엑라1. 흰색 엑라 1」: 상품은 방금 접수한 상품, 색상 두 칸이 미리 눌림 → 넣기 한 번에 두 줄
 const ami = { productId: "900", detailName: "", name: "아미 롱슬리브", texts: ["아미 롱슬리브"], imageUrl: "", soldOut: false, colors: ["블랙", "화이트", "네이비"], sizes: ["XS", "S", "M", "L", "XL"] };
 const prev = item({ mid: 5, nickname: "@hp_gray", body: "XS 화이트 한개주세요", lines: [{ productId: "900", name: "아미 롱슬리브", color: "화이트", size: "XS", qty: 1 }] });

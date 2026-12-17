@@ -90,8 +90,9 @@ function AcceptLinesBox({ items, compare, catalog, recent, editMid, onSave, belo
   const results = useMemo(() => {
     const key = normalizeProductSearchText(q);
     if (picked) return [];
-    if (!key) return recent.slice(0, 6);
-    return catalog.filter((c) => c.texts.some((t) => productSearchMatches(t, q) || normalizeProductSearchText(t).includes(key))).slice(0, 8);
+    // 검색 안 해도 방송 상품 목록이 바로 보이게 — 방금 접수한 상품이 맨 위, 그다음 방송 상품 전부(품절은 맨 아래)
+    if (!key) { const rest = catalog.filter((c) => !recent.includes(c)); return [...recent, ...rest.filter((c) => !c.soldOut), ...rest.filter((c) => c.soldOut)].slice(0, 200); }
+    return catalog.filter((c) => c.texts.some((t) => productSearchMatches(t, q) || normalizeProductSearchText(t).includes(key))).slice(0, 40);
   }, [q, picked, catalog, recent]);
 
   const cols = picked && picked.colors.length ? picked.colors : [""];
@@ -164,12 +165,12 @@ function AcceptLinesBox({ items, compare, catalog, recent, editMid, onSave, belo
             <>
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="상품번호·이름으로 찾기 (예: 319)" aria-label="접수 상품 찾기"
                 style={{ height: 40, borderRadius: 8, border: "1px solid #3A3A3A", background: "#161616", color: "#FFF", padding: "0 12px", fontSize: 16, fontFamily: "inherit" }} />
-              {!q.trim() && results.length ? <div style={{ fontSize: 12, color: "#999" }}>방금 접수한 상품</div> : null}
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+              {!q.trim() && results.length ? <div style={{ fontSize: 12, color: "#999" }}>방송 상품 {results.length}개 · 눌러서 고르세요{recent.length ? " (방금 접수한 상품이 맨 위)" : ""}</div> : null}
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, maxHeight: 300, overflowY: "auto" }}>
                 {results.map((c) => (
                   <button key={`${c.productId}|${c.detailName}`} type="button" onClick={() => pick(c, target?.body || "")}
                     style={{ display: "flex", alignItems: "center", gap: 8, minHeight: 52, padding: "4px 8px", borderRadius: 8, border: "1px solid #333", background: "#1F1F1F", color: "#FFF", fontSize: 13, fontWeight: 600, fontFamily: "inherit", textAlign: "left", cursor: "pointer", minWidth: 0 }}>
-                    {c.imageUrl ? <img src={c.imageUrl} alt="" style={{ width: 44, height: 44, objectFit: "cover", flexShrink: 0 }} /> : null}
+                    {c.imageUrl ? <img src={c.imageUrl} alt="" loading="lazy" style={{ width: 44, height: 44, objectFit: "cover", flexShrink: 0 }} /> : null}
                     <span style={{ minWidth: 0, wordBreak: "break-word" }}>{c.name}{c.soldOut ? " (품절)" : ""}</span>
                   </button>
                 ))}
