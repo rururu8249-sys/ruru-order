@@ -1,3 +1,4 @@
+import { normalizeSizeLabel } from "@/lib/sizeNormalize";
 // lib/liveAccepts.ts
 // [2026-12-08 사장님 06:43 「채팅에 주문 같은 글 누르면 방송접수자 목록에 — 나중에 주문서 들어오면 맞춰보게」]
 //   방송 접수 목록 = 방송마다 settings 한 줄(live_accepts_v1:<방송id>)에 «채팅 글 번호» 목록만 둔다.
@@ -124,7 +125,10 @@ const optKey = (v: unknown) => { const t = String(v ?? "").replace(/[\s\-_./]/g,
 const sizeKeys = (v: unknown): string[] => {
   const raw = String(v ?? "");
   const m = raw.match(/^([^()（）]+)[(（]([^()（）]+)[)）]\s*$/u);
-  const out = (m ? [raw, m[1], m[2]] : [raw]).map(optKey).filter(Boolean);
+  const base = m ? [raw, m[1], m[2]] : [raw];
+  // 손님이 「엑라 1」「엑스라지」처럼 적은 사이즈도 XL 과 같은 사이즈로(끝의 수량 숫자 한 자리는 떼고 한 번 더 봄)
+  const more = base.flatMap((v) => [normalizeSizeLabel(v), normalizeSizeLabel(v.replace(/\s*\d\s*(개)?\s*$/u, ""))]);
+  const out = [...base, ...more].map(optKey).filter(Boolean);
   return [...new Set(out)];
 };
 const nameKey = (v: unknown) => String(v ?? "").replace(/\([^)]*\)/g, "").replace(/[\s\-_./]/g, "").toLowerCase();

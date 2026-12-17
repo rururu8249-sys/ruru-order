@@ -56,6 +56,8 @@ console.log("name match OK");
   assert.equal(c.lines[0].state, "ok", "66 ↔ M(66)");
   c = compareAcceptLines([L("BB-58 베이지", "L")], [og([R("BB-58 베이지", "", "M(66)")])]);
   assert.equal(c.lines[0].state, "missing", "L ↔ M(66) 다름");
+  c = compareAcceptLines([L("아미 롱슬리브", "XL")], [og([R("아미 롱슬리브", "네이비", "엑라 1")])]);
+  assert.equal(c.lines[0].state, "ok", "XL ↔ 손님이 적은 「엑라 1」");
   assert.deepEqual(guessAcceptColors("저 네이비 엑라1. 흰색 엑라 1 주세요", ["블랙", "화이트", "네이비"]), ["네이비", "화이트"]);
   assert.deepEqual(guessAcceptColors("사장님 저 검정XS 1개 주세요", ["블랙", "화이트", "네이비"]), ["블랙"]);
   assert.deepEqual(guessAcceptColors("예뻐요", ["블랙", "화이트"]), []);

@@ -37,12 +37,12 @@ const same = { level: "same", how: "account", nickname: "호호호" };
 await mount(item({ lines: saved.lines, match: { ...same, orders: [order([{ name: "MC-319 블랙", color: "", size: "XL", qty: 1, canceled: false }])] } }));
 assert.ok(text().includes("할 일이 없어요"), "다 맞으면 할 일에서 빠짐");
 await click("전체");
-assert.ok(text().includes("✓ 주문서에 있음") && !text().includes("접수 안 한 상품"));
+assert.ok(text().includes("✓ 주문서에 있음") && !text().includes("주문서에만 있음"));
 await act(async () => tree.unmount());
 await mount(item({ lines: saved.lines, match: { ...same, orders: [order([{ name: "MC-319 블랙", color: "", size: "L", qty: 1, canceled: false }, { name: "BB-58 베이지", color: "", size: "M", qty: 1, canceled: false }])] } }));
 const t = text();
 assert.ok(t.includes("주문서에 없음"), "접수한 XL 이 주문서에 없음");
-assert.ok(t.includes("접수 안 한 상품이 주문서에 있어요") && t.includes("BB-58 베이지"), "주문서에만 있는 상품 표시");
+assert.ok(t.includes("주문서에만 있음") && t.includes("BB-58 베이지"), "주문서에만 있는 상품 표시");
 assert.ok(t.includes("상품 다름"), "상품 다름 칩");
 
 // ④ 고치기 → 삭제 = 빈 줄로 저장
@@ -69,6 +69,6 @@ const g2 = item({ mid: 8, nickname: "@hp_gray", body: "저 검정XS 1개 주세�
 await act(async () => { tree = Renderer.create(React.createElement(Panel, { items: [g1, g2], error: "", busyIds: new Set(), onRemove() {}, onClose() {}, onReload() {}, catalog: [ami], onSaveLines: async () => {} })); });
 await click("전체");
 assert.ok(text().includes("방송 접수 1명") && text().includes("접수 글 2개"), "한 칸으로 묶임");
-assert.ok(!text().includes("접수 안 한 상품") && !text().includes("주문서에 없음"), "합쳐서 비교");
+assert.ok(!text().includes("주문서에만 있음") && !text().includes("주문서에 없음"), "합쳐서 비교");
 await act(async () => tree.unmount());
 console.log("test-accept-lines-panel OK");

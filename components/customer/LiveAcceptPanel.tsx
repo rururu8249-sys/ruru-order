@@ -142,12 +142,14 @@ function AcceptLinesBox({ items, compare, catalog, recent, editMid, onSave }: {
           </div>
         );
       })}
-      {compare && compare.extra.length ? (
-        <div style={{ marginTop: 6, padding: "8px 10px", borderRadius: 8, background: "#33290F", border: "1px solid #7A5D16", fontSize: 13, lineHeight: 1.5 }}>
-          <div style={{ fontWeight: 700, color: "#FFD66B" }}>접수 안 한 상품이 주문서에 있어요</div>
-          {compare.extra.map((r, i) => <div key={i} style={{ color: "#EEE" }}>{r.name}{optText(r) ? ` · ${optText(r)}` : ""} · {r.qty}개</div>)}
+      {/* 주문서에만 있는 상품 — 접수 상품에 안 적었을 뿐일 수 있으니 한 번에 넣을 수 있게(손님이 접수 없이 담은 것인지는 채팅 글을 보고 사장님이 판단) */}
+      {compare ? compare.extra.map((r, i) => (
+        <div key={`x${i}`} style={{ display: "flex", alignItems: "center", gap: 8, marginTop: 6, fontSize: 14 }}>
+          <span style={{ minWidth: 0, flex: 1, wordBreak: "break-word", color: "#FFD66B" }}><b>{r.name}</b>{optText(r) ? ` · ${optText(r)}` : ""} · {r.qty}개</span>
+          <span style={{ flexShrink: 0, fontSize: 13, fontWeight: 700, color: "#FFD66B" }}>주문서에만 있음</span>
+          {target ? <button type="button" disabled={saving} onClick={() => void saveMid(target.mid, [...(target.lines || []), { productId: "", name: r.name, color: r.color, size: r.size, qty: r.qty }])} style={{ ...miniBtn(), height: 32, flexShrink: 0 }}>접수에 넣기</button> : null}
         </div>
-      ) : null}
+      )) : null}
       {open ? (
         <div style={{ marginTop: 8, padding: 10, borderRadius: 8, background: "rgba(0,0,0,0.3)", display: "flex", flexDirection: "column", gap: 8 }}>
           {picked ? (
@@ -323,8 +325,8 @@ export default function LiveAcceptPanel({ items, error, busyIds, onRemove, onClo
                       <div style={{ color: "#DDD" }}>
                         <b style={{ color: "#FFF" }}>{o.nickname || "-"}</b>{o.name ? ` · ${o.name}` : ""} · {kstTime(o.createdAt)} 주문서{o.canceled ? " · 취소됨" : o.status ? ` · ${o.status}` : ""}
                       </div>
-                      {o.items.slice(0, 4).map((line, i) => <div key={i} style={{ color: "#CCC" }}>{line}</div>)}
-                      {o.items.length > 4 ? <div style={{ color: "#999" }}>외 {o.items.length - 4}개</div> : null}
+                      {cmp ? null : o.items.slice(0, 4).map((line, i) => <div key={i} style={{ color: "#CCC" }}>{line}</div>)}
+                      {!cmp && o.items.length > 4 ? <div style={{ color: "#999" }}>외 {o.items.length - 4}개</div> : null}
                     </div>
                   ))}
                 </div>
