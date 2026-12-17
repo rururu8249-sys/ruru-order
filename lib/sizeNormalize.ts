@@ -94,9 +94,20 @@ function numberSize(raw: string): string | undefined {
 }
 
 /** 칸 전체가 사이즈 한 개일 때: 알아들으면 통일된 글자, 아니면 적은 그대로(앞뒤 공백만 뗌). */
-export function normalizeSizeLabel(raw: string): string {
-  const trimmed = String(raw ?? "").trim();
+export function normalizeSizeLabel(raw: string, color?: string): string {
+  let trimmed = String(raw ?? "").trim();
   if (!trimmed) return trimmed;
+  // [2026-12-17 사장님 「베이지 미듐」] 사이즈 칸에 색상까지 같이 적은 것 — 고른 색상과 같은 낱말은 뗀다
+  const ck = String(color ?? "").replace(/\s/g, "").toLowerCase();
+  if (ck && ck !== "없음") {
+    const kept = trimmed.split(/[\s,/]+/).filter((w) => w && w.replace(/\s/g, "").toLowerCase() !== ck);
+    if (kept.length && kept.join(" ") !== trimmed) trimmed = kept.join(" ");
+    // 붙여 쓴 「베이지미듐」「미듐베이지」
+    const glued = trimmed.replace(/\s/g, "");
+    const low = glued.toLowerCase();
+    const rest = low.startsWith(ck) ? glued.slice(ck.length) : low.endsWith(ck) ? glued.slice(0, glued.length - ck.length) : "";
+    if (rest && (lookupInText(rest) || numberSize(rest))) trimmed = rest;
+  }
   const hit = lookup(trimmed);
   if (hit) return hit;
   const num = numberSize(trimmed);
@@ -115,6 +126,19 @@ export function normalizeSizeLabel(raw: string): string {
   if (m) {
     const head = lookup(m[1]);
     if (head) return `${head}${m[2]}`;
+  }
+  // 「베이지 미듐」「블랙 엑스 라지」 — 낱말 여러 개 중 사이즈 낱말만 바꾼다(다른 낱말은 그대로)
+  const words = trimmed.split(/\s+/);
+  if (words.length >= 2) {
+    const out: string[] = [];
+    let changed = false;
+    for (let i = 0; i < words.length; i += 1) {
+      const two = i + 1 < words.length && !lookup(words[i]) ? lookup(words[i] + words[i + 1]) : undefined;
+      if (two) { out.push(two); i += 1; changed = true; continue; }
+      const one = lookupInText(words[i]) ?? numberSize(words[i]);
+      if (one) { out.push(one); changed = true; } else out.push(words[i]);
+    }
+    if (changed) return out.join(" ");
   }
   return trimmed;
 }

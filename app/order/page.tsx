@@ -5461,7 +5461,7 @@ export default function OrderPage() {
         // 색상은 세부상품명과 섞지 않아 고객·송장 화면에서 정확한 색상만 보이게 한다.
         // [2026-12-16] 손님이 «직접 적은» 사이즈·한 줄 주문 내용만 XS·S·M·L·XL·2XL 로 통일(고르는 칸은 그대로)
         color: brandGroup ? (registeredOptionColor.trim() || "없음") : (colorMode === "input" && getCustomInputLabel(product) ? normalizeSizesInText(registeredOptionStorageColor) : registeredOptionStorageColor),
-        size: sizeMode === "input" ? normalizeSizeLabel(registeredOptionSize) : registeredOptionSize,
+        size: sizeMode === "input" ? normalizeSizeLabel(registeredOptionSize, registeredOptionColor) : registeredOptionSize,
         qty: registeredOptionQty,
         ...(requiresCustomerDetail
           ? { displayName: customerDetailDisplayName }
@@ -6904,7 +6904,7 @@ export default function OrderPage() {
 
     // [2026-12-16] 직접 입력 상품의 사이즈도 XS·S·M·L·XL·2XL 로 통일(숫자 사이즈는 그대로)
     if (!targetItem.product_id && String(targetItem.size || "").trim()) {
-      const unified = normalizeSizeLabel(String(targetItem.size));
+      const unified = normalizeSizeLabel(String(targetItem.size), String(targetItem.color || ""));
       if (unified !== targetItem.size) updateItem(directInputTargetIndex, "size", unified);
     }
 
