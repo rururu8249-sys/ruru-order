@@ -28,6 +28,17 @@ assert.deepEqual(issueTargetItemIds(items, { targetText: '폴로 셔츠(L)×2, �
 assert.deepEqual(issueTargetItemIds(items, { targetText: '없는 상품×1' }), []);
 assert.deepEqual(issueTargetItemIds(items, {}), []);
 
+// [2026-12-18] 송장 출력 판정 — 전부 환불이면 빼고, 일부면 그 줄만 빼고, 못 찾으면 그대로(안내)
+const { refundShipState } = lib;
+const one = [{ id: '9', productId: '5', productName: '뉴발란스9060', color: '아이초코', size: '235', qty: 1 }];
+assert.deepEqual(refundShipState({ items: one, returnStatus: '환불', returnReason: '[환불] 대상: 뉴발란스9060(아이초코/235)×1' }), { state: 'all', keepItemIds: [] });
+assert.deepEqual(refundShipState({ items, returnStatus: '반품(환불)', returnReason: '[반품(환불)] 대상: 꼼데 쭈리바지(그레이/M)×1' }), { state: 'partial', keepItemIds: ['2', '3'] });
+assert.equal(refundShipState({ items, returnStatus: '환불', returnReason: '[환불] 대상: 없는 상품×1' }).state, 'unknown');
+assert.equal(refundShipState({ items, returnStatus: '환불', returnReason: '[환불] 대상: 없는 상품×1' }).keepItemIds.length, 3);
+assert.equal(refundShipState({ items: one, returnStatus: '교환', returnReason: '[교환] 대상: 뉴발란스9060(아이초코/235)×1' }).state, 'none');
+assert.equal(refundShipState({ items: one, returnStatus: '출고' }).state, 'none');
+assert.equal(refundShipState({ items: one }).state, 'none');
+
 // ── clear-record 라우트 시뮬 ──
 const tasks = new Map([
   ['t1', { id: 't1', created_at: '2026-10-20T10:00:00Z', status: 'deleted', body: '주문번호: RURU-A\n대상상품: 꼼데', source: 'order_return_flow', task_type: 'refund' }],

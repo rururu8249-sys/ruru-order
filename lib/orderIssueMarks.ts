@@ -60,3 +60,24 @@ export function targetTextFromReturnReason(reason: unknown): string {
   const m = text.match(/대상:\s*([^\n]*)/);
   return m ? clean(m[1]) : "";
 }
+
+/**
+ * [2026-12-18 사장님 「환불건 살려뒀는데 송장이 그대로 나와 택배 2개 보낼 뻔」] 송장 출력용 판정 — 표시·출력 대상만(주문·돈 무접촉).
+ *   all     = 주문서 상품이 전부 환불·반품 대상 → 송장에서 뺀다
+ *   partial = 일부만 환불·반품 → 송장은 뽑되 그 상품 줄은 상품명에서 뺀다(keepItemIds)
+ *   unknown = 환불·반품 이슈인데 어느 상품인지 못 찾음 → 그대로 뽑고 «확인하세요» 안내
+ *   none    = 환불·반품 이슈 아님(교환·출고·기타 포함)
+ * 어느 줄인지는 주문서 목록 취소선과 같은 규칙(issueTargetItemIds).
+ */
+export type RefundShipState = "none" | "partial" | "all" | "unknown";
+export function refundShipState(order: { items?: readonly MarkItem[] | null; returnStatus?: unknown; returnReason?: unknown }): { state: RefundShipState; keepItemIds: string[] } {
+  const items = (order.items || []).map((it) => ({ ...it, id: clean(it.id) }));
+  const all = items.map((it) => it.id);
+  const status = clean(order.returnStatus);
+  if (!status || !isStrikeKind(issueMarkKind({ returnStatus: status }))) return { state: "none", keepItemIds: all };
+  if (items.length === 0) return { state: "unknown", keepItemIds: all };
+  const struck = new Set(issueTargetItemIds(items, { targetText: targetTextFromReturnReason(order.returnReason) }));
+  if (struck.size === 0) return { state: "unknown", keepItemIds: all };
+  const keep = all.filter((id) => !struck.has(id));
+  return keep.length === 0 ? { state: "all", keepItemIds: [] } : { state: "partial", keepItemIds: keep };
+}

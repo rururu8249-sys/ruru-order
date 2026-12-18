@@ -29,7 +29,7 @@ import { pulledAwayTargets } from "./liveOrderPickPull";
 import { ChatLogMatchBadge, useChatLogMatch } from "./ChatLogMatchBadge";
 import { AcceptMatchBadge, useAcceptMatch } from "./AcceptMatchBadge";
 import { fetchOrderMemoTexts } from "./OrderItemMemos";
-import { issueMarkKind, issueTargetItemIds, isStrikeKind, targetTextFromReturnReason } from "@/lib/orderIssueMarks";
+import { issueMarkKind, issueTargetItemIds, isStrikeKind, targetTextFromReturnReason, refundShipState } from "@/lib/orderIssueMarks";
 
 // 총금액 표시 전용: 포인트 사용 주문은 실결제금액(상품금액 + 택배비 - 사용포인트)으로 표시한다.
 // - 단일상품: final_amount에 포인트가 이미 반영돼 기존 값과 동일(변화 없음)
@@ -1004,6 +1004,8 @@ export default function LiveOrderTable({
   // [㉕-C] 송장 «새로 출력» 대상 — 결제완료 중 아직 송장 안 뽑았고 출고완료도 아닌 것.
   const newInvoiceExportOrders = paidOnlyExportOrders.filter((o) => !hasInvoicePrinted(o) && !isShippedComplete(o));
   const alreadyPrintedPaidCount = paidOnlyExportOrders.filter((o) => hasInvoicePrinted(o)).length;
+  // 송장 확인창 안내용 — 상품이 전부 환불·반품 대상인 결제완료 주문서(runExport 가 실제로 뺌)
+  const refundSkipInvoice = paidOnlyExportOrders.filter((o) => o.excludeFromShipping !== true && refundShipState(o as any).state === "all");
 
   const allVisibleSelected = visibleOrders.length > 0 && visibleOrders.every((o) => selectedOrderIds.has(String(o.id)));
   const toggleSelectAll = () => {
@@ -1181,8 +1183,21 @@ export default function LiveOrderTable({
     .join(' · ') + (filters.scope === 'shop' ? ' · 쇼핑몰 주문' : filters.scope === 'broadcast' ? ' · 방송 주문' : '');
 
   const runExport = async (kind: "rozen" | "picking", selected: LiveOrder[], label: string, exportMode:'new'|'paid'|'selected'|'all'='paid') => {
-    const eligible=kind==='rozen'?selected.filter(o=>o.excludeFromShipping!==true):selected;
-    if(!eligible.length){showAdminToast('내보낼 주문이 없습니다.','warning');return;}
+    // [2026-12-18 사장님 「환불건 살려뒀는데 송장이 그대로 나옴」] 송장: 전부 환불·반품인 주문서는 빼고, 일부만이면 그 상품 줄만 상품명에서 뺌(주문·돈 무접촉)
+    const refundSkipped:LiveOrder[]=[];const refundUnknown:LiveOrder[]=[];let refundPartial=0;
+    const eligible=kind==='rozen'?selected.filter(o=>o.excludeFromShipping!==true).flatMap(o=>{
+      const r=refundShipState(o as any);
+      if(r.state==='all'){refundSkipped.push(o);return [];}
+      if(r.state==='unknown')refundUnknown.push(o);
+      if(r.state==='partial'){refundPartial+=1;const keep=new Set(r.keepItemIds);return [{...o,items:o.items.filter(it=>keep.has(String(it.id)))}];}
+      return [o];
+    }):selected;
+    const refundNote=()=>{
+      const names=(list:LiveOrder[])=>list.slice(0,5).map(o=>String(o.nickname||o.name||o.orderNo||'')).join(', ')+(list.length>5?` 외 ${list.length-5}건`:'');
+      const lines=[refundSkipped.length?`환불 등록된 주문 ${refundSkipped.length}건은 송장에서 뺐어요 · ${names(refundSkipped)}`:'',refundPartial?`일부 환불 ${refundPartial}건은 환불 상품만 빼고 뽑았어요`:'',refundUnknown.length?`환불 이슈가 있는데 어느 상품인지 못 찾은 주문 ${refundUnknown.length}건은 그대로 뽑았어요 — 확인하세요 · ${names(refundUnknown)}`:''].filter(Boolean);
+      if(lines.length)showAdminToast(lines.join('\n'),'warning');
+    };
+    if(!eligible.length){if(refundSkipped.length)refundNote();else showAdminToast('내보낼 주문이 없습니다.','warning');return;}
     setExporting(kind);
     try {
       if(kind==='rozen'){
@@ -1205,6 +1220,7 @@ export default function LiveOrderTable({
           for(let i=0;i<ids.length;i+=500){const {error}=await supabase.from('orders').update({invoice_printed_at:now}).is('invoice_printed_at',null).in('id',ids.slice(i,i+500));if(error)throw Error(error.message);}
           if(ids.length)void onRefresh?.();
         }catch(e){showAdminToast('송장은 생성됐지만 주문별 최초 출력 표시 저장에 실패했어요.','warning');}
+        refundNote();
       }else{
         await exportLiveOrdersForPicking(eligible,{filterLabel:label});
       }
@@ -1252,6 +1268,9 @@ export default function LiveOrderTable({
           <div style={{ fontSize: "13px", color: "var(--color-ink-soft)", marginBottom: "20px", lineHeight: 1.8 }}>
             <div>선택한 범위: <b>{invoiceScopeMeta.label}</b> · {invoiceCandidates.length.toLocaleString("ko-KR")}건</div>
             <div style={{ fontSize: "14px" }}>돈 받은 것(결제완료): <b style={{ color: "var(--color-ok-tx)", fontSize: "16px" }}>{paidOnlyExportOrders.length.toLocaleString("ko-KR")}건</b></div>
+            {exportConfirm === "rozen" && refundSkipInvoice.length > 0 ? (
+              <div style={{ fontSize: "13px", color: "var(--color-danger-tx)", fontWeight: 700 }}>환불 등록된 주문 {refundSkipInvoice.length.toLocaleString("ko-KR")}건은 빼고 출력해요 · {refundSkipInvoice.slice(0, 5).map((o) => String(o.nickname || o.name || "")).join(", ")}{refundSkipInvoice.length > 5 ? " 외" : ""}</div>
+            ) : null}
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
             {/* [㉕-C] 송장 출력만: 맨 위 기본 = 아직 안 뽑은 결제완료. 그 아래 테두리 = 이미 뽑은 것까지 모두 다시. */}
