@@ -20,7 +20,7 @@ import { useLiveOrderShipped } from "./useLiveOrderShipped";
 import { buildCustomerOrderCopyText, buildManyCustomerOrderCopyText, buildManyOrderItemsCopyText, buildOrderItemsCopyText, buildPaymentRequestNote, buildPaymentRequestKakao, paymentRequestToast } from "./liveOrderCustomerCopy";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { useAdminMemoPins } from "./useAdminMemoPins";
-import AdminMemoPin from "./AdminMemoPin";
+import AdminMemoPin, { SupplierMemoPin } from "./AdminMemoPin";
 import { isAutoTestRow } from "@/lib/autoTestOrder";
 import { pickingProgress, isPickingComplete, pickingScope } from "@/lib/orderPicking";
 import ProductPagination from "./ProductPagination";
@@ -1800,7 +1800,7 @@ export default function LiveOrderTable({
                           <span className="ml-auto shrink-0 text-[12px] text-ink-mute tabular-nums">{when}</span>
                         </div>
                         <div className="mt-1 flex items-start gap-2">
-                          <div className="min-w-0 flex-1 text-[14px] leading-snug text-ink [&_*]:!whitespace-normal line-clamp-2">{renderOrderSummary(order,true)}</div>
+                          <div className="min-w-0 flex-1"><div className="text-[14px] leading-snug text-ink [&_*]:!whitespace-normal line-clamp-2">{renderOrderSummary(order,true)}</div><SupplierMemoPin memos={memosOf(order)} /></div>
                           <div className="shrink-0 text-right">
                             <div className="text-[16px] font-bold text-ink tabular-nums">{money(displayPayableAmount(order))}</div>
                             <div className="text-[12px] text-ink-mute">{getTotalQty(order)}개 · 택배비 {money(Number(order.shippingFee || 0))}</div>
@@ -1902,6 +1902,7 @@ export default function LiveOrderTable({
                         <div className="min-w-0">
                           <OrderItemLines order={order} />
                         </div>
+                        <SupplierMemoPin memos={memosOf(order)} />
                       </div>
                       {/* 금액 */}
                       <div className="px-2 py-2 text-right text-[14px] font-bold text-ink tabular-nums">
