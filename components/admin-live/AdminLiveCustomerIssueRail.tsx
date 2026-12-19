@@ -8,7 +8,9 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { showAdminConfirm } from "@/lib/adminConfirm";
 import { showAdminToast } from "@/lib/adminToast";
 import IssueTracks from "./IssueTracks";
-import { ISSUE_STEP_LABEL, vendorReturnPending, issueVendorReturn, isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, type IssueStep } from "@/lib/issueActions";
+import IssueChecklist from "./IssueChecklist";
+import { issueChecklist, issueStillOpen, checklistLeft, toggleIssueCheck, type CheckKey, type CheckItem } from "@/lib/issueChecklist";
+import { ISSUE_STEP_LABEL, issueVendorReturn, isRefundKindTask, issueNextStep, issueTransferText, markIssueLedgerStep, resolveIssueWithLedger, type IssueStep } from "@/lib/issueActions";
 import { splitIssueBody } from "@/lib/issueBodyMeta";
 import { patchIssueTask, isImportantPriority, issuePhotoList, type IssueExtraItem } from "@/lib/issueTaskPatch";
 import { IssuePhotoStrip } from "./IssuePhotoAttach";
@@ -74,7 +76,7 @@ type Props = {
 };
 
 // [2026-09-23] 「지운 건」 탭 추가 — hide 는 DB 삭제가 아니라 status='deleted' 라 되살릴 수 있다.
-type IssueTab = "open" | "all" | "resolved" | "deleted" | "vendor";
+type IssueTab = "open" | "all" | "resolved" | "deleted" | "vendor" | "money";
 // [2026-12-03] 진행 중 이슈 경과일 — 실제 해결까지 중앙값 3~5일(운영 DB 실측) → 7일 넘으면 빨간 글자
 const ISSUE_LATE_DAYS = 7;
 function issueElapsedDays(createdAt: unknown, now: number = Date.now()): number | null {
@@ -314,7 +316,7 @@ export function IssueCard({
   repIssueDate = "",
   amount = null,
   onPull,
-  onStep, onToggleImportant,
+  onStep, onToggleImportant, checklist = [], onCheck,
 }: {
   task: AdminIssueTask;
   index: number;
@@ -328,6 +330,9 @@ export function IssueCard({
   onPull?: (task: AdminIssueTask) => void;
   /** [2026-12-03 4단계] 진행 단계 버튼 — 회수 신청함 / 도착(그날 날짜 자동 기록, 금액 무접촉) */
   onStep?: (task: AdminIssueTask, ledgerId: string, step: IssueStep) => void | Promise<void>;
+  /** [2026-12-19] 체크칸 한 줄(회수 신청·도착·업체 반납·돈) — 있으면 해결완료 버튼 대신 이것 */
+  checklist?: CheckItem[];
+  onCheck?: (task: AdminIssueTask, key: CheckKey) => void | Promise<void>;
   /** [2026-12-14] ☆/★ 중요 표시 켜고 끄기(priority high ↔ normal) */
   onToggleImportant?: (task: AdminIssueTask) => void | Promise<void>;
   onResolve: (task: AdminIssueTask) => void | Promise<void>;
@@ -577,7 +582,16 @@ export function IssueCard({
             </div>
           ) : null}
           {/* [12-16 사장님 「한눈에·중복 없이」] 처리 = 물건 줄 / 돈 줄 — 지금 할 일은 주황 버튼 하나 */}
-          {chips.length > 0 || nextStep || vendor.needed ? (
+          {checklist.length > 0 && !deleted ? (
+            <div className="mt-1.5">
+              <IssueChecklist items={checklist} busy={busy}
+                onCheck={(key) => { void onCheck?.(task, key); }}
+                onBlocked={() => onProcess(task)}
+                accountText={(() => { const m = checklist.find((c) => c.key === "money"); if (!m || m.done || m.blocked || !ledgerInfo?.account_number || clean(ledgerInfo?.method) !== "계좌이체") return ""; return [bankDisplayName(clean(ledgerInfo.bank)), clean(ledgerInfo.account_number), clean(ledgerInfo.account_holder)].filter(Boolean).join(" "); })()}
+                transferText={transferText || undefined}
+                onCopy={async () => { if (!transferText) return; try { await navigator.clipboard.writeText(transferText); showAdminToast(`이체정보·내용 복사했어요\n${transferText}`, "success"); } catch { showAdminToast("복사 실패:\n" + transferText, "warning"); } }} />
+            </div>
+          ) : chips.length > 0 || nextStep || vendor.needed ? (
             <div className="mt-1 text-[13px]" title={String(ledgerLine).replace(/📦\s?/gu, "")}>
               <IssueTracks chips={chips} nextStep={nextStep && onStep && ledgerInfo?.id ? nextStep : null} busy={busy}
                 onStep={() => { if (nextStep && onStep && ledgerInfo?.id) void onStep(task, String(ledgerInfo.id), nextStep); }}
@@ -663,7 +677,7 @@ export function IssueCard({
                 주문 옮기기
               </button>
             ) : onPull ? <span className="hidden w-[76px] shrink-0 xl:block" aria-hidden /> : null}
-            {done ? (
+            {checklist.length > 0 && checklistLeft(checklist).length > 0 ? null : done ? (
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onUnresolve?.(task); }}
@@ -705,7 +719,7 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   const [typeFilter, setTypeFilter] = useState("");   // "" = 전체
   // [2026-12-03 고객이슈 재설계 3단계] 정렬 — 진행 중은 오래된 순(묵은 것부터), 완료·삭제함은 최근 순이 기본(Zendesk 방식)
   const [sortMode, setSortMode] = useState<"" | "oldest" | "newest">("");
-  const effectiveSort: "oldest" | "newest" = sortMode || (activeTab === "open" || activeTab === "vendor" ? "oldest" : "newest");
+  const effectiveSort: "oldest" | "newest" = sortMode || (activeTab === "open" || activeTab === "vendor" || activeTab === "money" ? "oldest" : "newest");
   useEffect(() => {
     if (!undoTarget) return;
     const timer = window.setTimeout(() => setUndoTarget(null), 5000);
@@ -773,19 +787,25 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
   const deletedTasks = useMemo(() => tasks.filter(isDeleted), [tasks]);
 
   // [12-16 사장님 「환불·교환 끝났어도 업체에 반납할 게 남은 건 따로」] 업체 반납 표시가 있는 이슈(반납 여부는 환불 기록에서 확인)
-  const vendorTasks = useMemo(() => liveTasks.filter((task) => isRefundKindTask(task) && issueVendorReturn(task).needed), [liveTasks]);
+  // [2026-12-19] 체크칸 계산용 — 진행 중 환불·교환 이슈 + 업체 반납 표시 이슈는 페이지와 상관없이 환불 기록을 같이 읽는다
+  const vendorTasks = useMemo(() => liveTasks.filter((task) => isRefundKindTask(task) && (!isResolved(task) || issueVendorReturn(task).needed)), [liveTasks]);
   const [vendorPendingIds, setVendorPendingIds] = useState<Set<string>>(new Set());
-  const openCount = useMemo(() => liveTasks.filter((task) => !isResolved(task)).length, [liveTasks]);
-  const resolvedCount = useMemo(() => liveTasks.filter(isResolved).length, [liveTasks]);
+  /** 해결됐지만 체크칸이 남은 이슈(예전에 해결완료 눌러 둔 업체 반납 등) → 진행 중에 남긴다 */
+  const [carryOpenIds, setCarryOpenIds] = useState<Set<string>>(new Set());
+  const [moneyLeftIds, setMoneyLeftIds] = useState<Set<string>>(new Set());
+  const isOpenTask = (task: AdminIssueTask) => !isResolved(task) || carryOpenIds.has(clean(task.id));
+  const openCount = useMemo(() => liveTasks.filter(isOpenTask).length, [liveTasks, carryOpenIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const resolvedCount = useMemo(() => liveTasks.filter((task) => !isOpenTask(task)).length, [liveTasks, carryOpenIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const tabTasks = useMemo(() => {
-    if (activeTab === "open") return liveTasks.filter((task) => !isResolved(task));
-    if (activeTab === "resolved") return liveTasks.filter(isResolved);
+    if (activeTab === "open") return liveTasks.filter(isOpenTask);
+    if (activeTab === "resolved") return liveTasks.filter((task) => !isOpenTask(task));
     if (activeTab === "deleted") return deletedTasks;
     if (activeTab === "vendor") return liveTasks.filter((task) => vendorPendingIds.has(clean(task.id)));
+    if (activeTab === "money") return liveTasks.filter((task) => moneyLeftIds.has(clean(task.id)));
 
     return liveTasks;
-  }, [activeTab, liveTasks, deletedTasks, vendorPendingIds]);
+  }, [activeTab, liveTasks, deletedTasks, vendorPendingIds, moneyLeftIds, carryOpenIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // [2026-11-26 VER3] 유형 칩 숫자 — 지금 상태 칸(해야 할 일·끝난 일·삭제함) 안에서 센다(검색 무관).
   const typeCounts = useMemo(() => {
@@ -894,10 +914,38 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
     }
     return out;
   }, [ledgerByOrder, deletedTaskIds]);
+  // [2026-12-19] 이슈마다 체크칸(대표 기록일 때만) — 목록 줄·「돈 보낼 것」「반납할 것」 칩·진행 중 판정이 같이 쓴다
+  const checklistOf = (t: AdminIssueTask): CheckItem[] => {
+    if (isDeleted(t)) return [];
+    const pr = primaryByOrder[extractBodyField(t, "주문번호:")];
+    return issueChecklist(t, pr, { representative: !!pr && clean(pr.admin_task_id) === clean(t.id) });
+  };
   useEffect(() => {
-    const next = new Set(vendorTasks.filter((t) => { const code = extractBodyField(t, "주문번호:"); const pr = primaryByOrder[code]; return !!pr && vendorReturnPending(t, pr); }).map((t) => clean(t.id)));
-    setVendorPendingIds((prev) => (prev.size === next.size && [...next].every((id) => prev.has(id)) ? prev : next));
+    const same = (a: Set<string>, b: Set<string>) => a.size === b.size && [...b].every((id) => a.has(id));
+    const vendorNext = new Set<string>(); const moneyNext = new Set<string>(); const carryNext = new Set<string>();
+    for (const t of vendorTasks) {
+      const items = checklistOf(t);
+      if (!issueStillOpen(t, items)) continue;
+      const left = checklistLeft(items);
+      if (isResolved(t)) carryNext.add(clean(t.id));
+      if (left.some((i) => i.key === "vendor")) vendorNext.add(clean(t.id));
+      if (left.some((i) => i.key === "money" || i.key === "cardRequested" || i.key === "cardDone")) moneyNext.add(clean(t.id));
+    }
+    setVendorPendingIds((prev) => (same(prev, vendorNext) ? prev : vendorNext));
+    setMoneyLeftIds((prev) => (same(prev, moneyNext) ? prev : moneyNext));
+    setCarryOpenIds((prev) => (same(prev, carryNext) ? prev : carryNext));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vendorTasks, primaryByOrder]);
+  const checkIssue = async (task: AdminIssueTask, key: CheckKey) => {
+    const pr = primaryByOrder[extractBodyField(task, "주문번호:")];
+    if (!pr) return;
+    setSaving(true);
+    try {
+      if (await toggleIssueCheck(task, pr as never, key, getNickname(task) || "손님")) { setRefundReloadTick((v) => v + 1); setReloadKey((v) => v + 1); }
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // [2026-09-26] 목록 줄합계 — 주문번호가 있는 «모든» 페이지 줄의 주문 상품을 «주문번호로 한 번에» 조회(행마다 쿼리 금지).
   //   금액 = 매칭된 줄들의 줄합계(submitRowLineTotal 서버 계산) 합. 매칭 실패 시 생략(칸 비움).
@@ -1638,10 +1686,11 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
           <div className="flex flex-wrap items-center gap-1.5" role="tablist" aria-label="고객이슈 상태">
             {([
               ["open", "진행 중", openCount],
+              ["money", "돈 보낼 것", moneyLeftIds.size],
+              ["vendor", "반납할 것", vendorPendingIds.size],
               ["resolved", "완료", resolvedCount],
               ["deleted", "삭제함", deletedTasks.length],
-              ["vendor", "업체 반납 대기", vendorPendingIds.size],
-            ] as const).filter(([key, , count]) => key !== "vendor" || count > 0 || activeTab === "vendor").map(([key, label, count]) => (
+            ] as const).filter(([key, , count]) => (key !== "vendor" && key !== "money") || count > 0 || activeTab === key).map(([key, label, count]) => (
               <button
                 key={key}
                 type="button"
@@ -1839,6 +1888,8 @@ export default function AdminLiveCustomerIssueRail({ customerOptions = [] }: Pro
               onPull={openPull}
               onStep={markIssueStep}
               onToggleImportant={toggleIssueImportant}
+              checklist={checklistOf(task)}
+              onCheck={checkIssue}
               onResolve={resolveIssueTask}
               onRestore={(t) => { void restoreIssueTask(t); }}
               onUnresolve={(t) => { void restoreIssueTask(t, true).then((ok) => { if (ok) showAdminToast("미해결로 되돌렸습니다.", "success"); }); }}
