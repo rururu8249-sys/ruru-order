@@ -19,6 +19,23 @@ export type AdminMemo = {
 };
 
 export const ADMIN_MEMO_MAX = 500;
+
+// [2026-12-19 사장님 「우리 주문서 결제완료 상품 GEES 에 주문제출 완료된 거 주문서에 표시」]
+//   발주(거래처 주문) 기록 = 이 주문 메모 중 본문이 「[발주]」로 시작하는 것. 송장 상품목록엔 안 나가고,
+//   주문서 줄·주문상세에 초록 표시로만 보인다. DB 변경 없음(admin_memos 그대로).
+export const SUPPLIER_MEMO_PREFIX = "[발주]";
+export function isSupplierMemo(m: Pick<AdminMemo, "scope" | "body">): boolean {
+  return m.scope === "order" && String(m.body ?? "").trimStart().startsWith(SUPPLIER_MEMO_PREFIX);
+}
+/** 「[발주] GEES 주문완료」 → 「GEES 주문완료」(비면 「발주완료」) */
+export function supplierMemoText(m: Pick<AdminMemo, "body">): string {
+  const t = String(m.body ?? "").trimStart().slice(SUPPLIER_MEMO_PREFIX.length).trim();
+  return t || "발주완료";
+}
+export function toSupplierMemoBody(v: unknown): string {
+  const t = String(v ?? "").trim().replace(/^\[발주\]\s*/, "");
+  return `${SUPPLIER_MEMO_PREFIX} ${t || "발주완료"}`;
+}
 const text = (v: unknown) => String(v ?? "").trim();
 
 export function cleanMemoBody(v: unknown): string {

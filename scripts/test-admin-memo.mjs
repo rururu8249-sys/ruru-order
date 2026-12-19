@@ -17,6 +17,17 @@ assert.equal(M.memoBelongsToOrder({ scope: 'order', order_group_id: 'G1', order_
 assert.equal(M.cleanMemoBody('  a\r\n\n\n\nb  '), 'a\n\nb');
 assert.equal(M.cleanMemoBody('x'.repeat(900)).length, 500);
 assert.equal(M.memoDateLabel('2026-12-02T16:30:00Z'), '12.03', 'KST 날짜');
+// [2026-12-19] 발주 기록 = 「[발주]」 주문 메모 — 송장 제외·초록 표시
+assert.equal(M.isSupplierMemo({ scope: 'order', body: '[발주] GEES 주문완료' }), true);
+assert.equal(M.isSupplierMemo({ scope: 'order', body: '  [발주]GEES' }), true);
+assert.equal(M.isSupplierMemo({ scope: 'customer', body: '[발주] GEES' }), false, '손님 메모는 아님');
+assert.equal(M.isSupplierMemo({ scope: 'order', body: '포장 [발주] 아님' }), false, '맨 앞만');
+assert.equal(M.supplierMemoText({ body: '[발주] GEES 주문완료' }), 'GEES 주문완료');
+assert.equal(M.supplierMemoText({ body: '[발주]' }), '발주완료');
+assert.equal(M.toSupplierMemoBody(''), '[발주] 발주완료');
+assert.equal(M.toSupplierMemoBody('[발주] GEES 주문완료'), '[발주] GEES 주문완료', '두 번 안 붙음');
+const itemMemos = fs.readFileSync('components/admin-live/OrderItemMemos.tsx', 'utf8');
+assert.ok(/memoBelongsToOrder\(m, g, c\) && !isSupplierMemo\(m\)/.test(itemMemos), '송장 출력에서 발주 기록 뺌');
 // 보안: 메모는 손님 공개 표(orders·customers)에 쓰지 않는다
 const route = fs.readFileSync('app/api/admin-live/admin-memos/route.ts', 'utf8');
 assert.ok(route.includes('verifyAdminSessionFromRequest'), '관리자 로그인 확인');
