@@ -10,7 +10,7 @@ import { CUSTOMER_THEME_KEY, parseCustomerTheme, type CustomerTheme } from "@/li
 const OPTIONS: { value: CustomerTheme; label: string; sub: string; swatch: [string, string] }[] = [
   { value: "basic", label: "기본", sub: "따뜻한 흰 + 초록", swatch: ["#FBFAF7", "#1f5a45"] },
   { value: "winter", label: "겨울", sub: "크리스마스 · 눈", swatch: ["#173f2c", "#c0262d"] },
-  { value: "newyear", label: "새해", sub: "연말·연초 · 해돋이", swatch: ["#1d2f5a", "#e3b04b"] },
+  { value: "newyear", label: "새해", sub: "연말·연초 · 복슬 양", swatch: ["#3d4187", "#f3dcc0"] },
 ];
 
 export default function CustomerThemeSettingsCard() {

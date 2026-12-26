@@ -13,7 +13,7 @@ export function newYearScene(nowMs: number): NewYearScene {
     phase: eve ? "eve" : "new",
     year,
     sheep: year % 12 === 2027 % 12,
-    message: eve ? `${year - 1}년, 함께해 주셔서 고맙습니다` : "새해 복 많이 받으세요",
+    message: eve ? "올해도 함께해 주셔서 고맙습니다" : "새해 복 많이 받으세요",
   };
 }
 
@@ -23,7 +23,7 @@ export function msToNextNewYear(nowMs: number): number {
   return Date.UTC(y, 0, 1) - KST_MS - nowMs;
 }
 
-/** 방송 화면 지평선의 달 안에 쓸 글자(mark). calm = 평소(1분에 한 번) / count = 0시 전 10초 / first = 0시부터 30초(불꽃·첫 해) */
+/** 새해까지 남은 만큼(mark). calm = 평소 / count = 0시 전 10초 / first = 0시부터 30초(불꽃·첫 해) */
 export type NewYearLiveMoment = { kind: "calm" | "count" | "first"; mark: string };
 
 const FIRST_MS = 30 * 1000;
@@ -47,7 +47,15 @@ export function newYearLiveMoment(nowMs: number): NewYearLiveMoment {
   return { kind: "calm", mark: amount };
 }
 
-/** 다음에 다시 볼 때까지 기다릴 ms — 0시 앞뒤만 촘촘히, 평소엔 글이 안 보이는 매분 40초에 */
+/** 무엇까지 남았는지 한 줄로 — 「2027년 새해까지 D-5」 / 새해엔 인사 */
+export function newYearCountdownText(nowMs: number): string {
+  const { phase, year } = newYearScene(nowMs);
+  if (phase === "new") return `${year}년 새해 복 많이 받으세요`;
+  const { kind, mark } = newYearLiveMoment(nowMs);
+  return `${year}년 새해까지 ${mark}${kind === "count" ? "초" : ""}`;
+}
+
+/** 다음에 다시 볼 때까지 기다릴 ms — 0시 앞뒤만 촘촘히, 평소엔 1분에 한 번 */
 export function newYearLiveWaitMs(nowMs: number): number {
   const left = msToNextNewYear(nowMs);
   if (left <= 10 * 1000) return (left % 1000) + 20;
