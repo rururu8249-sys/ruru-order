@@ -553,9 +553,11 @@ html[data-ruru-theme="winter"] [data-theme-hd] div:is([style*="background: rgb(2
 /* [2026-12-27 사장님 「연말 연초 2027년 분위기」] 새해 테마 — 새벽 남색 + 금색, 머리말 밑 색동 띠. 색·장식만(그림은 components/customer/NewYearDecor). 겨울 규칙은 그대로 둠 */
 html[data-ruru-theme="newyear"] { --theme-accent: #1d2f5a; --theme-soft: #f3ecdd; }
 html[data-ruru-theme="newyear"] body { background: #fcf9f2 !important; }
+html[data-ruru-theme="newyear"] main:has([data-newyear-backdrop]) { background: transparent !important; overflow-x: clip; }
 html[data-ruru-theme="newyear"] [data-theme-hd] { background: #1a2a52 !important; color: #ffffff !important; border-bottom: none !important; }
 html[data-ruru-theme="newyear"] [data-theme-hd] *:not(button):not(button *), html[data-ruru-theme="newyear"] [data-theme-hd] nav button, html[data-ruru-theme="newyear"] [data-theme-hd] nav button * { color: #ffffff !important; }
-html[data-ruru-theme="newyear"] [data-theme-hd]::after { content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 5px; pointer-events: none; background: repeating-linear-gradient(90deg, #d9412b 0 14px, #f1c65a 14px 28px, #fff6e6 28px 42px, #3568b8 42px 56px, #3f8a63 56px 70px); }
+html[data-ruru-theme="newyear"] [data-theme-hd]::before { content: ""; position: absolute; z-index: -1; left: -100vw; right: -100vw; top: -16px; bottom: 0; pointer-events: none; background: #1a2a52; }
+html[data-ruru-theme="newyear"] [data-theme-hd]::after { content: ""; position: absolute; left: -100vw; right: -100vw; bottom: -5px; height: 5px; pointer-events: none; background: repeating-linear-gradient(90deg, #d9412b 0 14px, #f1c65a 14px 28px, #fff6e6 28px 42px, #3568b8 42px 56px, #3f8a63 56px 70px); }
 html[data-ruru-theme="newyear"] [data-theme-hd] div:is([style*="background: rgb(245, 245, 245)"],[style*="background:#F5F5F5"],[style*="background: #F5F5F5"]), html[data-ruru-theme="newyear"] [data-theme-hd] div:is([style*="background: rgb(245, 245, 245)"],[style*="background:#F5F5F5"],[style*="background: #F5F5F5"]) * { color: #111111 !important; }
 html[data-ruru-theme="newyear"] [data-theme-live-section] div:is([style*="background: rgb(245, 245, 245)"],[style*="background:#F5F5F5"],[style*="background: #F5F5F5"]) { background: #f3ecdd !important; border-top: 3px solid #e3b04b !important; }
 html[data-ruru-theme="newyear"] button:is([style*="background: rgb(17, 17, 17)"],[style*="background:#111111"],[style*="background: #111111"]):not([data-live-watch] button) { background: #1d2f5a !important; }

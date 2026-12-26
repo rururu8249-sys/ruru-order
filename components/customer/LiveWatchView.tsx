@@ -34,7 +34,7 @@ import { openOrderInExternalBrowser } from "@/components/customer/KakaoExternalO
 import { useCustomerOverlayClose } from "@/components/customer/CustomerBottomSheet";
 import { parseBotRef } from "@/lib/liveChatBot";
 import { LiveXmasGarland, LiveXmasHat, LiveXmasSleigh, LiveXmasSnowDrift } from "@/components/customer/ChristmasDecor";
-import { LiveNewYearLanterns, LiveNewYearPouch, LiveNewYearSheep, LiveNewYearSun } from "@/components/customer/NewYearDecor";
+import { LiveNewYearHorizon, LiveNewYearSides } from "@/components/customer/NewYearDecor";
 import { LIVE_CHAT_MAX_LEN, chatColors, type LiveChatAction, type LiveChatMessage, type LiveChatPenalty } from "@/lib/liveChat";
 import { EMOJI_MAX_PER_MSG, chatBodyAsText, countEmojiTokens, encodeEmojiTokens, type ChatEmoji } from "@/lib/liveChatEmoji";
 import { emojiTriggerLength } from "@/lib/chatEmojiComposer";
@@ -717,7 +717,7 @@ export default function LiveWatchView(props: Props) {
   // [2026-11-26 VER3 시안 LiveXmas] 손님 화면 테마가 겨울이면 아래 줄만 크리스마스 색(영상·채팅은 그대로)
   const [season, setSeason] = useState<"" | "winter" | "newyear">("");
   const xmas = season === "winter";
-  const newYear = season === "newyear"; // [2026-12-27] 새해 테마 — 아래 줄 남색+금색, 청사초롱·양
+  const newYear = season === "newyear"; // [2026-12-27] 새해 테마 — 아래 줄 남색, 윗변은 해·달이 뜨는 산등성이
   useEffect(() => {
     const root = typeof document !== "undefined" ? document.documentElement : null;
     if (!root?.dataset) return;
@@ -1529,6 +1529,8 @@ export default function LiveWatchView(props: Props) {
           allowFullScreen
           style={{ position: "absolute", left: 0, top: -YT_EDGE_CROP, width: "100%", height: `calc(100% + ${YT_EDGE_CROP * 2}px)`, border: 0, background: "#000000" }}
         />
+        {/* [2026-12-27] 새해 테마 PC — 세로 영상 양옆 검은 빈칸에만 밤 풍경 */}
+        {newYear && isDesktop ? <LiveNewYearSides /> : null}
         {/* 워터마크(사장님 06:08 「강아지 왼쪽 필수·오른쪽 글씨」) — 영상은 그대로, 그림만 위에.
             유튜브 공유·나중에 보기(왼쪽 아래)·YouTube 로고(오른쪽 아래)는 iframe 크기와 상관없이 가장자리 고정 px(실측)라 그림도 고정 px.
             강아지: 불투명, 아래 가장자리에서 빼꼼(가슴은 칸 밖) → 공유 버튼 완전히 덮음.
@@ -1555,9 +1557,6 @@ export default function LiveWatchView(props: Props) {
             <circle cx="7.6" cy="10.8" r="0.8" fill="#F5C542" />
             <circle cx="6.4" cy="7.2" r="0.7" fill="#E53935" />
           </svg>
-        ) : null}
-        {newYear ? (
-          <span aria-hidden="true" style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) + 15px)" : "calc(min(57px, 12cqw) - 1px)", bottom: isDesktop ? 32 : 28, opacity: 0.9, pointerEvents: "none" }}><LiveNewYearSun /></span>
         ) : null}
       </div>
 
@@ -1605,7 +1604,6 @@ export default function LiveWatchView(props: Props) {
           {/* [2026-11-29 사장님 01:43] LIVE 옆 「주문 방법」 — 누르면 단계 설명(영상은 안 가림) */}
           <span style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: "6px" }}>
           {xmas && !paused ? <LiveXmasHat /> : null}
-          {newYear && !paused ? <LiveNewYearPouch /> : null}
           <span style={{ display: "inline-flex", alignItems: "stretch", height: "28px", borderRadius: "9999px", overflow: "hidden", fontSize: "13px", fontWeight: 700, flexShrink: 0 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "0 10px", background: paused ? "#707072" : "#D30005" }}>
               <span aria-hidden="true" style={{ width: "6px", height: "6px", borderRadius: "9999px", background: "#FFFFFF" }} />{paused ? "쉬는 중" : "LIVE"}
@@ -1993,12 +1991,11 @@ export default function LiveWatchView(props: Props) {
 
       {/* 맨 아래 줄 — [2026-11-26 VER3 시안 LiveClean] 폰 = [채팅하기…][상품 N][주문서 N] 알약 3개(유튜브 앱처럼), 더보기는 위 오른쪽 ⋯ 로.
           겨울 테마면 아래 줄만 짙은 초록 + 금색 선, 주문서 빨강(영상은 안 가림). PC 는 예전 넓은 상품 버튼 + 주문서. */}
-      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : newYear ? "#16244A" : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas || newYear ? "2px solid #C9A24A" : undefined }}>
+      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : newYear ? "#16244A" : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas ? "2px solid #C9A24A" : undefined }}>
         {xmas ? <LiveXmasSnowDrift /> : null}
         {xmas ? <LiveXmasGarland /> : null}
         {xmas ? <LiveXmasSleigh /> : null}
-        {newYear ? <LiveNewYearLanterns /> : null}
-        {newYear ? <LiveNewYearSheep /> : null}
+        {newYear ? <LiveNewYearHorizon wide={isDesktop} /> : null}
         {isDesktop ? (
         <button type="button" data-live-catalog-button onClick={() => openProductList("all")} aria-label={`방송 상품 목록 보기 (${totalCount}개)`} style={{ position: "relative", flexShrink: 0, width: isDesktop ? "208px" : "52px", height: "52px", padding: isDesktop ? "4px 12px 4px 4px" : 0, border: "2px solid #FFFFFF", borderRadius: "12px", background: "#F5F5F5", fontFamily: "inherit", cursor: "pointer", ...(isDesktop ? { display: "flex", alignItems: "center", gap: "10px", color: "#111111" } : {}) }}>
           {thumbUrl ? (

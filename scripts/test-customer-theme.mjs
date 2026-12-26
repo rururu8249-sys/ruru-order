@@ -28,3 +28,30 @@ assert.equal(msToNextNewYear(flip - 5000), 5000);
 assert.equal(newYearScene(Date.parse('2027-12-27T12:00:00+09:00')).year, 2028);
 assert.equal(newYearScene(Date.parse('2027-12-27T12:00:00+09:00')).sheep, false);
 console.log('customer theme passed');
+// [2026-12-27] 방송 화면 지평선 — 남은 날·0시 전 10초·첫 해 30초
+import { newYearLiveMoment, newYearLiveWaitMs } from '../lib/newYearTheme.ts';
+const say = (t) => newYearLiveMoment(Date.parse(t));
+assert.deepEqual(say('2026-12-27T20:00:00+09:00'), { kind: 'calm', mark: 'D-5' });
+assert.equal(say('2026-12-27T00:00:30+09:00').mark, 'D-5');
+assert.equal(say('2026-12-30T23:59:00+09:00').mark, 'D-2');
+assert.equal(say('2026-12-31T00:00:00+09:00').mark, '24시간');
+assert.equal(say('2026-12-31T21:30:00+09:00').mark, '3시간');
+assert.equal(say('2026-12-31T23:18:00+09:00').mark, '42분');
+assert.deepEqual(newYearLiveMoment(flip - 10000), { kind: 'count', mark: '10' });
+assert.equal(newYearLiveMoment(flip - 1).mark, '1');
+assert.deepEqual(newYearLiveMoment(flip), { kind: 'first', mark: '' });
+assert.deepEqual(newYearLiveMoment(flip + 30000), { kind: 'calm', mark: '' });
+// 실제 타이머처럼 12/31 저녁부터 돌려 보기: 10→1 을 하나도 안 빠뜨리고, 0시 1초 안에 첫 해, 헛돌지 않음
+{
+  let t = Date.parse('2026-12-31T22:00:07+09:00'), steps = 0, firstAt = 0; const counts = [];
+  while (t < flip + 120000) {
+    const m = newYearLiveMoment(t);
+    if (m.kind === 'count') counts.push(Number(m.mark));
+    if (m.kind === 'first' && !firstAt) firstAt = t;
+    const w = newYearLiveWaitMs(t); assert.ok(w >= 20 && w <= 60000, String(w)); t += w; steps++;
+  }
+  assert.deepEqual(counts.filter((n, i) => n !== counts[i - 1]), [10, 9, 8, 7, 6, 5, 4, 3, 2, 1]);
+  assert.ok(firstAt >= flip && firstAt < flip + 1000);
+  assert.ok(steps < 150, String(steps));
+}
+console.log('new year horizon passed');
