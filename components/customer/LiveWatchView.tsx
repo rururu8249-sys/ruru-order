@@ -34,7 +34,7 @@ import { openOrderInExternalBrowser } from "@/components/customer/KakaoExternalO
 import { useCustomerOverlayClose } from "@/components/customer/CustomerBottomSheet";
 import { parseBotRef } from "@/lib/liveChatBot";
 import { LiveXmasGarland, LiveXmasHat, LiveXmasSleigh, LiveXmasSnowDrift } from "@/components/customer/ChristmasDecor";
-import { LiveNewYearBar, LiveNewYearSides } from "@/components/customer/NewYearDecor";
+import { LIVE_BAR_RISE, LiveNewYearBar, LiveNewYearSides } from "@/components/customer/NewYearDecor";
 import { LIVE_CHAT_MAX_LEN, chatColors, type LiveChatAction, type LiveChatMessage, type LiveChatPenalty } from "@/lib/liveChat";
 import { EMOJI_MAX_PER_MSG, chatBodyAsText, countEmojiTokens, encodeEmojiTokens, type ChatEmoji } from "@/lib/liveChatEmoji";
 import { emojiTriggerLength } from "@/lib/chatEmojiComposer";
@@ -924,7 +924,8 @@ export default function LiveWatchView(props: Props) {
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
-    observer.observe(bar);
+    // 안쪽 여백만 바뀌어도(테마가 늦게 켜질 때) 다시 재게 border-box 로
+    observer.observe(bar, { box: "border-box" });
     return () => observer.disconnect();
   }, [isDesktop]);
   useEffect(() => {
@@ -1803,7 +1804,7 @@ export default function LiveWatchView(props: Props) {
           </div>
         </div>
       ) : null}
-      <div data-live-chat-panel="1" data-live-rps-layout={rpsActive ? "1" : "0"} data-live-seek={!isDesktop && seekMode ? "1" : "0"} style={{ display: focus ? "none" : "flex", position: "absolute", left: isDesktop ? "auto" : "16px", right: isDesktop ? 0 : "16px", bottom: isDesktop ? 0 : bottomBarHeight === null ? "calc(78px + env(safe-area-inset-bottom))" : `${bottomBarHeight + (newYear ? 24 : 4)}px`, flexDirection: "column", gap: "8px", pointerEvents: isDesktop ? "auto" : "none", opacity: !isDesktop && seekMode ? 0.06 : 1, transition: "opacity 0.2s", ...(isDesktop ? { top: 0, width: desktopChatWidth, padding: "0 16px", boxSizing: "border-box", borderLeft: "1px solid #333333", ...(adminDual ? { borderTop: "3px solid #3EA6FF" } : {}), background: "#0F0F0F", minHeight: 0 } : { maxHeight: rpsActive ? rpsOverlayBottom ? `max(0px, calc(100% - ${rpsOverlayBottom + (bottomBarHeight ?? 78) + 16}px))` : "28dvh" : "min(52dvh, 460px)" }) }}>
+      <div data-live-chat-panel="1" data-live-rps-layout={rpsActive ? "1" : "0"} data-live-seek={!isDesktop && seekMode ? "1" : "0"} style={{ display: focus ? "none" : "flex", position: "absolute", left: isDesktop ? "auto" : "16px", right: isDesktop ? 0 : "16px", bottom: isDesktop ? 0 : bottomBarHeight === null ? "calc(78px + env(safe-area-inset-bottom))" : `${bottomBarHeight + (newYear ? LIVE_BAR_RISE : 4)}px`, flexDirection: "column", gap: "8px", pointerEvents: isDesktop ? "auto" : "none", opacity: !isDesktop && seekMode ? 0.06 : 1, transition: "opacity 0.2s", ...(isDesktop ? { top: 0, width: desktopChatWidth, padding: "0 16px", boxSizing: "border-box", borderLeft: "1px solid #333333", ...(adminDual ? { borderTop: "3px solid #3EA6FF" } : {}), background: "#0F0F0F", minHeight: 0 } : { maxHeight: rpsActive ? rpsOverlayBottom ? `max(0px, calc(100% - ${rpsOverlayBottom + (bottomBarHeight ?? 78) + 16}px))` : "28dvh" : "min(52dvh, 460px)" }) }}>
         {chat?.staffNeedsVerify && !focus ? (
           <button type="button" onClick={() => chat.onVerifyIdentity?.()} data-live-staff-verify style={{ flexShrink: 0, margin: isDesktop ? "12px 0 0" : 0, minHeight: 44, width: "100%", border: "1px solid #E0B400", borderRadius: 8, background: "#FFF6CC", color: "#111", fontSize: 14, fontWeight: 600, fontFamily: "inherit", padding: "10px 12px", textAlign: "left", cursor: "pointer", pointerEvents: "auto" }}>
             관리 도구가 꺼져 있어요 · 눌러서 카카오 본인 확인
@@ -1991,7 +1992,7 @@ export default function LiveWatchView(props: Props) {
 
       {/* 맨 아래 줄 — [2026-11-26 VER3 시안 LiveClean] 폰 = [채팅하기…][상품 N][주문서 N] 알약 3개(유튜브 앱처럼), 더보기는 위 오른쪽 ⋯ 로.
           겨울 테마면 아래 줄만 짙은 초록 + 금색 선, 주문서 빨강(영상은 안 가림). PC 는 예전 넓은 상품 버튼 + 주문서. */}
-      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : newYear ? "32px 12px calc(10px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : newYear ? "#34386F" : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas ? "2px solid #C9A24A" : undefined }}>
+      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : newYear ? "40px 12px calc(10px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : newYear ? (isDesktop ? "#34386F" : "linear-gradient(transparent 12px, #34386F 26px)") : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas ? "2px solid #C9A24A" : undefined }}>
         {xmas ? <LiveXmasSnowDrift /> : null}
         {xmas ? <LiveXmasGarland /> : null}
         {xmas ? <LiveXmasSleigh /> : null}

@@ -1,5 +1,7 @@
 import sys; sys.path.insert(0,'/tmp/b3'); from lib import *
+# 쓰는 법: sheep.py 폭 샘플 저장할파일 [손 각도 [blink]] — 각도를 주면 방송 화면용 손 흔드는 장면(왼손은 구름을 짚음)
 W=int(sys.argv[1]); S=int(sys.argv[2]); out=sys.argv[3]
+WAVE=float(sys.argv[4]) if len(sys.argv)>4 else None; BLINK=len(sys.argv)>5
 reset(W,int(W*1.12),S)
 wool=hairmat('wool',WOOL); face=hairmat('face',FACE); cocoa=hairmat('cocoa',(.42,.25,.16))
 # 몸통
@@ -16,7 +18,8 @@ for s in(-1,1):
 # 눈·코·입·볼
 eye=mat('eye',(.012,.008,.007),.08,0,0,1); wh=mat('w',(1,1,1),.2); wh.node_tree.nodes['Principled BSDF'].inputs['Emission Color'].default_value=(1,1,1,1); wh.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value=1
 for s in(-1,1):
-    ell((s*.37,-.945,2.38),(.082,.055,.100),eye); ell((s*.37+.028,-1.0,2.42),(.026,.014,.029),wh)
+    if BLINK: tube([(s*.37-.09,-.975,2.36),(s*.37,-.995,2.415),(s*.37+.09,-.965,2.36)],.018,eye)
+    else: ell((s*.37,-.945,2.38),(.082,.055,.100),eye); ell((s*.37+.028,-1.0,2.42),(.026,.014,.029),wh)
     bl=ell((s*.58,-.825,2.19),(.105,.03,.066),hairmat('bl',(1.0,.66,.57)),(0,0,s*.60)); fur(bl,bl.data.materials[0],.02,1500,10,.006,0,.004)
 pk=mat('pk',(.80,.36,.33),.45,.2,0,.2); ell((0,-1.03,2.26),(.075,.04,.050),pk)
 br=mat('br',(.36,.17,.13),.6)
@@ -36,7 +39,9 @@ for s in(-1,1):
 def arm(a,b2,s):
     A,B=Vector(a),Vector(b2); l=clumps([(tuple(A.lerp(B,x)),.225-.03*x) for x in(0,.33,.66,1)],wool); fur(l,wool,.06,2600,22,.03,.01)
     d=(B-A).normalized(); k=ell(tuple(B+d*.15),(.175,.165,.175),cocoa); fur(k,cocoa,.02,2000,10,.006,0,.004)
-arm((-.82,-.40,1.55),(-.42,-.92,1.15),-1); arm((.86,-.35,1.50),(1.42,-.62,1.98),1)
+if WAVE is None: arm((-.82,-.40,1.55),(-.42,-.92,1.15),-1); arm((.86,-.35,1.50),(1.42,-.62,1.98),1)
+else:
+    w=math.radians(WAVE); arm((-.84,-.45,1.50),(-.80,-1.02,1.52),-1); arm((.92,-.35,1.50),(.92+.80*math.cos(w),-.80,1.50+.80*math.sin(w)),1)
 # 빨간 니트 목도리: 꼬임 있는 굵은 털실
 red=hairmat('red',(.58,.03,.03)); red2=hairmat('red2',(.60,.035,.035))
 def knit(center,rx,ry,z,rows,n=46,r=.06):
@@ -61,4 +66,5 @@ def tail(x,y,z,w,L,rot):
 tail(.30,-1.04,1.62,4,.72,-.10)
 light((-3.5,-5,6),4,300,(1,.93,.84)); light((4.5,-3,3),5,150,(.85,.92,1)); light((1,4,5),3,330,(1,.9,.8))
 cam((0.4,-11,2.5),(0.10,0,1.80),None,92)
+if WAVE is not None: r=bpy.context.scene.render; r.use_border=True; r.border_min_y=.42; r.border_max_y=1; r.border_min_x=0; r.border_max_x=1
 render(out)

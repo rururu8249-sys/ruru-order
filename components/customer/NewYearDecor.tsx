@@ -18,6 +18,27 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .ruru-ny-sheep, .ruru-ny-float, .ruru-ny-star { animation: none; } .ruru-ny-fw { animation: none; opacity: .9; } }
 `;
 
+const BAR_SHEEP_W = 94, BAR_SHEEP_H = 60;
+// 왼쪽은 강아지(레옹이) 자리라 양은 오른쪽 RURU 글씨 자리에 — 그 자리는 LiveWatchView 의 RURU 와 같은 식
+const BAR_SHEEP_RIGHT = "min(57px, 12vw)";
+/** 방송 화면 폰에서 버튼 줄 위로 비워 둘 높이(양이 다 올라온 높이) */
+export const LIVE_BAR_RISE = 46;
+// 구름 그림에서 움푹한 곳(왼쪽에서 47.5%)이 양 자리에 오게 맞춤
+const BAR_CLOUD_W = "(211% - 170px)";
+const CLOUD_FADE = "linear-gradient(#000 68%, transparent)";
+// 손 흔드는 그림 5칸: 0 가만히 · 1 웃는 눈 · 2~4 손 올림. 60초 한 바퀴 — 3초 뒤 올라와 약 4초 흔들고 내려감
+const POP_FRAMES = (() => {
+  const at = (sec: number, f: number) => `${(sec / 60 * 100).toFixed(3)}% { background-position-x: ${f * 25}%; }`;
+  const wave = Array.from({ length: 24 }, (_, i) => at(0.7 + i * 0.16, [2, 3, 4, 4, 3, 2][i % 6]));
+  return [at(0, 0), at(0.55, 2), ...wave, at(4.55, 1), at(5.6, 0), at(20, 1), at(20.9, 0), at(33, 1), at(33.9, 0), at(47, 1), at(47.9, 0), at(60, 0)].join(" ");
+})();
+const POP_CSS = `
+.ruru-ny-pop { transform: translateY(11px); animation: ruruNyPop 60s ease-in-out 3s infinite, ruruNyPopFrame 60s step-end 3s infinite; }
+@keyframes ruruNyPop { 0% { transform: translateY(11px); } 1% { transform: translateY(-1px); } 1.3%,8.9% { transform: translateY(1px); } 10%,100% { transform: translateY(11px); } }
+@keyframes ruruNyPopFrame { ${POP_FRAMES} }
+@media (prefers-reduced-motion: reduce) { .ruru-ny-pop { animation: none; } }
+`;
+
 const SKY = {
   eve: { bg: "linear-gradient(#3d4187, #6a64a6 46%, #b983a6 78%, #eab3a8)", ink: "#FFFFFF", shadow: "0 1px 6px rgba(40,34,90,0.55)" },
   new: { bg: "radial-gradient(46% 60% at 60% 62%, rgba(255,246,214,0.95), rgba(255,240,205,0) 70%), linear-gradient(#2b74b5, #6db4e6 42%, #c9e8fa)", ink: "#17305E", shadow: "0 1px 6px rgba(255,255,255,0.8)" },
@@ -108,7 +129,8 @@ export function LiveNewYearSides() {
   );
 }
 
-/** 방송 화면 폰 — 버튼 줄 맨 위 얇은 한 줄 「2027년 새해까지 D-5」 + 양이 얼굴만 빼꼼. 채팅 글은 안 가림(채팅 칸이 그만큼 위로).
+/** 방송 화면 폰 — 버튼 줄 위에 솜구름 + 구름 뒤에서 내다보는 양. 1분에 한 번 쑥 올라와 손을 흔들고 내려감, 가끔 웃음.
+ *  양이 다 올라와도 LIVE_BAR_RISE 안 — 채팅 칸이 그만큼 위로 비켜서 글·상품 카드를 안 가림.
  *  wide(PC)는 옆 풍경에 같은 글이 있어 줄을 안 그림. 0시부터 30초는 폰·PC 모두 버튼 줄 위로 불꽃 */
 export function LiveNewYearBar({ wide = false }: { wide?: boolean }) {
   const now = useNewYearNow();
@@ -116,17 +138,22 @@ export function LiveNewYearBar({ wide = false }: { wide?: boolean }) {
   const { kind } = newYearLiveMoment(now);
   return (
     <div aria-hidden="true" data-live-newyear-bar={kind} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
-      <style>{CSS}</style>
+      <style>{CSS + POP_CSS}</style>
       {kind === "first" ? (
         <div style={{ position: "absolute", left: 0, right: 0, bottom: "100%", height: wide ? 460 : 340, overflow: "hidden" }}>
           {([["gold", "2%", "6%", 0], ["rose", "46%", "0%", 0.9], ["pearl", "24%", "36%", 1.9], ["gold", "56%", "40%", 2.8]] as const).map(([c, left, top, delay], i) => <Art key={i} name={`fw-${c}`} className="ruru-ny-fw" style={{ position: "absolute", left, top, width: wide ? 260 : "min(52%, 220px)", animationDelay: `${delay}s` }} />)}
         </div>
       ) : null}
       {wide ? null : (
-        <div style={{ position: "absolute", left: 0, right: 0, top: 0, height: 28, display: "flex", alignItems: "center", justifyContent: "center", gap: 8, color: "#FFF3DF", fontSize: 14, fontWeight: 800, whiteSpace: "nowrap" }}>
-          {sheep ? <span style={{ position: "relative", width: 52, height: 28 }}><span style={{ position: "absolute", left: 0, bottom: 0, width: 52, height: 46, overflow: "hidden" }}><Art name="sheep" style={{ width: 56, marginLeft: -2 }} /></span></span> : null}
-          {newYearCountdownText(now)}
-        </div>
+        <>
+          <div style={{ position: "absolute", left: 0, right: 0, bottom: "calc(100% - 9px)", height: BAR_SHEEP_H, overflow: "hidden" }}>
+            {sheep ? <div className="ruru-ny-pop" style={{ width: BAR_SHEEP_W, height: BAR_SHEEP_H, position: "absolute", right: BAR_SHEEP_RIGHT, top: 0, backgroundImage: "url(/newyear/sheep-wave.webp)", backgroundSize: "500% 100%", backgroundRepeat: "no-repeat" }} /> : null}
+          </div>
+          <div style={{ position: "absolute", left: 0, right: 0, top: -10, height: 58, overflow: "hidden", WebkitMaskImage: CLOUD_FADE, maskImage: CLOUD_FADE }}>
+            <Art name="clouds" className="ruru-ny-float" style={{ position: "absolute", left: `calc(100% - ${BAR_SHEEP_RIGHT} - ${BAR_SHEEP_W / 2 - 8}px - 0.475 * ${BAR_CLOUD_W})`, top: 0, width: `calc(${BAR_CLOUD_W})` }} />
+          </div>
+          <div style={{ position: "absolute", left: 0, right: 0, top: 9, height: 22, display: "flex", alignItems: "center", justifyContent: "center", color: "#2B2C63", fontSize: 15, fontWeight: 900, letterSpacing: "-0.02em", whiteSpace: "nowrap" }}>{newYearCountdownText(now)}</div>
+        </>
       )}
     </div>
   );
