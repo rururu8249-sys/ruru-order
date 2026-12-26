@@ -154,7 +154,7 @@ import ProductColorRowV2 from "@/components/customer/ProductColorRowV2";
 import { colorNameSwatch, isLightSwatch, resolveColorDisplay } from "@/lib/colorNameSwatch";
 import { restyleV2 } from "@/lib/customerUiV2Restyle";
 import { readCustomerUiPreview, readCustomerUiV2, UI_PREVIEW_DEFAULTS, UI_V2_DEFAULT } from "@/lib/customerUiSwitch";
-import { CUSTOMER_THEME_KEY, parseCustomerTheme, resolveCustomerThemeAttr, type CustomerTheme } from "@/lib/customerTheme";
+import { CUSTOMER_THEME_KEY, parseCustomerTheme, resolveCustomerThemeAttr, type CustomerTheme, type CustomerThemeAttr } from "@/lib/customerTheme";
 import { useIsDesktop } from "@/lib/useIsDesktop";
 import { restyleClassV2, stripDecorativeEmojiV2 } from "@/lib/customerUiV2Restyle";
 import { CUSTOMER_ORDER_FILTERS, cleanCustomerOptionValue, customerFilterMatches, orderLookupStatusView } from "@/lib/customerOrderStatusView";
@@ -190,6 +190,7 @@ import { buildCartHoldSnapshotItem } from "@/lib/cartHoldDetail";
 import { sameCartDraftItems } from "@/lib/cartDraftSync";
 import { CART_SEQ_NEW, readCartSeqField } from "@/lib/cartClearMarks";
 import { ChristmasBanner, ChristmasSnow } from "@/components/customer/ChristmasDecor";
+import { NewYearBanner, NewYearFlecks } from "@/components/customer/NewYearDecor";
 import {
   CUSTOMER_DETAIL_NAME_MAX_LENGTH,
   buildCustomerDetailProductName,
@@ -1602,10 +1603,10 @@ export default function OrderPage() {
   // [㊶ 7단계] 첫 화면 다듬기(좌우 여백 16px 한 줄·포인트 칩·작게/크게·정렬 테두리·낱말 줄바꿈) — ?preview=s7 (기본값 UI_PREVIEW_DEFAULTS.s7)
   const [previewS7, setPreviewS7] = useState<boolean>(UI_PREVIEW_DEFAULTS.s7);
   // [2026-11-26] 색 시안 미리보기 — ?preview=tb(B 따뜻한 흰+초록) / ?preview=tc(C 겨울) 브라우저만. 손님 기본 꺼짐. 색·장식만(동작 무변경).
-  const [themePreview, setThemePreview] = useState<"" | "b" | "winter">("");
+  const [themePreview, setThemePreview] = useState<CustomerThemeAttr>("");
   // [2026-11-26 VER 3] 관리자 설정 «손님 화면 테마»(customer_theme) — ?preview 로 직접 고른 브라우저는 그 값 우선(lib/customerTheme).
   const themeSettingRef = useRef<CustomerTheme>("basic");
-  const themePickRef = useRef<{ explicit: boolean; tb: boolean; tc: boolean } | null>(null);
+  const themePickRef = useRef<{ explicit: boolean; tb: boolean; tc: boolean; td: boolean } | null>(null);
   useEffect(() => {
     if (typeof document === "undefined") return;
     const root = document.documentElement;
@@ -1632,10 +1633,10 @@ export default function OrderPage() {
     setPreviewS5(readCustomerUiPreview("s5"));
     setPreviewS6(readCustomerUiPreview("s6"));
     setPreviewS7(readCustomerUiPreview("s7"));
-    { const tb = readCustomerUiPreview("tb"); const tc = readCustomerUiPreview("tc");
-      let explicit = false; try { explicit = window.localStorage.getItem("ruru_preview_tb") === "1" || window.localStorage.getItem("ruru_preview_tc") === "1"; /* [2026-11-29 사장님 PC 트리 안 보임] 예전 ?preview=notheme(0·0) 기록이 관리자 테마를 막던 것 — 켠 것만 우선 */ } catch { /* 기본 */ }
-      themePickRef.current = { explicit, tb, tc };
-      setThemePreview(resolveCustomerThemeAttr(themeSettingRef.current, explicit, tb, tc)); }
+    { const tb = readCustomerUiPreview("tb"); const tc = readCustomerUiPreview("tc"); const td = readCustomerUiPreview("td");
+      let explicit = false; try { explicit = window.localStorage.getItem("ruru_preview_tb") === "1" || window.localStorage.getItem("ruru_preview_tc") === "1" || window.localStorage.getItem("ruru_preview_td") === "1"; /* [2026-11-29 사장님 PC 트리 안 보임] 예전 ?preview=notheme(0·0) 기록이 관리자 테마를 막던 것 — 켠 것만 우선 */ } catch { /* 기본 */ }
+      themePickRef.current = { explicit, tb, tc, td };
+      setThemePreview(resolveCustomerThemeAttr(themeSettingRef.current, explicit, tb, tc, td)); }
     setPreviewPc(readCustomerUiPreview("pc"));
   }, []);
   // [㉜ 2단계] 옵션 창 등 스타일이 많은 화면의 새 모양 정리(로즈→흑백·13px 미만→13px) — 스위치 꺼지면 원래 스타일 그대로.
@@ -2933,7 +2934,7 @@ export default function OrderPage() {
       const themeSetting = parseCustomerTheme((data || []).find((i: any) => i.key === CUSTOMER_THEME_KEY)?.value);
       themeSettingRef.current = themeSetting;
       const pick = themePickRef.current;
-      if (pick) setThemePreview(resolveCustomerThemeAttr(themeSetting, pick.explicit, pick.tb, pick.tc));
+      if (pick) setThemePreview(resolveCustomerThemeAttr(themeSetting, pick.explicit, pick.tb, pick.tc, pick.td));
     }
     const howtoNewOnly = String((data || []).find((i: any) => i.key === "howto_audience")?.value || "new").trim() !== "all";
     setHowToNewOnly(howtoNewOnly);
@@ -8003,6 +8004,8 @@ export default function OrderPage() {
       {hasSavedInfo && broadcastLoaded ? (
         <section data-theme-live-section="true" style={{ margin: "8px auto 0", width: "100%", maxWidth: pageMax, padding: uiS7 ? "0 0 12px" : "0 14px 12px" }}>
           {themePreview === "winter" ? <><ChristmasSnow /><div style={{ height: "6px" }} /><ChristmasBanner /></> : null}
+          {/* [2026-12-27] 새해 테마 — 크리스마스와 같은 자리·같은 높이 */}
+          {themePreview === "newyear" ? <><NewYearFlecks /><div style={{ height: "6px" }} /><NewYearBanner /></> : null}
           {!isBroadcastOn ? (
             /* [2026-09-20] 방송 전 카드 — 166px였다. 하는 일이 ①상태 알림 ②방송알림 신청 두 개인데,
                  이미 알림을 신청한 손님에게는 ②가 «알림 받는 중 ✓» 라는 40px짜리 표시로만 남아 자리만 먹었다.

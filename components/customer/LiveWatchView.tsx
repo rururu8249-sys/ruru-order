@@ -34,6 +34,7 @@ import { openOrderInExternalBrowser } from "@/components/customer/KakaoExternalO
 import { useCustomerOverlayClose } from "@/components/customer/CustomerBottomSheet";
 import { parseBotRef } from "@/lib/liveChatBot";
 import { LiveXmasGarland, LiveXmasHat, LiveXmasSleigh, LiveXmasSnowDrift } from "@/components/customer/ChristmasDecor";
+import { LiveNewYearLanterns, LiveNewYearPouch, LiveNewYearSheep, LiveNewYearSun } from "@/components/customer/NewYearDecor";
 import { LIVE_CHAT_MAX_LEN, chatColors, type LiveChatAction, type LiveChatMessage, type LiveChatPenalty } from "@/lib/liveChat";
 import { EMOJI_MAX_PER_MSG, chatBodyAsText, countEmojiTokens, encodeEmojiTokens, type ChatEmoji } from "@/lib/liveChatEmoji";
 import { emojiTriggerLength } from "@/lib/chatEmojiComposer";
@@ -714,11 +715,13 @@ export default function LiveWatchView(props: Props) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [focus, setFocus] = useState(false);
   // [2026-11-26 VER3 시안 LiveXmas] 손님 화면 테마가 겨울이면 아래 줄만 크리스마스 색(영상·채팅은 그대로)
-  const [xmas, setXmas] = useState(false);
+  const [season, setSeason] = useState<"" | "winter" | "newyear">("");
+  const xmas = season === "winter";
+  const newYear = season === "newyear"; // [2026-12-27] 새해 테마 — 아래 줄 남색+금색, 청사초롱·양
   useEffect(() => {
     const root = typeof document !== "undefined" ? document.documentElement : null;
     if (!root?.dataset) return;
-    const read = () => setXmas(root.dataset.ruruTheme === "winter");
+    const read = () => { const t = root.dataset.ruruTheme; setSeason(t === "winter" || t === "newyear" ? t : ""); };
     read();
     if (typeof MutationObserver === "undefined") return;
     const mo = new MutationObserver(read);
@@ -1553,6 +1556,9 @@ export default function LiveWatchView(props: Props) {
             <circle cx="6.4" cy="7.2" r="0.7" fill="#E53935" />
           </svg>
         ) : null}
+        {newYear ? (
+          <span aria-hidden="true" style={{ position: "absolute", right: isDesktop ? "calc(min(57px, 12cqw) + 15px)" : "calc(min(57px, 12cqw) - 1px)", bottom: isDesktop ? 32 : 28, opacity: 0.9, pointerEvents: "none" }}><LiveNewYearSun /></span>
+        ) : null}
       </div>
 
       {/* 위 줄 — LIVE·제목 / 방송 화면 닫기(→ 상품 사진으로 보는 화면) */}
@@ -1599,6 +1605,7 @@ export default function LiveWatchView(props: Props) {
           {/* [2026-11-29 사장님 01:43] LIVE 옆 「주문 방법」 — 누르면 단계 설명(영상은 안 가림) */}
           <span style={{ position: "relative", display: "inline-flex", alignItems: "center", gap: "6px" }}>
           {xmas && !paused ? <LiveXmasHat /> : null}
+          {newYear && !paused ? <LiveNewYearPouch /> : null}
           <span style={{ display: "inline-flex", alignItems: "stretch", height: "28px", borderRadius: "9999px", overflow: "hidden", fontSize: "13px", fontWeight: 700, flexShrink: 0 }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: "6px", padding: "0 10px", background: paused ? "#707072" : "#D30005" }}>
               <span aria-hidden="true" style={{ width: "6px", height: "6px", borderRadius: "9999px", background: "#FFFFFF" }} />{paused ? "쉬는 중" : "LIVE"}
@@ -1986,10 +1993,12 @@ export default function LiveWatchView(props: Props) {
 
       {/* 맨 아래 줄 — [2026-11-26 VER3 시안 LiveClean] 폰 = [채팅하기…][상품 N][주문서 N] 알약 3개(유튜브 앱처럼), 더보기는 위 오른쪽 ⋯ 로.
           겨울 테마면 아래 줄만 짙은 초록 + 금색 선, 주문서 빨강(영상은 안 가림). PC 는 예전 넓은 상품 버튼 + 주문서. */}
-      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas ? "2px solid #C9A24A" : undefined }}>
+      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : newYear ? "#16244A" : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas || newYear ? "2px solid #C9A24A" : undefined }}>
         {xmas ? <LiveXmasSnowDrift /> : null}
         {xmas ? <LiveXmasGarland /> : null}
         {xmas ? <LiveXmasSleigh /> : null}
+        {newYear ? <LiveNewYearLanterns /> : null}
+        {newYear ? <LiveNewYearSheep /> : null}
         {isDesktop ? (
         <button type="button" data-live-catalog-button onClick={() => openProductList("all")} aria-label={`방송 상품 목록 보기 (${totalCount}개)`} style={{ position: "relative", flexShrink: 0, width: isDesktop ? "208px" : "52px", height: "52px", padding: isDesktop ? "4px 12px 4px 4px" : 0, border: "2px solid #FFFFFF", borderRadius: "12px", background: "#F5F5F5", fontFamily: "inherit", cursor: "pointer", ...(isDesktop ? { display: "flex", alignItems: "center", gap: "10px", color: "#111111" } : {}) }}>
           {thumbUrl ? (
@@ -2006,7 +2015,7 @@ export default function LiveWatchView(props: Props) {
         ) : (
           <>
             {chat && chat.canWrite && !focus ? (
-              <div data-tour="chat" style={{ flex: 1, minWidth: 0, height: "44px", borderRadius: "9999px", background: xmas ? "rgba(255,255,255,0.14)" : "#272727", display: "flex", alignItems: "center", overflow: "hidden" }}>
+              <div data-tour="chat" style={{ flex: 1, minWidth: 0, height: "44px", borderRadius: "9999px", background: xmas || newYear ? "rgba(255,255,255,0.14)" : "#272727", display: "flex", alignItems: "center", overflow: "hidden" }}>
                 <button type="button" onClick={() => openCompose(false)} style={{ flex: 1, minWidth: 0, height: "100%", border: "none", background: "transparent", color: "#AAAAAA", fontSize: "14px", fontWeight: 500, fontFamily: "inherit", cursor: "pointer", display: "inline-flex", alignItems: "center", padding: canEmoji ? "0 0 0 16px" : "0 16px", textAlign: "left", whiteSpace: "nowrap", overflow: "hidden" }}>
                   <span style={{ overflow: "hidden", textOverflow: "ellipsis" }}>채팅하기…</span>
                 </button>
@@ -2017,12 +2026,12 @@ export default function LiveWatchView(props: Props) {
                 ) : null}
               </div>
             ) : <span style={{ flex: 1 }} />}
-            <button type="button" data-live-catalog-button onClick={() => openProductList("all")} aria-label={`방송 상품 목록 보기 (${totalCount}개)`} style={{ flexShrink: 0, height: "44px", padding: "0 14px", border: "none", borderRadius: "9999px", background: xmas ? "rgba(255,255,255,0.14)" : "#272727", color: "#FFFFFF", fontSize: "14px", fontWeight: 700, fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer", whiteSpace: "nowrap" }}>
+            <button type="button" data-live-catalog-button onClick={() => openProductList("all")} aria-label={`방송 상품 목록 보기 (${totalCount}개)`} style={{ flexShrink: 0, height: "44px", padding: "0 14px", border: "none", borderRadius: "9999px", background: xmas || newYear ? "rgba(255,255,255,0.14)" : "#272727", color: "#FFFFFF", fontSize: "14px", fontWeight: 700, fontFamily: "inherit", display: "inline-flex", alignItems: "center", gap: "6px", cursor: "pointer", whiteSpace: "nowrap" }}>
               <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"><path d="M5 8h14l-1.2 12H6.2z" /><path d="M9 10V7a3 3 0 0 1 6 0v3" /></svg>
               {/* [2026-11-29 리뉴얼 9차] 그림만 있을 땐 작은 화면에서 휴지통처럼 보였음(390 렌더 실측) → 「상품」 글자 함께 */}
               상품 {totalCount > 999 ? "999+" : totalCount}
             </button>
-            <button type="button" data-tour="cart" onClick={props.onOpenCart} aria-label={cartCount > 0 ? `주문서 ${cartCount}개` : "주문서"} style={{ flexShrink: 0, height: "44px", padding: "0 16px", border: "none", borderRadius: "9999px", background: xmas ? "#C0262D" : "#FFFFFF", color: xmas ? "#FFFFFF" : "#111111", fontSize: "14px", fontWeight: 800, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
+            <button type="button" data-tour="cart" onClick={props.onOpenCart} aria-label={cartCount > 0 ? `주문서 ${cartCount}개` : "주문서"} style={{ flexShrink: 0, height: "44px", padding: "0 16px", border: "none", borderRadius: "9999px", background: xmas ? "#C0262D" : newYear ? "#F1C65A" : "#FFFFFF", color: xmas ? "#FFFFFF" : "#111111", fontSize: "14px", fontWeight: 800, fontFamily: "inherit", cursor: "pointer", whiteSpace: "nowrap" }}>
               주문서{cartCount > 0 ? ` ${cartCount > 99 ? "99+" : cartCount}` : ""}
             </button>
           </>

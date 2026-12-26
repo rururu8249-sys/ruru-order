@@ -1,6 +1,6 @@
 "use client";
 // components/admin-live/CustomerThemeSettingsCard.tsx
-// [2026-11-26 전면 리뉴얼 VER 3] 설정 › 주문서 표시 맨 위 «손님 화면 테마» — 기본(따뜻한 흰+초록) / 겨울(크리스마스).
+// [2026-11-26 전면 리뉴얼 VER 3] 설정 › 주문서 표시 맨 위 «손님 화면 테마» — 기본(따뜻한 흰+초록) / 겨울(크리스마스) / 새해(2026-12-27 추가).
 //   settings customer_theme 한 칸만 바로 저장(다른 설정 저장과 섞지 않음). 색·장식만 — 주문·금액 무관.
 import { useEffect, useState } from "react";
 import { supabase } from "@/lib/supabase";
@@ -10,6 +10,7 @@ import { CUSTOMER_THEME_KEY, parseCustomerTheme, type CustomerTheme } from "@/li
 const OPTIONS: { value: CustomerTheme; label: string; sub: string; swatch: [string, string] }[] = [
   { value: "basic", label: "기본", sub: "따뜻한 흰 + 초록", swatch: ["#FBFAF7", "#1f5a45"] },
   { value: "winter", label: "겨울", sub: "크리스마스 · 눈", swatch: ["#173f2c", "#c0262d"] },
+  { value: "newyear", label: "새해", sub: "연말·연초 · 해돋이", swatch: ["#1d2f5a", "#e3b04b"] },
 ];
 
 export default function CustomerThemeSettingsCard() {
@@ -31,14 +32,14 @@ export default function CustomerThemeSettingsCard() {
     setSaving(false);
     if (error) { showAdminToast("테마 저장 실패\n\n" + error.message, "error"); return; }
     setTheme(next);
-    showAdminToast(next === "winter" ? "손님 화면을 겨울로 바꿨어요" : "손님 화면을 기본으로 바꿨어요", "success");
+    showAdminToast(`손님 화면 테마를 「${OPTIONS.find((o) => o.value === next)?.label}」로 바꿨어요`, "success");
   };
 
   return (
     <div className="mb-3 rounded-xl border border-line bg-surface p-4">
       <div className="text-sm font-black text-ink">손님 화면 테마</div>
       <div className="mt-1 text-xs font-bold text-ink-mute">누르면 바로 바뀌어요. 손님은 새로고침하면 보여요.</div>
-      <div className="mt-3 grid grid-cols-2 gap-2">
+      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
         {OPTIONS.map((o) => {
           const on = theme === o.value;
           return (
