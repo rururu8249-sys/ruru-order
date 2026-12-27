@@ -5,13 +5,15 @@
 //   누르면 상품 목록 맨 위로(예전과 같음). 담기·장바구니 로직 무접촉.
 // [2026-11-29 리뉴얼 8차] 맨 위에서도 첫 상품 카드의 상품명·가격을 덮었음(390×844 실측) →
 //   알약 자리 밑에 상품 카드(data-at="card")가 하나라도 있으면 숨김. 아무것도 안 가릴 때만 보임.
+// [2026-12-27 사장님] 화면에 상품 카드가 하나도 없으면(쇼핑몰 준비 중·불러오는 중·검색 결과 0개) 담으라는 말이 안 맞아 숨김.
 import { useEffect, useRef, useState } from "react";
 
-function coversCard(el: HTMLElement | null): boolean {
-  if (!el) return false;
-  const r = el.getBoundingClientRect();
-  if (!r.width) return false;
+function shouldHide(el: HTMLElement | null): boolean {
+  if (window.scrollY > 160) return true;
   const cards = document.querySelectorAll<HTMLElement>('[data-at="card"]');
+  if (cards.length === 0) return true;
+  const r = el?.getBoundingClientRect();
+  if (!r || !r.width) return false;
   for (const c of cards) {
     const k = c.getBoundingClientRect();
     if (k.bottom > r.top - 8 && k.top < r.bottom + 8 && k.right > r.left && k.left < r.right) return true;
@@ -23,7 +25,7 @@ export default function EmptyCartNudge({ label, animate, onClick }: { label: str
   const [hidden, setHidden] = useState(true);
   const ref = useRef<HTMLButtonElement>(null);
   useEffect(() => {
-    const on = () => setHidden(window.scrollY > 160 || coversCard(ref.current));
+    const on = () => setHidden(shouldHide(ref.current));
     on();
     window.addEventListener("scroll", on, { passive: true });
     window.addEventListener("resize", on);
