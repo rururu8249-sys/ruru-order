@@ -233,7 +233,8 @@ function ChatBadge({ badge, palette }: { badge: LiveChatMessage["badge"]; palett
 //   → 유튜브 앱처럼 테두리 없이 부드러운 그림자 한 겹(가장자리 그대로 매끈) + 아래로 살짝
 // [12:49 사장님 「뒤에 물체 없으면 블러 같다」] 3px 번짐을 빼고 얇은 그림자 두 겹만(글자 둘레가 뿌옇게 안 보이게)
 // 유튜브 캡처 확대: 글자 아래에 아주 얇은 어두운 테두리만(번짐 거의 없음) → 같은 정도로
-const CHAT_TEXT_SHADOW = "0 0 1px rgba(0,0,0,0.6), 0 1px 2px rgba(0,0,0,0.5)";
+// [2026-12-30 11:02 사장님 「채팅글 잘 보이게」] 밝은 벽·비닐 위에서도 읽히게 가까운 그림자를 진하게 + 옅은 번짐(글 상자는 방송을 가려서 안 씀)
+const CHAT_TEXT_SHADOW = "0 1px 2px rgba(0,0,0,0.85), 0 0 5px rgba(0,0,0,0.55)";
 // 닉네임 연한 색 — 사람 색(#RRGGBB)을 흰색과 반쯤 섞음(파스텔). 모르는 값이면 흐린 흰색
 function softNickColor(hex: string): string {
   const m = /^#([0-9a-f]{6})$/i.exec(hex);
@@ -1913,7 +1914,7 @@ export default function LiveWatchView(props: Props) {
                   props.onOpenProduct(botProduct.productId, botProduct.detailName || undefined);
                 } : undefined}
                 role={botProduct ? "button" : undefined}
-                style={{ cursor: botProduct ? "pointer" : undefined, pointerEvents: "auto", touchAction: "pan-y", display: "flex", alignItems: "flex-start", gap: "12px", maxWidth: "100%", color, fontSize: CHAT_SIZES[chatView.size], fontWeight: chatView.bold ? 700 : 400, WebkitFontSmoothing: "antialiased", letterSpacing: "normal", lineHeight: CHAT_LINE_H[chatView.size], wordBreak: "break-word", textShadow: isDesktop ? "none" : CHAT_TEXT_SHADOW, userSelect: viewCanManage ? "none" : "auto", WebkitUserSelect: viewCanManage ? "none" : "auto" }}
+                style={{ cursor: botProduct ? "pointer" : undefined, pointerEvents: "auto", touchAction: "pan-y", display: "flex", alignItems: "flex-start", gap: "12px", maxWidth: "100%", color, fontSize: !isDesktop && chatView.size === "base" ? "15px" : CHAT_SIZES[chatView.size], fontWeight: chatView.bold ? 700 : isDesktop ? 400 : 500, WebkitFontSmoothing: "antialiased", letterSpacing: "normal", lineHeight: !isDesktop && chatView.size === "base" ? "21px" : CHAT_LINE_H[chatView.size], wordBreak: "break-word", textShadow: isDesktop ? "none" : CHAT_TEXT_SHADOW, userSelect: viewCanManage ? "none" : "auto", WebkitUserSelect: viewCanManage ? "none" : "auto" }}
               >
                 {/* 유튜브처럼 [사진][닉네임 · 표시 · 글] — 글이 길어 다음 줄로 가면 사진 밑이 아니라 닉네임 시작 자리에 맞춰 내려감.
                     상자 없이 글자만 — 닉네임과 글은 같은 색(사람마다 정해진 색, 바로 위 다른 사람과는 절대 같은 색 안 됨).
@@ -1924,7 +1925,7 @@ export default function LiveWatchView(props: Props) {
                   {m.privateCommand ? <span style={{ display: "block", fontSize: 12, color: "#a8c7fa", marginBottom: 3 }}>나만 보이는 명령어</span> : null}
                   {/* [12:54 사장님 「유튜브랑 똑같이」] 사장님 유튜브 캡처에서 잰 값: 닉네임 흐린 흰색(약 80%)·보통 굵기, 글 흰색·보통 굵기 */}
                   {/* [13:44 사장님 「닉네임만 연한 색」] 닉네임만 사람마다 정해진 색을 흰색과 반쯤 섞은 연한 색(글은 흰색 그대로), 루루동이 안내는 흐린 흰색 */}
-                  <span style={{ fontWeight: chatView.bold ? 700 : 400, color: palette?.nick || softNickColor(color) }}>{displayNick}</span>
+                  <span style={{ fontWeight: chatView.bold ? 700 : isDesktop ? 400 : 600, color: palette?.nick || softNickColor(color) }}>{displayNick}</span>
                   <ChatBadge badge={m.badge} palette={palette} />
                   {/* [2026-12-06] 유튜브 채팅에서 가져온 글 — 닉네임 옆 작은 유튜브 표시(사이트 손님 글과 구분) */}
                   {fromYoutube ? <svg role="img" aria-label="유튜브 채팅" width="15" height="11" viewBox="0 0 15 11" style={{ display: "inline-block", marginLeft: "5px", verticalAlign: "-1px" }}><rect width="15" height="11" rx="3" fill="#FF0033" /><path d="M6 3.2v4.6L10 5.5z" fill="#FFFFFF" /></svg> : null}
