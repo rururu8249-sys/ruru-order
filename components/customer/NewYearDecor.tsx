@@ -97,8 +97,8 @@ export function NewYearBanner() {
   );
 }
 
-/** PC 방송 화면 — 세로 영상(9:16) 양옆 검은 빈칸을 같은 하늘로. 영상 칸 안쪽은 절대 안 덮음 */
-export function LiveNewYearSides() {
+/** PC 방송 화면 — 세로 영상(9:16) 양옆 검은 빈칸을 같은 하늘로. 영상 칸 안쪽은 절대 안 덮음. skyOnly = 빈칸이 좁아 양·글은 버튼 줄 위로 간 때 */
+export function LiveNewYearSides({ skyOnly = false }: { skyOnly?: boolean }) {
   const now = useNewYearNow();
   const { phase, year, sheep, message } = newYearScene(now);
   const eve = phase === "eve";
@@ -118,11 +118,11 @@ export function LiveNewYearSides() {
       </div>
       <div aria-hidden="true" data-live-newyear-side="right" style={{ ...panel, right: 0 }}>
         {stars}
-        <div style={{ position: "absolute", left: 0, right: 0, bottom: "11%", display: "flex", flexDirection: "column", alignItems: "center", color: "#FFFFFF", textAlign: "center", textShadow: "0 1px 6px rgba(20,18,60,0.6)" }}>
+        {skyOnly ? null : <div style={{ position: "absolute", left: 0, right: 0, bottom: "11%", display: "flex", flexDirection: "column", alignItems: "center", color: "#FFFFFF", textAlign: "center", textShadow: "0 1px 6px rgba(20,18,60,0.6)" }}>
           <YearNumber year={year} height="min(30cqw, 120px)" ink="#FFFFFF" />
           <div style={{ marginTop: 8, fontSize: "min(9cqw, 32px)", fontWeight: 800, lineHeight: 1.25, wordBreak: "keep-all" }}>{eve ? <>새해까지 <span style={{ fontSize: "1.45em", fontWeight: 900 }}>{moment.mark}{moment.kind === "count" ? "초" : ""}</span></> : message}</div>
           {sheep ? <Art name="sheep" className="ruru-ny-sheep" style={{ width: "min(74cqw, 300px)", marginTop: 10 }} /> : null}
-        </div>
+        </div>}
         {sea("-700px")}
       </div>
     </>
@@ -131,7 +131,7 @@ export function LiveNewYearSides() {
 
 /** 방송 화면 폰 — 버튼 줄 위에 솜구름 + 구름 뒤에서 내다보는 양. 1분에 한 번 쑥 올라와 손을 흔들고 내려감, 가끔 웃음.
  *  양이 다 올라와도 LIVE_BAR_RISE 안 — 채팅 칸이 그만큼 위로 비켜서 글·상품 카드를 안 가림.
- *  wide(PC)는 옆 풍경에 같은 글이 있어 줄을 안 그림. 0시부터 30초는 폰·PC 모두 버튼 줄 위로 불꽃 */
+ *  wide(PC, 영상 옆 빈칸이 넉넉할 때)는 옆 풍경에 같은 글이 있어 줄을 안 그림. 0시부터 30초는 폰·PC 모두 버튼 줄 위로 불꽃 */
 export function LiveNewYearBar({ wide = false }: { wide?: boolean }) {
   const now = useNewYearNow();
   const { sheep } = newYearScene(now);

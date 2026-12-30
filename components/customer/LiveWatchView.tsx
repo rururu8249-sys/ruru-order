@@ -917,6 +917,8 @@ export default function LiveWatchView(props: Props) {
   const rootRef = useRef<HTMLDivElement | null>(null);
   const bottomBarRef = useRef<HTMLDivElement | null>(null);
   const [bottomBarHeight, setBottomBarHeight] = useState<number | null>(null);
+  const [sideGap, setSideGap] = useState(999);
+  const videoAreaRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     const bar = bottomBarRef.current;
     if (!bar || isDesktop) return;
@@ -1099,6 +1101,9 @@ export default function LiveWatchView(props: Props) {
       const fw = Math.min(w, h * 9 / 16);
       const fh = fw * 16 / 9;
       setVideoFrame({ x: el.offsetLeft + (w - fw) / 2, y: el.offsetTop + (h - fh) / 2, w: fw, h: fh });
+      // [2026-12-30] 새해 장식 자리 — PC 영상 양옆 빈칸 폭(버튼 줄 높이가 바뀌어도 값이 안 흔들리게 바깥 칸 기준)
+      const area = videoAreaRef.current;
+      if (area) setSideGap((area.clientWidth - ((area.clientHeight - 72) * 9) / 16) / 2);
     };
     calc();
     const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(calc) : null;
@@ -1223,6 +1228,9 @@ export default function LiveWatchView(props: Props) {
   //   가져오기가 끊기면(2번 연속 확인) 자동으로 예전처럼 유튜브 채팅창 + 사이트 채팅 두 칸.
   //   [17:29] 처음 열 땐 한 채팅창으로 시작(예전엔 두 칸으로 시작했다가 15~30초 뒤 사라져 깜빡였음) — 끊긴 상태면 첫 확인(1초 안쪽)에 바로 두 칸.
   const desktopChatWidth = adminDual ? "clamp(260px, 24vw, 440px)" : isWidePc ? "clamp(280px, 35vw, 560px)" : "clamp(260px, 33vw, 330px)";
+  // [2026-12-30 사장님 「방송화면 양·D-n 안 나와」] 채팅 두 칸·좁은 창이면 영상 옆 빈칸이 없어 새해 장식이 통째로 사라졌음 → 그땐 폰처럼 버튼 줄 위에
+  const newYearBarOnPc = newYear && isDesktop && sideGap < 150;
+  const videoBottomGap = newYearBarOnPc ? 82 : 72;
   const videoRight = isDesktop && !focus ? (adminDual ? `calc(${desktopChatWidth} * 2)` : desktopChatWidth) : 0;
   // [11:46 사장님] 자주 쓰는 말 판이 열려 있으면 영상 칸을 그만큼 좁혀 영상이 왼쪽으로 가고, 판은 영상과 채팅 사이 빈칸에(영상 안 가림)
   const [quickOpen, setQuickOpen] = useState(false);
@@ -1517,9 +1525,9 @@ export default function LiveWatchView(props: Props) {
       style={{ WebkitTouchCallout: "none", position: "fixed", inset: 0, zIndex: 60, background: "#000000", color: "#FFFFFF", overflow: "hidden", fontFamily: LIVE_FONT, textRendering: "optimizeLegibility", overscrollBehavior: "none", outline: "none" }}
     >
       {/* PC 영상 영역 / 폰은 기존 화면 전체 배치 */}
-      <div data-live-video="1" style={isDesktop ? { position: "absolute", left: 0, right: videoAreaRight, top: 0, bottom: 0, overflow: "hidden" } : { display: "contents" }}>
+      <div ref={videoAreaRef} data-live-video="1" style={isDesktop ? { position: "absolute", left: 0, right: videoAreaRight, top: 0, bottom: 0, overflow: "hidden" } : { display: "contents" }}>
       {/* [2026-11-15 06:09] 영상은 원본 크기 그대로(자르기·키우기 없음). */}
-      <div style={{ position: "absolute", left: 0, right: 0, top: 0, width: "100%", height: freezeVideo ? `calc(${videoBaseH.current}px - 72px - env(safe-area-inset-bottom))` : "calc(100% - 72px - env(safe-area-inset-bottom))", overflow: "hidden", containerType: "size", background: "#000000", transform: isDesktop || videoScale === 1 ? "none" : `scale(${videoScale})`, transformOrigin: "50% 50%", transition: "transform 0.2s" }}>
+      <div style={{ position: "absolute", left: 0, right: 0, top: 0, width: "100%", height: freezeVideo ? `calc(${videoBaseH.current}px - 72px - env(safe-area-inset-bottom))` : `calc(100% - ${videoBottomGap}px - env(safe-area-inset-bottom))`, overflow: "hidden", containerType: "size", background: "#000000", transform: isDesktop || videoScale === 1 ? "none" : `scale(${videoScale})`, transformOrigin: "50% 50%", transition: "transform 0.2s" }}>
         <iframe
           ref={iframeRef}
           key={`${videoId}-${reloadKey}`}
@@ -1531,7 +1539,7 @@ export default function LiveWatchView(props: Props) {
           style={{ position: "absolute", left: 0, top: -YT_EDGE_CROP, width: "100%", height: `calc(100% + ${YT_EDGE_CROP * 2}px)`, border: 0, background: "#000000" }}
         />
         {/* [2026-12-27] 새해 테마 PC — 세로 영상 양옆 검은 빈칸에만 양·구름 풍경 */}
-        {newYear && isDesktop ? <LiveNewYearSides /> : null}
+        {newYear && isDesktop ? <LiveNewYearSides skyOnly={newYearBarOnPc} /> : null}
         {/* 워터마크(사장님 06:08 「강아지 왼쪽 필수·오른쪽 글씨」) — 영상은 그대로, 그림만 위에.
             유튜브 공유·나중에 보기(왼쪽 아래)·YouTube 로고(오른쪽 아래)는 iframe 크기와 상관없이 가장자리 고정 px(실측)라 그림도 고정 px.
             강아지: 불투명, 아래 가장자리에서 빼꼼(가슴은 칸 밖) → 공유 버튼 완전히 덮음.
@@ -1992,11 +2000,11 @@ export default function LiveWatchView(props: Props) {
 
       {/* 맨 아래 줄 — [2026-11-26 VER3 시안 LiveClean] 폰 = [채팅하기…][상품 N][주문서 N] 알약 3개(유튜브 앱처럼), 더보기는 위 오른쪽 ⋯ 로.
           겨울 테마면 아래 줄만 짙은 초록 + 금색 선, 주문서 빨강(영상은 안 가림). PC 는 예전 넓은 상품 버튼 + 주문서. */}
-      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : newYear ? "40px 12px calc(10px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : newYear ? (isDesktop ? "#34386F" : "linear-gradient(transparent 12px, #34386F 26px)") : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas ? "2px solid #C9A24A" : undefined }}>
+      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: newYearBarOnPc ? "38px 12px calc(8px + env(safe-area-inset-bottom))" : isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : newYear ? "40px 12px calc(10px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : newYear ? (isDesktop && !newYearBarOnPc ? "#34386F" : "linear-gradient(transparent 12px, #34386F 26px)") : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas ? "2px solid #C9A24A" : undefined }}>
         {xmas ? <LiveXmasSnowDrift /> : null}
         {xmas ? <LiveXmasGarland /> : null}
         {xmas ? <LiveXmasSleigh /> : null}
-        {newYear ? <LiveNewYearBar wide={isDesktop} /> : null}
+        {newYear ? <LiveNewYearBar wide={isDesktop && !newYearBarOnPc} /> : null}
         {isDesktop ? (
         <button type="button" data-live-catalog-button onClick={() => openProductList("all")} aria-label={`방송 상품 목록 보기 (${totalCount}개)`} style={{ position: "relative", flexShrink: 0, width: isDesktop ? "208px" : "52px", height: "52px", padding: isDesktop ? "4px 12px 4px 4px" : 0, border: "2px solid #FFFFFF", borderRadius: "12px", background: "#F5F5F5", fontFamily: "inherit", cursor: "pointer", ...(isDesktop ? { display: "flex", alignItems: "center", gap: "10px", color: "#111111" } : {}) }}>
           {thumbUrl ? (
