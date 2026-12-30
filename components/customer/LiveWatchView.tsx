@@ -1230,7 +1230,7 @@ export default function LiveWatchView(props: Props) {
   const desktopChatWidth = adminDual ? "clamp(260px, 24vw, 440px)" : isWidePc ? "clamp(280px, 35vw, 560px)" : "clamp(260px, 33vw, 330px)";
   // [2026-12-30 사장님 「방송화면 양·D-n 안 나와」] 채팅 두 칸·좁은 창이면 영상 옆 빈칸이 없어 새해 장식이 통째로 사라졌음 → 그땐 폰처럼 버튼 줄 위에
   const newYearBarOnPc = newYear && isDesktop && sideGap < 150;
-  const videoBottomGap = newYearBarOnPc ? 82 : 72;
+  const videoBottomGap = 72;
   const videoRight = isDesktop && !focus ? (adminDual ? `calc(${desktopChatWidth} * 2)` : desktopChatWidth) : 0;
   // [11:46 사장님] 자주 쓰는 말 판이 열려 있으면 영상 칸을 그만큼 좁혀 영상이 왼쪽으로 가고, 판은 영상과 채팅 사이 빈칸에(영상 안 가림)
   const [quickOpen, setQuickOpen] = useState(false);
@@ -2000,7 +2000,7 @@ export default function LiveWatchView(props: Props) {
 
       {/* 맨 아래 줄 — [2026-11-26 VER3 시안 LiveClean] 폰 = [채팅하기…][상품 N][주문서 N] 알약 3개(유튜브 앱처럼), 더보기는 위 오른쪽 ⋯ 로.
           겨울 테마면 아래 줄만 짙은 초록 + 금색 선, 주문서 빨강(영상은 안 가림). PC 는 예전 넓은 상품 버튼 + 주문서. */}
-      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: newYearBarOnPc ? "38px 12px calc(8px + env(safe-area-inset-bottom))" : isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : newYear ? "40px 12px calc(10px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : newYear ? (isDesktop && !newYearBarOnPc ? "#34386F" : "linear-gradient(transparent 12px, #34386F 26px)") : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas ? "2px solid #C9A24A" : undefined }}>
+      <div ref={bottomBarRef} data-live-bottom-bar style={{ position: "absolute", left: 0, right: isDesktop ? videoAreaRight : 0, bottom: 0, padding: newYearBarOnPc ? "28px 12px calc(8px + env(safe-area-inset-bottom))" : isDesktop ? "8px 12px calc(8px + env(safe-area-inset-bottom))" : newYear ? "28px 12px calc(10px + env(safe-area-inset-bottom))" : "10px 12px calc(10px + env(safe-area-inset-bottom))", display: "flex", flexWrap: isDesktop ? "wrap" : "nowrap", alignItems: "center", justifyContent: isDesktop ? "center" : undefined, gap: isDesktop ? "16px" : "8px", background: xmas ? "#123A2C" : newYear ? (isDesktop && !newYearBarOnPc ? "#34386F" : "linear-gradient(transparent 12px, #34386F 22px)") : isDesktop ? "#000000" : "#0F0F0F", borderTop: xmas ? "2px solid #C9A24A" : undefined }}>
         {xmas ? <LiveXmasSnowDrift /> : null}
         {xmas ? <LiveXmasGarland /> : null}
         {xmas ? <LiveXmasSleigh /> : null}
