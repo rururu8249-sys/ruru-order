@@ -103,6 +103,7 @@ const SLIM_GAP = 16;
 const SLIM_PAD_R = 14;
 // [2026-12-30 20:52·20:57 사장님 «가로 배너 길이가 길다»·문구 «방송에서 저요! 접수 › 카톡채널 루루동이 추가 › 대화방 주문&결제 클릭»] 1·2·3 번호로 쌓아 폭 472 → 308. 흐르는 공지는 카드 맨 아래 칸으로 붙여 한 덩어리(20:59 «공지 길이도 줄이자»·21:04 «진짜 웹디자이너처럼»).
 // [21:09 사장님 «상품 위젯이랑 붙여 주고 가로 폭이 너무 좁다»] 폭 400, 높이를 상품 카드(258)와 같게 해서 네모 하나로 딱 붙인다.
+// [21:14 사장님 «손님들이 이걸 볼 때 어떻게 해야 좋을지»] 글 대신 손님이 실제로 보는 모양: 채팅 말풍선 · 카톡 검색창 · 분홍 버튼.
 //   공지 켜짐 = 그림 218 + 공지 40, 꺼짐 = 그림 258(-full).
 const SLIM_BANNER_W = 400;
 const SLIM_BANNER_H = 218;
@@ -1006,7 +1007,7 @@ export default function ProductWidgetClient() {
           }}
         >
           <div style={{ width: `${SLIM_BANNER_W}px`, height: `${SLIM_CARD_H}px`, borderRadius: "10px 0 0 10px", overflow: "hidden" }}>
-          <img src={tickerText ? "/widget-order-banner-slim-v6.png" : "/widget-order-banner-slim-v6-full.png"} alt="" draggable={false} style={{ display: "block", width: `${SLIM_BANNER_W}px`, height: `${tickerText ? SLIM_BANNER_H : SLIM_CARD_H}px` }} />
+          <img src={tickerText ? "/widget-order-banner-slim-v7.png" : "/widget-order-banner-slim-v7-full.png"} alt="" draggable={false} style={{ display: "block", width: `${SLIM_BANNER_W}px`, height: `${tickerText ? SLIM_BANNER_H : SLIM_CARD_H}px` }} />
           {tickerText ? (
             <div data-ruru-widget-ticker style={{ height: `${SLIM_TICKER_H}px`, overflow: "hidden", background: "#111111", display: "flex", alignItems: "center" }}>
               {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
