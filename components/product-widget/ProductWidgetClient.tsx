@@ -88,13 +88,13 @@ const GLASS_BG = "rgba(20, 17, 24, 0.42)";   // 사진 빈칸 + 글자 띠 공�
 //   신발·가방·상의 위주라 1:1이 더 맞고, 흐린 배경 채우기 덕에 어떤 비율 사진이 와도 빈칸이 없다.
 //   프리즘 네모(280×542)는 그대로 둬도 된다 — 왼쪽 아래 기준이라 위에 여백만 생기고 방송이 그대로 비친다.
 const CARD_FIXED_H_CONST = 200 + 120;
-// [2026-11-29] ?banner=1 ㄱ자 위젯 — 주문방법 배너 원본(1520×507) 비율 그대로
+// [2026-11-29] ?banner=old(12/30 전엔 ?banner=1) ㄱ자 위젯 — 주문방법 배너 원본(1520×507) 비율 그대로
 // [07:38 사장님 «상품 사진 칸 높이만큼 한 줄로»] 원본 배너의 빈 여백·밑줄만 잘라낸 그림(1494×482), 높이 = 사진칸(200)
 const BANNER_H = 200;
 // [07:51 사장님 첨부 두 줄 배너] 1564×906, 높이 = 사진칸(200)
 const BANNER_W = Math.round((BANNER_H * 1564) / 906);
 // [2026-12-30 사장님 «배너 위젯이 엄청 크다 — 예쁘고 직관적이게»] ?banner=2 = 작은 배너. 한 줄 배너(582×72) + 흐르는 공지(켤 때만) + 낮은 상품 카드.
-//   방송 화면 폭 95% 로 놓으면 카드 폭 약 24%·높이 약 17%(예전 ?banner=1 은 33%·30%). ?banner=1 은 그대로.
+//   방송 화면 폭 95% 로 놓으면 카드 폭 약 24%·높이 약 17%(예전 ?banner=1 은 33%·30%).
 const SLIM_LEFT_W = 582;
 const SLIM_GAP = 8;
 const SLIM_BANNER_H = 72;
@@ -494,15 +494,20 @@ export default function ProductWidgetClient() {
   //   네모 크기 = 배너 폭 + 카드 폭 × 카드 높이.
   const [bannerMode, setBannerMode] = useState(false);
   const [slimMode, setSlimMode] = useState(false);
+  // [2026-12-30 20:35 사장님 «동일 주소로 해줘»] 프리즘에 이미 넣어 둔 ?banner=1 도 작은 배너로. 예전 큰 배너는 ?banner=old.
+  //   예전 네모(가로 545 : 세로 320)에선 위아래가 남으므로 위쪽에 맞춘다(예전 배너가 있던 자리).
+  const [slimLift, setSlimLift] = useState(0);
   useEffect(() => {
     let banner = false, slim = false;
-    try { const v = new URLSearchParams(window.location.search).get("banner"); banner = v === "1"; slim = v === "2"; } catch {}
+    try { const v = new URLSearchParams(window.location.search).get("banner"); banner = v === "old"; slim = v === "1" || v === "2"; } catch {}
     setBannerMode(banner);
     setSlimMode(slim);
     const CARD_W = slim ? SLIM_LEFT_W + SLIM_GAP + 200 : banner ? BANNER_W + 200 : 200, CARD_H = slim ? SLIM_CARD_H : CARD_FIXED_H_CONST;
     const calc = () => {
       const s = Math.min(window.innerWidth / CARD_W, window.innerHeight / CARD_H);
-      setFitScale(Number.isFinite(s) && s > 0 ? Math.min(4, s) : 1);
+      const fit = Number.isFinite(s) && s > 0 ? Math.min(4, s) : 1;
+      setFitScale(fit);
+      setSlimLift(slim ? Math.max(0, window.innerHeight - CARD_H * fit) : 0);
     };
     calc();
     window.addEventListener("resize", calc);
@@ -964,7 +969,7 @@ export default function ProductWidgetClient() {
   const shownOptionRows = slimMode && optionRows.length > 1 ? [optionRows[optTick % optionRows.length]] : optionRows;
 
   return (
-    <div style={{ position: "fixed", inset: 0, background: "transparent", pointerEvents: "none", fontFamily: "Pretendard, Arial, sans-serif" }}>
+    <div style={{ position: "fixed", inset: `0 0 ${slimLift}px 0`, background: "transparent", pointerEvents: "none", fontFamily: "Pretendard, Arial, sans-serif" }}>
       {/* [2026-07-12 사장님 확정] 내장 배너 제거 — 위젯은 상품카드만. 주문방법 배너는
           PRISM에 PNG 이미지 소스로 직접 올려서 운영(두 겹 표시 방지). 기본 위치도 원래 좌하단 복원. */}
       {/* 카드·오버레이·폭죽을 한 앵커에 묶는다. [2026-09-13] 왼쪽 아래 딱 붙여 네모에 꽉 차게(비율 고정) 확대/축소 */}
