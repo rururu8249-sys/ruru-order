@@ -95,22 +95,16 @@ const BANNER_H = 200;
 const BANNER_W = Math.round((BANNER_H * 1564) / 906);
 // [2026-12-30 사장님 «배너 위젯이 엄청 크다 — 예쁘고 직관적이게»] ?banner=2 = 작은 배너. 한 줄 배너(582×72) + 흐르는 공지(켤 때만) + 낮은 상품 카드.
 //   방송 화면 폭 95% 로 놓으면 카드 폭 약 24%·높이 약 17%(예전 ?banner=1 은 33%·30%).
-// [2026-12-30 21:18 사장님 «처음 가로 배너가 디자인이 더 좋다 · 위젯을 밑으로 내리면?»] 3단계 카드(400×258)를 접고 처음 한 줄 배너로 되돌림.
-//   답답했던 원인 = 유튜브 앱 왕관 버튼이 글씨를 덮던 것 → 배너·공지를 상품 카드 «아래 끝»에 맞춰 내려 왕관을 피한다. 양 끝 여백 14.
-//   전체 네모(790×258)·주소는 그대로 — 프리즘 무변경.
+// [2026-12-30 21:29 사장님 «일자 배열이 좋은데 가로 폭을 줄이면 위젯이 화면에 꽉 차고 가독성 좋게»] 한 줄 배너(554)를 두 줄(330×152)로 접었다.
+//   위젯 전체 폭 790 → 566 이라 화면 폭에 맞추면 카드·글씨가 약 1.4배 커진다. ㄱ자 배열·3단계 카드는 접음.
+//   배너·공지는 상품 카드 아래 끝에 맞춘다 — 왼쪽 위는 유튜브 앱 왕관 버튼 자리.
 const SLIM_PAD_L = 14;
-const SLIM_LEFT_W = 554;
+const SLIM_LEFT_W = 330;
 const SLIM_GAP = 8;
 const SLIM_PAD_R = 14;
-const SLIM_BANNER_H = Math.round((SLIM_LEFT_W * 216) / 1746);
+const SLIM_BANNER_H = 152;
 const SLIM_TICKER_H = 42;
 const SLIM_CARD_H = 258;
-// [2026-12-30 21:22 사장님 «상품 나오는 부분을 오른쪽 밑으로 ㄱ자 모양으로»] 위 = 배너·공지(오른쪽 맞춤 580), 그 오른쪽 끝 아래 = 상품 카드.
-//   왼쪽 위(유튜브 앱 왕관 버튼 자리)는 비워 둔다. 네모가 납작하면(예: 790×258) 들어갈 높이가 없으니 위의 가로 배열 그대로.
-const SLIM_L_W = 580;
-const SLIM_L_BANNER_H = Math.round((SLIM_L_W * 216) / 1746);
-const SLIM_L_GAP = 6;
-const SLIM_L_H = SLIM_L_BANNER_H + SLIM_L_GAP + SLIM_TICKER_H + SLIM_L_GAP + SLIM_CARD_H;
 
 // 주문성공(초록) / 입금·카드완료(파랑) 알림 배너
 type ToastItem = { icon: string; title: string; name: string; detail: string; tone: "green" | "blue" | "pink"; amount?: string };
@@ -505,10 +499,10 @@ export default function ProductWidgetClient() {
   //   네모 크기 = 배너 폭 + 카드 폭 × 카드 높이.
   const [bannerMode, setBannerMode] = useState(false);
   const [slimMode, setSlimMode] = useState(false);
-  const [slimL, setSlimL] = useState(false);
   // [2026-12-30 20:35 사장님 «동일 주소로 해줘»] 프리즘에 이미 넣어 둔 ?banner=1 도 작은 배너로. 예전 큰 배너는 ?banner=old.
   //   예전 네모(가로 545 : 세로 320)에선 위아래가 남으므로 위쪽에 맞춘다(예전 배너가 있던 자리).
   const [slimLift, setSlimLift] = useState(0);
+  const [slimLeft, setSlimLeft] = useState(0); // 네모가 납작해 옆이 남으면 오른쪽에 붙인다(상품 카드 자리 유지)
   useEffect(() => {
     let banner = false, slim = false;
     try { const v = new URLSearchParams(window.location.search).get("banner"); banner = v === "old"; slim = v === "1" || v === "2"; } catch {}
@@ -516,13 +510,12 @@ export default function ProductWidgetClient() {
     setSlimMode(slim);
     const CARD_W = slim ? SLIM_PAD_L + SLIM_LEFT_W + SLIM_GAP + 200 + SLIM_PAD_R : banner ? BANNER_W + 200 : 200;
     const calc = () => {
-      const bent = slim && window.innerHeight / window.innerWidth >= SLIM_L_H / CARD_W - 0.01;
-      setSlimL(bent);
-      const CARD_H = bent ? SLIM_L_H : slim ? SLIM_CARD_H : CARD_FIXED_H_CONST;
+      const CARD_H = slim ? SLIM_CARD_H : CARD_FIXED_H_CONST;
       const s = Math.min(window.innerWidth / CARD_W, window.innerHeight / CARD_H);
       const fit = Number.isFinite(s) && s > 0 ? Math.min(4, s) : 1;
       setFitScale(fit);
       setSlimLift(slim ? Math.max(0, window.innerHeight - CARD_H * fit) : 0);
+      setSlimLeft(slim ? Math.max(0, window.innerWidth - CARD_W * fit) : 0);
     };
     calc();
     window.addEventListener("resize", calc);
@@ -981,15 +974,10 @@ export default function ProductWidgetClient() {
   //   → 카드 전체를 200×320(09-19 전엔 387) 으로 못 박고, 글자 띠가 아래를 차지한 «나머지»가 사진칸. 사진은 그 칸 안에 통째로 들어간다(contain, 잘림 없음).
   //   세로 사진은 칸에 꽉 차고 가로 사진은 위아래에 카드색이 남는다 — 어느 상품이든 방송 화면에서 차지하는 네모는 같다.
   const CARD_FIXED_H = slimMode ? SLIM_CARD_H : CARD_FIXED_H_CONST;   // = 320 (09-19, 예전 387)
-  // 배너·공지 묶음의 폭·왼쪽 자리. ㄱ자면 카드와 오른쪽 끝을 맞춘다. 공지가 꺼지면 카드가 그만큼 올라붙는다.
-  const slimW = slimL ? SLIM_L_W : SLIM_LEFT_W;
-  const slimX = slimL ? SLIM_PAD_L + SLIM_LEFT_W + SLIM_GAP + CARD - SLIM_L_W : SLIM_PAD_L;
-  const slimTopH = slimL ? SLIM_L_BANNER_H + (tickerText ? SLIM_L_GAP + SLIM_TICKER_H : 0) : 0;
-  const cardBottom = slimL ? SLIM_L_H - slimTopH - SLIM_L_GAP - SLIM_CARD_H : 0;
   const shownOptionRows = slimMode && optionRows.length > 1 ? [optionRows[optTick % optionRows.length]] : optionRows;
 
   return (
-    <div style={{ position: "fixed", inset: `0 0 ${slimLift}px 0`, background: "transparent", pointerEvents: "none", fontFamily: "Pretendard, Arial, sans-serif" }}>
+    <div style={{ position: "fixed", inset: `0 0 ${slimLift}px ${slimLeft}px`, background: "transparent", pointerEvents: "none", fontFamily: "Pretendard, Arial, sans-serif" }}>
       {/* [2026-07-12 사장님 확정] 내장 배너 제거 — 위젯은 상품카드만. 주문방법 배너는
           PRISM에 PNG 이미지 소스로 직접 올려서 운영(두 겹 표시 방지). 기본 위치도 원래 좌하단 복원. */}
       {/* 카드·오버레이·폭죽을 한 앵커에 묶는다. [2026-09-13] 왼쪽 아래 딱 붙여 네모에 꽉 차게(비율 고정) 확대/축소 */}
@@ -1013,11 +1001,11 @@ export default function ProductWidgetClient() {
         <div
           data-ruru-widget-slim
           style={{
-            position: "absolute", left: `${slimX * fitScale}px`, bottom: `${(slimL ? SLIM_L_H - slimTopH : 0) * fitScale}px`, width: `${slimW}px`,
+            position: "absolute", left: `${SLIM_PAD_L * fitScale}px`, bottom: 0, width: `${SLIM_LEFT_W}px`,
             transform: fitScale !== 1 ? `scale(${fitScale})` : undefined, transformOrigin: "bottom left",
           }}
         >
-          <img src="/widget-order-banner-slim-v2.png" alt="" draggable={false} style={{ display: "block", width: `${slimW}px`, height: `${slimL ? SLIM_L_BANNER_H : SLIM_BANNER_H}px` }} />
+          <img src="/widget-order-banner-2line.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
           {tickerText ? (
             <div data-ruru-widget-ticker style={{ marginTop: "6px", height: `${SLIM_TICKER_H}px`, borderRadius: "12px", overflow: "hidden", background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center" }}>
               {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
@@ -1034,7 +1022,7 @@ export default function ProductWidgetClient() {
         style={{
           position: "absolute",
           left: slimMode ? `${(SLIM_PAD_L + SLIM_LEFT_W + SLIM_GAP) * fitScale}px` : bannerMode ? `${BANNER_W * fitScale}px` : 0,
-          bottom: `${cardBottom * fitScale}px`,
+          bottom: 0,
           transform: fitScale !== 1 ? `scale(${fitScale})` : undefined,
           transformOrigin: "bottom left",
           width: `${CARD}px`,
