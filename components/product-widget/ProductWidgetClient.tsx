@@ -95,10 +95,14 @@ const BANNER_H = 200;
 const BANNER_W = Math.round((BANNER_H * 1564) / 906);
 // [2026-12-30 사장님 «배너 위젯이 엄청 크다 — 예쁘고 직관적이게»] ?banner=2 = 작은 배너. 한 줄 배너(582×72) + 흐르는 공지(켤 때만) + 낮은 상품 카드.
 //   방송 화면 폭 95% 로 놓으면 카드 폭 약 24%·높이 약 17%(예전 ?banner=1 은 33%·30%).
-const SLIM_LEFT_W = 582;
-const SLIM_GAP = 8;
-const SLIM_BANNER_H = 72;
-const SLIM_TICKER_H = 42;
+// [2026-12-30 20:42 사장님 «가독성 떨어짐·뭔가 답답해»] 검정 테두리·검정 칸을 걷고, 화면 끝에 안 붙게 여백을 둔다.
+//   왼쪽 여백은 유튜브 앱 왕관 버튼 자리(글자를 덮던 것). 카드 안 글씨는 키움. 전체 네모(790×258)는 그대로 — 프리즘 무변경.
+const SLIM_PAD_L = 88;
+const SLIM_LEFT_W = 472;
+const SLIM_GAP = 16;
+const SLIM_PAD_R = 14;
+const SLIM_BANNER_H = 60;
+const SLIM_TICKER_H = 40;
 const SLIM_CARD_H = 258;
 
 // 주문성공(초록) / 입금·카드완료(파랑) 알림 배너
@@ -502,7 +506,7 @@ export default function ProductWidgetClient() {
     try { const v = new URLSearchParams(window.location.search).get("banner"); banner = v === "old"; slim = v === "1" || v === "2"; } catch {}
     setBannerMode(banner);
     setSlimMode(slim);
-    const CARD_W = slim ? SLIM_LEFT_W + SLIM_GAP + 200 : banner ? BANNER_W + 200 : 200, CARD_H = slim ? SLIM_CARD_H : CARD_FIXED_H_CONST;
+    const CARD_W = slim ? SLIM_PAD_L + SLIM_LEFT_W + SLIM_GAP + 200 + SLIM_PAD_R : banner ? BANNER_W + 200 : 200, CARD_H = slim ? SLIM_CARD_H : CARD_FIXED_H_CONST;
     const calc = () => {
       const s = Math.min(window.innerWidth / CARD_W, window.innerHeight / CARD_H);
       const fit = Number.isFinite(s) && s > 0 ? Math.min(4, s) : 1;
@@ -993,17 +997,17 @@ export default function ProductWidgetClient() {
         <div
           data-ruru-widget-slim
           style={{
-            position: "absolute", left: 0, bottom: 0, width: `${SLIM_LEFT_W}px`, height: `${SLIM_CARD_H}px`,
+            position: "absolute", left: `${SLIM_PAD_L * fitScale}px`, bottom: 0, width: `${SLIM_LEFT_W}px`, height: `${SLIM_CARD_H}px`,
             transform: fitScale !== 1 ? `scale(${fitScale})` : undefined, transformOrigin: "bottom left",
           }}
         >
-          <img src="/widget-order-banner-slim-v2.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
+          <img src="/widget-order-banner-slim-v3.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
           {tickerText ? (
-            <div data-ruru-widget-ticker style={{ marginTop: "6px", height: `${SLIM_TICKER_H}px`, borderRadius: "12px", overflow: "hidden", background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center" }}>
+            <div data-ruru-widget-ticker style={{ marginTop: "8px", height: `${SLIM_TICKER_H}px`, overflow: "hidden", background: "rgba(0,0,0,0.42)", WebkitMaskImage: "linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent)", maskImage: "linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent)", display: "flex", alignItems: "center" }}>
               {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
               <div key={tickerText} data-ruru-widget-ticker-run style={{ display: "flex", flexShrink: 0, minWidth: "200%", willChange: "transform", animation: `ruruTicker ${tickerSeconds(tickerText)}s linear infinite` }}>
                 {[0, 1].map((i) => (
-                  <span key={i} aria-hidden={i === 1} style={{ flex: "1 0 50%", boxSizing: "border-box", paddingRight: "60px", whiteSpace: "nowrap", fontSize: "23px", fontWeight: 800, lineHeight: 1, color: "#FFFFFF" }}>{tickerText}</span>
+                  <span key={i} aria-hidden={i === 1} style={{ flex: "1 0 50%", boxSizing: "border-box", paddingRight: "60px", whiteSpace: "nowrap", fontSize: "25px", fontWeight: 800, lineHeight: 1, color: "#FFFFFF", textShadow: "0 1px 3px rgba(0,0,0,0.7)" }}>{tickerText}</span>
                 ))}
               </div>
             </div>
@@ -1013,7 +1017,7 @@ export default function ProductWidgetClient() {
       <div
         style={{
           position: "absolute",
-          left: slimMode ? `${(SLIM_LEFT_W + SLIM_GAP) * fitScale}px` : bannerMode ? `${BANNER_W * fitScale}px` : 0,
+          left: slimMode ? `${(SLIM_PAD_L + SLIM_LEFT_W + SLIM_GAP) * fitScale}px` : bannerMode ? `${BANNER_W * fitScale}px` : 0,
           bottom: 0,
           transform: fitScale !== 1 ? `scale(${fitScale})` : undefined,
           transformOrigin: "bottom left",
@@ -1159,7 +1163,7 @@ export default function ProductWidgetClient() {
                   띄어쓰기 없는 긴 이름도 밖으로 안 튀어나가게 overflowWrap */}
               <div
                 style={{
-                  fontSize: "16px", fontWeight: 900, lineHeight: 1.2, color: "#FFE59A", wordBreak: "keep-all", overflowWrap: "anywhere",
+                  fontSize: slimMode ? "20px" : "16px", fontWeight: 900, lineHeight: 1.2, color: slimMode ? "#FFFFFF" : "#FFE59A", wordBreak: "keep-all", overflowWrap: "anywhere",
                   ...(slimMode ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" } : null),
                 }}
               >
@@ -1172,7 +1176,7 @@ export default function ProductWidgetClient() {
                   <span
                     style={{
                       flexShrink: 0, marginTop: "1px",
-                      fontSize: "10px", fontWeight: 900, lineHeight: 1, letterSpacing: "0.02em",
+                      fontSize: slimMode ? "13px" : "10px", fontWeight: 900, lineHeight: 1, letterSpacing: "0.02em",
                       color: "#fff", background: "rgba(255,255,255,0.18)",
                       borderRadius: "5px", padding: "3px 5px",
                     }}
@@ -1181,7 +1185,7 @@ export default function ProductWidgetClient() {
                   </span>
                   <span
                     style={{
-                      minWidth: 0, fontSize: "13px", fontWeight: 800, lineHeight: 1.3, color: row.label === "색상" ? "#9EEAFF" : "#C5F5B2",
+                      minWidth: 0, fontSize: slimMode ? "17px" : "13px", fontWeight: 800, lineHeight: slimMode ? 1.2 : 1.3, color: slimMode ? "#FFFFFF" : row.label === "색상" ? "#9EEAFF" : "#C5F5B2",
                       wordBreak: "keep-all", overflowWrap: "anywhere",
                       ...(slimMode ? { whiteSpace: "nowrap" as const, overflow: "hidden", textOverflow: "ellipsis" } : null),
                     }}
@@ -1192,7 +1196,7 @@ export default function ProductWidgetClient() {
               ))}
 
               {/* 4) 남은 수량(왼쪽 끝) ······ 금액(오른쪽 끝) — [사장님 «금액 앞에 붙어 있으면 안 됨»] 양끝으로 떨어뜨림 */}
-              <div style={{ marginTop: "6px", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px" }}>
+              <div style={{ marginTop: slimMode ? "4px" : "6px", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px" }}>
                 <span
                   style={{
                     fontSize: "11px", fontWeight: 900, color: "#FFD9E0", visibility: stock ? "visible" : "hidden",
@@ -1201,7 +1205,7 @@ export default function ProductWidgetClient() {
                 >
                   {stock || "·"}
                 </span>
-                <span data-ruru-widget-price style={{ display: "inline-block", fontSize: "22px", fontWeight: 900, lineHeight: 1, color: "#FFE59A", whiteSpace: "nowrap", transformOrigin: "right center", animation: "ruruPricePulse 2.4s ease-in-out infinite" }}>
+                <span data-ruru-widget-price style={{ display: "inline-block", fontSize: slimMode ? "28px" : "22px", fontWeight: 900, lineHeight: 1, color: "#FFE59A", whiteSpace: "nowrap", transformOrigin: "right center", animation: "ruruPricePulse 2.4s ease-in-out infinite" }}>
                   {priceOf(current).toLocaleString("ko-KR")}
                   {/* [2026-07-23] 조합형 + 추가금 옵션 존재 시 "원~" — 고객 주문페이지 카드와 동일 규칙. 평소 상품은 "원" 그대로. */}
                   <span style={{ fontSize: "13px", fontWeight: 800, marginLeft: "1px" }}>{comboInfo && comboInfo.maxPlus > 0 ? "원~" : "원"}</span>
