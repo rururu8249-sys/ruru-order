@@ -2,6 +2,8 @@
 //   settings 한 키(widget_ticker_v1). 표시 전용(돈·주문 무관).
 export const WIDGET_TICKER_KEY = "widget_ticker_v1";
 export const WIDGET_TICKER_MAX = 120;
+/** 같은 관리자 화면의 방송 카드 스위치 ↔ 방송 설정 창이 서로 맞추는 창 이벤트 */
+export const WIDGET_TICKER_CHANGED = "ruru-widget-ticker-changed";
 export type WidgetTicker = { on: boolean; text: string };
 export const WIDGET_TICKER_DEFAULT: WidgetTicker = { on: false, text: "" };
 

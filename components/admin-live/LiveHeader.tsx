@@ -12,7 +12,7 @@ import { buildChatAnnounceText } from "@/lib/chatAnnounce";
 import { buildDetailChatLine, detailProducts } from "@/lib/productDetailModel";
 import { LIVE_PAUSED_TEXT_KEY, LIVE_PAUSED_TEXT_DEFAULT, LIVE_PAUSED_TEXT_MAX, normalizeLivePausedText } from "@/lib/livePausedText";
 import { LIVE_END_PLAN_KEY, parseLiveEndPlan, serializeLiveEndPlan, liveEndAtFor, nextKstTime, kstLabel, type LiveEndPlan } from "@/lib/liveEndPlan";
-import { WIDGET_TICKER_KEY, WIDGET_TICKER_MAX, WIDGET_TICKER_DEFAULT, normalizeTickerText, parseWidgetTicker, type WidgetTicker } from "@/lib/widgetTicker";
+import { WIDGET_TICKER_CHANGED, WIDGET_TICKER_KEY, WIDGET_TICKER_MAX, WIDGET_TICKER_DEFAULT, normalizeTickerText, parseWidgetTicker, type WidgetTicker } from "@/lib/widgetTicker";
 import { LIVE_WATCH_KEY, LIVE_WATCH_DEFAULT, parseLiveWatchSetting, serializeLiveWatchSetting, youtubeVideoIdFromUrl, type LiveWatchSetting } from "@/lib/liveWatch";
 import BroadcastVideoHistoryPicker from "./BroadcastVideoHistoryPicker";
 import { LIVE_CHAT_KEY, LIVE_CHAT_DEFAULT, LIVE_CHAT_ENTRY_MAX, parseLiveChatSetting, serializeLiveChatSetting, type LiveChatSetting } from "@/lib/liveChat";
@@ -194,12 +194,15 @@ export default function LiveHeader({
   const [tickerSaving, setTickerSaving] = useState(false);
   useEffect(() => {
     let alive = true;
-    void Promise.resolve(supabase.from("settings").select("value").eq("key", WIDGET_TICKER_KEY).maybeSingle()).then(({ data }) => {
-      if (!alive) return;
+    const load = (first: boolean) => void Promise.resolve(supabase.from("settings").select("value").eq("key", WIDGET_TICKER_KEY).maybeSingle()).then(({ data, error }) => {
+      if (!alive || error) return;
       const v = parseWidgetTicker((data as { value?: unknown } | null)?.value);
-      setTicker(v); setTickerDraft(v.text);
+      setTicker(v); if (first) setTickerDraft(v.text); // 방송 카드 스위치로 바뀐 때는 쓰던 글을 안 지운다
     }).catch(() => {});
-    return () => { alive = false; };
+    load(true);
+    const onChanged = () => load(false);
+    window.addEventListener(WIDGET_TICKER_CHANGED, onChanged);
+    return () => { alive = false; window.removeEventListener(WIDGET_TICKER_CHANGED, onChanged); };
   }, []);
   const saveTicker = async (on: boolean) => {
     if (tickerSaving) return;
@@ -211,6 +214,7 @@ export default function LiveHeader({
       if (error) throw error;
       setTicker(next); setTickerDraft(next.text);
       void pokeLiveSetting("widget_ticker");
+      window.dispatchEvent(new Event(WIDGET_TICKER_CHANGED));
       showAdminToast(on ? "흐르는 공지를 켰어요." : ticker.on ? "흐르는 공지를 껐어요." : "저장했어요.", "success");
     } catch { showAdminToast("저장하지 못했어요. 다시 눌러 주세요.", "error"); } finally { setTickerSaving(false); }
   };

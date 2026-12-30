@@ -15,6 +15,7 @@ import { useShopInfo } from "@/lib/useShopInfo";
 import { showAdminToast } from "@/lib/adminToast";
 import AdminLiveSidebarPresence from "./AdminLiveSidebarPresence";
 import AdminLiveSidebarYtChat from "./AdminLiveSidebarYtChat";
+import AdminLiveSidebarTicker from "./AdminLiveSidebarTicker";
 import AutoTestOrderSettings from "./AutoTestOrderSettings";
 
 type Props = {
@@ -231,6 +232,7 @@ export default function AdminLiveSidebar({
             {broadcastOn && broadcastCard.onTogglePause ? (
               <button type="button" disabled={broadcastCard.saving} onClick={() => broadcastCard.onTogglePause?.()} title={broadcastCard.paused ? "손님 화면에 다시 「라이브 방송 중」" : "방송은 켜 둔 채 손님 화면에 「잠시 쉬는 중」(상품·주문 그대로)"} className={broadcastCard.paused ? "mt-2 h-10 w-full rounded-lg bg-ink text-[13px] font-bold text-white transition disabled:opacity-50" : "mt-2 h-10 w-full rounded-lg border border-line bg-surface text-[13px] font-bold text-ink transition hover:bg-surface-2 disabled:opacity-50"}>{broadcastCard.paused ? "▶ 다시 시작" : "잠시 멈춤"}</button>
             ) : null}
+            {broadcastOn ? <AdminLiveSidebarTicker onOpenSettings={() => { broadcastCard.onManage(); onCloseNav?.(); }} /> : null}
             <div className="mt-1.5 grid grid-cols-2 gap-1.5">
               {broadcastOn ? (
                 <button type="button" disabled={broadcastCard.saving} onClick={() => { broadcastCard.onEnd(); onCloseNav?.(); }} className="h-9 rounded-lg border border-line bg-surface text-[13px] font-bold text-danger-tx transition hover:bg-surface-2 disabled:opacity-50">방송 종료</button>
