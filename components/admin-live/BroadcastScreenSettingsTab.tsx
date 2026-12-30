@@ -105,6 +105,17 @@ export default function BroadcastScreenSettingsTab({ onOpenEvent }: Props) {
         where="세로 방송 기준, 오른쪽 위 추천"
       />
 
+      <WidgetCard
+        icon=""
+        title="작은 배너 + 상품 카드"
+        what="주문방법 한 줄 배너와 상품 카드. 흐르는 공지는 방송 관리에서 켜고 꺼요"
+        url={productUrl ? `${productUrl}?banner=2` : ""}
+        previewUrl={origin ? `${origin}/product-widget?banner=2&preview=1` : ""}
+        w={1026}
+        h={335}
+        where="세로 방송 기준, 위쪽 가운데 추천"
+      />
+
       <div className={cardClass}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

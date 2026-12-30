@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';
+import {createUiLoader} from './admin-ui-test-loader.mjs';
+const m = createUiLoader({})('lib/widgetTicker.ts');
+assert.deepEqual(m.parseWidgetTicker(null), {on:false,text:''});
+assert.deepEqual(m.parseWidgetTicker('깨진 값'), {on:false,text:''});
+assert.deepEqual(m.parseWidgetTicker('{"on":true,"text":"  구독하면\\n무배  "}'), {on:true,text:'구독하면 무배'});
+assert.equal(m.parseWidgetTicker('{"on":"true","text":"a"}').on, false);
+assert.equal(Array.from(m.normalizeTickerText('가'.repeat(200))).length, m.WIDGET_TICKER_MAX);
+assert(m.tickerSeconds('가'.repeat(100)) > m.tickerSeconds('가'));
+console.log('test-widget-ticker 통과');

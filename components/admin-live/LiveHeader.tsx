@@ -12,6 +12,7 @@ import { buildChatAnnounceText } from "@/lib/chatAnnounce";
 import { buildDetailChatLine, detailProducts } from "@/lib/productDetailModel";
 import { LIVE_PAUSED_TEXT_KEY, LIVE_PAUSED_TEXT_DEFAULT, LIVE_PAUSED_TEXT_MAX, normalizeLivePausedText } from "@/lib/livePausedText";
 import { LIVE_END_PLAN_KEY, parseLiveEndPlan, serializeLiveEndPlan, liveEndAtFor, nextKstTime, kstLabel, type LiveEndPlan } from "@/lib/liveEndPlan";
+import { WIDGET_TICKER_KEY, WIDGET_TICKER_MAX, WIDGET_TICKER_DEFAULT, normalizeTickerText, parseWidgetTicker, type WidgetTicker } from "@/lib/widgetTicker";
 import { LIVE_WATCH_KEY, LIVE_WATCH_DEFAULT, parseLiveWatchSetting, serializeLiveWatchSetting, youtubeVideoIdFromUrl, type LiveWatchSetting } from "@/lib/liveWatch";
 import BroadcastVideoHistoryPicker from "./BroadcastVideoHistoryPicker";
 import { LIVE_CHAT_KEY, LIVE_CHAT_DEFAULT, LIVE_CHAT_ENTRY_MAX, parseLiveChatSetting, serializeLiveChatSetting, type LiveChatSetting } from "@/lib/liveChat";
@@ -186,6 +187,32 @@ export default function LiveHeader({
       setNextLiveSaved(v); setNextLiveDraft(v);
       showAdminToast(v ? "다음 라이브 안내를 저장했어요." : "다음 라이브 안내를 껐어요.", "success");
     } catch { showAdminToast("저장하지 못했어요. 다시 눌러 주세요.", "error"); } finally { setNextLiveSaving(false); }
+  };
+  // [2026-12-30 사장님 「흘러가는 공지 ON/OFF」] 방송 화면 흐르는 공지(settings widget_ticker_v1) — 작은 배너 위젯(?banner=2)에만 나옴. 표시만.
+  const [ticker, setTicker] = useState<WidgetTicker>(WIDGET_TICKER_DEFAULT);
+  const [tickerDraft, setTickerDraft] = useState("");
+  const [tickerSaving, setTickerSaving] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void Promise.resolve(supabase.from("settings").select("value").eq("key", WIDGET_TICKER_KEY).maybeSingle()).then(({ data }) => {
+      if (!alive) return;
+      const v = parseWidgetTicker((data as { value?: unknown } | null)?.value);
+      setTicker(v); setTickerDraft(v.text);
+    }).catch(() => {});
+    return () => { alive = false; };
+  }, []);
+  const saveTicker = async (on: boolean) => {
+    if (tickerSaving) return;
+    const next = { on, text: normalizeTickerText(tickerDraft) };
+    if (on && !next.text) { showAdminToast("흐르게 할 글을 먼저 적어 주세요.", "error"); return; }
+    setTickerSaving(true);
+    try {
+      const { error } = await supabase.from("settings").upsert([{ key: WIDGET_TICKER_KEY, value: JSON.stringify(next) }], { onConflict: "key" });
+      if (error) throw error;
+      setTicker(next); setTickerDraft(next.text);
+      void pokeLiveSetting("widget_ticker");
+      showAdminToast(on ? "흐르는 공지를 켰어요." : ticker.on ? "흐르는 공지를 껐어요." : "저장했어요.", "success");
+    } catch { showAdminToast("저장하지 못했어요. 다시 눌러 주세요.", "error"); } finally { setTickerSaving(false); }
   };
   const [liveChatSaving, setLiveChatSaving] = useState(false);
   useEffect(() => {
@@ -712,6 +739,19 @@ export default function LiveHeader({
               {liveEntryDraft.trim() !== liveChat.entry ? <button type="button" disabled={liveChatSaving} onClick={() => void saveLiveChat({ ...liveChat, entry: liveEntryDraft }, liveEntryDraft.trim() ? "입장 전 필독 공지를 저장했어요." : "입장 전 필독 공지를 껐어요.")} className={primaryCls}>저장</button> : null}
             </div>
             <textarea value={liveEntryDraft} onChange={(e) => setLiveEntryDraft(e.target.value.slice(0, LIVE_CHAT_ENTRY_MAX))} rows={4} placeholder={"예) 상품 추가·변경·취소는 방송 중에만 돼요.\n입금자명은 닉네임으로 보내 주세요."} aria-label="입장 전 필독 공지" className="mt-2 block min-h-[96px] w-full resize-y rounded-lg border border-line bg-surface px-3 py-2 text-[14px] leading-relaxed text-ink outline-none focus:border-ink" />
+          </div>
+          <div className="rounded-lg bg-surface-2 px-3 py-2">
+            <div className="flex items-center justify-between gap-2">
+              <div className="min-w-0">
+                <div className="text-[14px] font-bold text-ink">방송 화면 흐르는 공지</div>
+                <div className="text-[12px] text-ink-mute">작은 배너 위젯 아래로 글이 흘러가요 · {Array.from(tickerDraft).length}/{WIDGET_TICKER_MAX}자</div>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                {normalizeTickerText(tickerDraft) !== ticker.text ? <button type="button" disabled={tickerSaving} onClick={() => void saveTicker(ticker.on && Boolean(normalizeTickerText(tickerDraft)))} className={primaryCls}>저장</button> : null}
+                <Switch on={ticker.on} disabled={tickerSaving} onChange={(v) => void saveTicker(v)} label="방송 화면 흐르는 공지" />
+              </div>
+            </div>
+            <input value={tickerDraft} onChange={(e) => setTickerDraft(Array.from(e.target.value).slice(0, WIDGET_TICKER_MAX).join(""))} placeholder="예) 유튜브 구독하면 무료배송 · 주문서 제출 후 입금까지 해주세요" aria-label="흐르는 공지 글" className="mt-2 block h-10 w-full rounded-lg border border-line bg-surface px-3 text-[14px] text-ink outline-none focus:border-ink" />
           </div>
           <div className="rounded-lg bg-surface-2 px-3 py-2">
             <div className="flex items-center justify-between gap-2">

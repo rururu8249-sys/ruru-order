@@ -20,6 +20,7 @@ import { splitOptionText } from "@/lib/optionSplit";
 import { compressSizeList } from "@/lib/sizeRange";
 import { cleanProductNameForFeed } from "@/lib/feedText";
 import { isAvailableWidgetProduct, isSoldOutWidgetProduct } from "@/lib/widgetAvailability";
+import { WIDGET_TICKER_DEFAULT, WIDGET_TICKER_KEY, parseWidgetTicker, tickerSeconds, type WidgetTicker } from "@/lib/widgetTicker";
 import {
   parseWidgetRotation,
   parseWidgetHistory,
@@ -92,6 +93,13 @@ const CARD_FIXED_H_CONST = 200 + 120;
 const BANNER_H = 200;
 // [07:51 사장님 첨부 두 줄 배너] 1564×906, 높이 = 사진칸(200)
 const BANNER_W = Math.round((BANNER_H * 1564) / 906);
+// [2026-12-30 사장님 «배너 위젯이 엄청 크다 — 예쁘고 직관적이게»] ?banner=2 = 작은 배너. 한 줄 배너(582×72) + 흐르는 공지(켤 때만) + 낮은 상품 카드.
+//   방송 화면 폭 95% 로 놓으면 카드 폭 약 24%·높이 약 17%(예전 ?banner=1 은 33%·30%). ?banner=1 은 그대로.
+const SLIM_LEFT_W = 582;
+const SLIM_GAP = 8;
+const SLIM_BANNER_H = 72;
+const SLIM_TICKER_H = 42;
+const SLIM_CARD_H = 258;
 
 // 주문성공(초록) / 입금·카드완료(파랑) 알림 배너
 type ToastItem = { icon: string; title: string; name: string; detail: string; tone: "green" | "blue" | "pink"; amount?: string };
@@ -485,11 +493,13 @@ export default function ProductWidgetClient() {
   //   [07:33 사장님 «가로 한 줄, 상품 카드만 아래로 살짝 튀어나오게»] 배너(왼쪽)와 상품 카드(오른쪽)를 위쪽 맞춰 가로로 붙인다.
   //   네모 크기 = 배너 폭 + 카드 폭 × 카드 높이.
   const [bannerMode, setBannerMode] = useState(false);
+  const [slimMode, setSlimMode] = useState(false);
   useEffect(() => {
-    let banner = false;
-    try { banner = new URLSearchParams(window.location.search).get("banner") === "1"; } catch {}
+    let banner = false, slim = false;
+    try { const v = new URLSearchParams(window.location.search).get("banner"); banner = v === "1"; slim = v === "2"; } catch {}
     setBannerMode(banner);
-    const CARD_W = banner ? BANNER_W + 200 : 200, CARD_H = CARD_FIXED_H;
+    setSlimMode(slim);
+    const CARD_W = slim ? SLIM_LEFT_W + SLIM_GAP + 200 : banner ? BANNER_W + 200 : 200, CARD_H = slim ? SLIM_CARD_H : CARD_FIXED_H_CONST;
     const calc = () => {
       const s = Math.min(window.innerWidth / CARD_W, window.innerHeight / CARD_H);
       setFitScale(Number.isFinite(s) && s > 0 ? Math.min(4, s) : 1);
@@ -642,6 +652,34 @@ export default function ProductWidgetClient() {
     };
   }, [applyRotation, previewMode]);
 
+  // [2026-12-30] 흐르는 공지(작은 배너에서만) — 관리자가 저장하면 소식으로 바로, 못 받아도 20초마다 다시 읽음. 못 읽으면 지금 것 유지.
+  const [ticker, setTicker] = useState<WidgetTicker>(WIDGET_TICKER_DEFAULT);
+  const reloadTickerRef = useRef<null | (() => void)>(null);
+  useEffect(() => {
+    if (!slimMode) return;
+    let alive = true;
+    const read = async () => {
+      try {
+        const { data, error } = await supabase.from("settings").select("value").eq("key", WIDGET_TICKER_KEY).maybeSingle();
+        if (!alive || error) return;
+        const next = parseWidgetTicker((data as { value?: unknown } | null)?.value);
+        setTicker((prev) => (prev.on === next.on && prev.text === next.text ? prev : next)); // 같으면 그대로(흐름이 끊기지 않게)
+      } catch { /* 다음 차례에 다시 */ }
+    };
+    reloadTickerRef.current = () => { void read(); };
+    void read();
+    const timer = window.setInterval(() => void read(), 20000);
+    return () => { alive = false; reloadTickerRef.current = null; window.clearInterval(timer); };
+  }, [slimMode]);
+  const tickerText = ticker.on && ticker.text ? ticker.text : previewMode ? "흐르는 공지 예시 · 유튜브 구독하면 무료배송 · 주문서 제출 후 입금까지 해주세요" : "";
+  // 색상·사이즈를 한 줄에서 번갈아(카드가 커지지 않게)
+  const [optTick, setOptTick] = useState(0);
+  useEffect(() => {
+    if (!slimMode) return;
+    const t = window.setInterval(() => setOptTick((v) => v + 1), 2500);
+    return () => window.clearInterval(t);
+  }, [slimMode]);
+
   // 순환 자동 전환 (고정상품 없을 때만)
   const rotationAdvances = widgetRotationShouldAdvance(rotationConfig, Boolean(pinned), rotation.length);
 
@@ -736,7 +774,7 @@ export default function ProductWidgetClient() {
         if (e.type === "INSERT") onOrderInsert({ new: e.new as AnyProduct });
         else if (e.type === "UPDATE") onOrderUpdate({ new: e.new as AnyProduct, old: e.old as AnyProduct });
       },
-      onCatalog: () => scheduleStockReload(),
+      onCatalog: () => { scheduleStockReload(); reloadTickerRef.current?.(); },
       // [2026-11-13 사장님] 장바구니 담음 — 유튜브 채팅엔 안 올리고 위젯 스티커로만. 사이트 채팅에 저장된 루루동이 글(bot_ref c:)을 받아 쓴다.
       onChat: (raw) => {
         const toast = parseCartChatToast(parseChatMessage(raw));
@@ -922,7 +960,8 @@ export default function ProductWidgetClient() {
   // [2026-09-13 사장님] 카드 크기 «고정». 예전(09-11)엔 사진 비율대로 칸 높이가 바뀌어 상품마다 위젯이 커졌다 작아졌다 했다.
   //   → 카드 전체를 200×320(09-19 전엔 387) 으로 못 박고, 글자 띠가 아래를 차지한 «나머지»가 사진칸. 사진은 그 칸 안에 통째로 들어간다(contain, 잘림 없음).
   //   세로 사진은 칸에 꽉 차고 가로 사진은 위아래에 카드색이 남는다 — 어느 상품이든 방송 화면에서 차지하는 네모는 같다.
-  const CARD_FIXED_H = CARD_FIXED_H_CONST;   // = 320 (09-19, 예전 387)
+  const CARD_FIXED_H = slimMode ? SLIM_CARD_H : CARD_FIXED_H_CONST;   // = 320 (09-19, 예전 387)
+  const shownOptionRows = slimMode && optionRows.length > 1 ? [optionRows[optTick % optionRows.length]] : optionRows;
 
   return (
     <div style={{ position: "fixed", inset: 0, background: "transparent", pointerEvents: "none", fontFamily: "Pretendard, Arial, sans-serif" }}>
@@ -945,10 +984,31 @@ export default function ProductWidgetClient() {
           }}
         />
       ) : null}
+      {slimMode ? (
+        <div
+          data-ruru-widget-slim
+          style={{
+            position: "absolute", left: 0, bottom: 0, width: `${SLIM_LEFT_W}px`, height: `${SLIM_CARD_H}px`,
+            transform: fitScale !== 1 ? `scale(${fitScale})` : undefined, transformOrigin: "bottom left",
+          }}
+        >
+          <img src="/widget-order-banner-slim.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
+          {tickerText ? (
+            <div data-ruru-widget-ticker style={{ marginTop: "6px", height: `${SLIM_TICKER_H}px`, borderRadius: "12px", overflow: "hidden", background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center" }}>
+              {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
+              <div key={tickerText} data-ruru-widget-ticker-run style={{ display: "flex", flexShrink: 0, minWidth: "200%", willChange: "transform", animation: `ruruTicker ${tickerSeconds(tickerText)}s linear infinite` }}>
+                {[0, 1].map((i) => (
+                  <span key={i} aria-hidden={i === 1} style={{ flex: "1 0 50%", boxSizing: "border-box", paddingRight: "60px", whiteSpace: "nowrap", fontSize: "23px", fontWeight: 800, lineHeight: 1, color: "#FFFFFF" }}>{tickerText}</span>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </div>
+      ) : null}
       <div
         style={{
           position: "absolute",
-          left: bannerMode ? `${BANNER_W * fitScale}px` : 0,
+          left: slimMode ? `${(SLIM_LEFT_W + SLIM_GAP) * fitScale}px` : bannerMode ? `${BANNER_W * fitScale}px` : 0,
           bottom: 0,
           transform: fitScale !== 1 ? `scale(${fitScale})` : undefined,
           transformOrigin: "bottom left",
@@ -1095,13 +1155,14 @@ export default function ProductWidgetClient() {
               <div
                 style={{
                   fontSize: "16px", fontWeight: 900, lineHeight: 1.2, color: "#FFE59A", wordBreak: "keep-all", overflowWrap: "anywhere",
+                  ...(slimMode ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" } : null),
                 }}
               >
                 {nameOf(current)}
               </div>
 
               {/* 2)·3) 옵션 — 줄마다 작은 이름표(색상 / 사이즈 / 종류). 값이 길면 줄바꿈(최대 2줄) */}
-              {optionRows.map((row) => (
+              {shownOptionRows.map((row) => (
                 <div key={row.label} style={{ marginTop: "4px", display: "flex", alignItems: "flex-start", gap: "6px" }}>
                   <span
                     style={{
@@ -1117,6 +1178,7 @@ export default function ProductWidgetClient() {
                     style={{
                       minWidth: 0, fontSize: "13px", fontWeight: 800, lineHeight: 1.3, color: row.label === "색상" ? "#9EEAFF" : "#C5F5B2",
                       wordBreak: "keep-all", overflowWrap: "anywhere",
+                      ...(slimMode ? { whiteSpace: "nowrap" as const, overflow: "hidden", textOverflow: "ellipsis" } : null),
                     }}
                   >
                     {row.value}
@@ -1207,6 +1269,7 @@ export default function ProductWidgetClient() {
       </div>
 
       <style>{`
+        @keyframes ruruTicker { to { transform: translateX(-50%); } }
         @keyframes ruruWidgetIn { from { opacity: 0; } to { opacity: 1; } }
         @keyframes ruruWidgetCycle {
           0% { opacity: 0; }
@@ -1254,7 +1317,7 @@ export default function ProductWidgetClient() {
         @keyframes ruruStickerOut { to { opacity: 0; transform: scale(0.96); } }
         @keyframes ruruLiveDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
         @media (prefers-reduced-motion: reduce) {
-          [data-ruru-widget-card], [data-ruru-widget-sticker], [data-ruru-widget-burst], [data-ruru-widget-flash], [data-ruru-widget-live-dot], [data-ruru-widget-price], [data-ruru-widget-rainbow] { animation: none !important; }
+          [data-ruru-widget-card], [data-ruru-widget-sticker], [data-ruru-widget-burst], [data-ruru-widget-flash], [data-ruru-widget-live-dot], [data-ruru-widget-price], [data-ruru-widget-rainbow], [data-ruru-widget-ticker-run] { animation: none !important; }
           [data-ruru-widget-burst], [data-ruru-widget-confetti] { display: none; }
         }
       `}</style>
