@@ -992,7 +992,7 @@ export default function ProductWidgetClient() {
             transform: fitScale !== 1 ? `scale(${fitScale})` : undefined, transformOrigin: "bottom left",
           }}
         >
-          <img src="/widget-order-banner-slim.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
+          <img src="/widget-order-banner-slim-v2.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
           {tickerText ? (
             <div data-ruru-widget-ticker style={{ marginTop: "6px", height: `${SLIM_TICKER_H}px`, borderRadius: "12px", overflow: "hidden", background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center" }}>
               {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
