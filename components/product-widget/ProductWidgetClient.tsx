@@ -97,12 +97,14 @@ const BANNER_W = Math.round((BANNER_H * 1564) / 906);
 //   방송 화면 폭 95% 로 놓으면 카드 폭 약 24%·높이 약 17%(예전 ?banner=1 은 33%·30%).
 // [2026-12-30 21:29 사장님 «일자 배열이 좋은데 가로 폭을 줄이면 위젯이 화면에 꽉 차고 가독성 좋게»] 한 줄 배너(554)를 두 줄(330×152)로 접었다.
 //   위젯 전체 폭 790 → 566 이라 화면 폭에 맞추면 카드·글씨가 약 1.4배 커진다. ㄱ자 배열·3단계 카드는 접음.
-//   배너·공지는 상품 카드 아래 끝에 맞춘다 — 왼쪽 위는 유튜브 앱 왕관 버튼 자리.
+// [2026-12-30 21:39 사장님 «디자인은 두 줄 배너 느낌, 형식은 1·2·3, 상품 카드는 위로 솟지 않게 밑으로»] 배너를 1·2·3 세 줄(330×210)로.
+//   배너 210 + 간격 6 + 공지 42 = 카드 258 이라 위·아래 끝이 딱 맞는다. 맨 위 SLIM_TOP 은 유튜브 앱 왕관 버튼 자리(비움).
+const SLIM_TOP = 44;
 const SLIM_PAD_L = 14;
 const SLIM_LEFT_W = 330;
 const SLIM_GAP = 8;
 const SLIM_PAD_R = 14;
-const SLIM_BANNER_H = 152;
+const SLIM_BANNER_H = 210;
 const SLIM_TICKER_H = 42;
 const SLIM_CARD_H = 258;
 
@@ -510,7 +512,7 @@ export default function ProductWidgetClient() {
     setSlimMode(slim);
     const CARD_W = slim ? SLIM_PAD_L + SLIM_LEFT_W + SLIM_GAP + 200 + SLIM_PAD_R : banner ? BANNER_W + 200 : 200;
     const calc = () => {
-      const CARD_H = slim ? SLIM_CARD_H : CARD_FIXED_H_CONST;
+      const CARD_H = slim ? SLIM_TOP + SLIM_CARD_H : CARD_FIXED_H_CONST;
       const s = Math.min(window.innerWidth / CARD_W, window.innerHeight / CARD_H);
       const fit = Number.isFinite(s) && s > 0 ? Math.min(4, s) : 1;
       setFitScale(fit);
@@ -1001,11 +1003,11 @@ export default function ProductWidgetClient() {
         <div
           data-ruru-widget-slim
           style={{
-            position: "absolute", left: `${SLIM_PAD_L * fitScale}px`, bottom: 0, width: `${SLIM_LEFT_W}px`,
+            position: "absolute", left: `${SLIM_PAD_L * fitScale}px`, bottom: 0, width: `${SLIM_LEFT_W}px`, height: `${SLIM_CARD_H}px`,
             transform: fitScale !== 1 ? `scale(${fitScale})` : undefined, transformOrigin: "bottom left",
           }}
         >
-          <img src="/widget-order-banner-2line.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
+          <img src="/widget-order-banner-3step.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
           {tickerText ? (
             <div data-ruru-widget-ticker style={{ marginTop: "6px", height: `${SLIM_TICKER_H}px`, borderRadius: "12px", overflow: "hidden", background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center" }}>
               {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
