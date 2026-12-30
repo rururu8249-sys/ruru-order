@@ -95,19 +95,15 @@ const BANNER_H = 200;
 const BANNER_W = Math.round((BANNER_H * 1564) / 906);
 // [2026-12-30 사장님 «배너 위젯이 엄청 크다 — 예쁘고 직관적이게»] ?banner=2 = 작은 배너. 한 줄 배너(582×72) + 흐르는 공지(켤 때만) + 낮은 상품 카드.
 //   방송 화면 폭 95% 로 놓으면 카드 폭 약 24%·높이 약 17%(예전 ?banner=1 은 33%·30%).
-// [2026-12-30 20:42 사장님 «가독성 떨어짐·뭔가 답답해»] 검정 테두리·검정 칸을 걷고, 화면 끝에 안 붙게 여백을 둔다.
-//   왼쪽 여백은 유튜브 앱 왕관 버튼 자리(글자를 덮던 것). 카드 안 글씨는 키움. 전체 네모(790×258)는 그대로 — 프리즘 무변경.
-const SLIM_PAD_L = 88;
-const SLIM_LEFT_W = 472;
-const SLIM_GAP = 16;
+// [2026-12-30 21:18 사장님 «처음 가로 배너가 디자인이 더 좋다 · 위젯을 밑으로 내리면?»] 3단계 카드(400×258)를 접고 처음 한 줄 배너로 되돌림.
+//   답답했던 원인 = 유튜브 앱 왕관 버튼이 글씨를 덮던 것 → 배너·공지를 상품 카드 «아래 끝»에 맞춰 내려 왕관을 피한다. 양 끝 여백 14.
+//   전체 네모(790×258)·주소는 그대로 — 프리즘 무변경.
+const SLIM_PAD_L = 14;
+const SLIM_LEFT_W = 554;
+const SLIM_GAP = 8;
 const SLIM_PAD_R = 14;
-// [2026-12-30 20:52·20:57 사장님 «가로 배너 길이가 길다»·문구 «방송에서 저요! 접수 › 카톡채널 루루동이 추가 › 대화방 주문&결제 클릭»] 1·2·3 번호로 쌓아 폭 472 → 308. 흐르는 공지는 카드 맨 아래 칸으로 붙여 한 덩어리(20:59 «공지 길이도 줄이자»·21:04 «진짜 웹디자이너처럼»).
-// [21:09 사장님 «상품 위젯이랑 붙여 주고 가로 폭이 너무 좁다»] 폭 400, 높이를 상품 카드(258)와 같게 해서 네모 하나로 딱 붙인다.
-// [21:14 사장님 «손님들이 이걸 볼 때 어떻게 해야 좋을지»] 글 대신 손님이 실제로 보는 모양: 채팅 말풍선 · 카톡 검색창 · 분홍 버튼.
-//   공지 켜짐 = 그림 218 + 공지 40, 꺼짐 = 그림 258(-full).
-const SLIM_BANNER_W = 400;
-const SLIM_BANNER_H = 218;
-const SLIM_TICKER_H = 40;
+const SLIM_BANNER_H = Math.round((SLIM_LEFT_W * 216) / 1746);
+const SLIM_TICKER_H = 42;
 const SLIM_CARD_H = 258;
 
 // 주문성공(초록) / 입금·카드완료(파랑) 알림 배너
@@ -1002,14 +998,13 @@ export default function ProductWidgetClient() {
         <div
           data-ruru-widget-slim
           style={{
-            position: "absolute", left: `${(SLIM_PAD_L + SLIM_LEFT_W + SLIM_GAP - SLIM_BANNER_W) * fitScale}px`, bottom: 0, width: `${SLIM_BANNER_W}px`, height: `${SLIM_CARD_H}px`,
+            position: "absolute", left: `${SLIM_PAD_L * fitScale}px`, bottom: 0, width: `${SLIM_LEFT_W}px`,
             transform: fitScale !== 1 ? `scale(${fitScale})` : undefined, transformOrigin: "bottom left",
           }}
         >
-          <div style={{ width: `${SLIM_BANNER_W}px`, height: `${SLIM_CARD_H}px`, borderRadius: "10px 0 0 10px", overflow: "hidden" }}>
-          <img src={tickerText ? "/widget-order-banner-slim-v7.png" : "/widget-order-banner-slim-v7-full.png"} alt="" draggable={false} style={{ display: "block", width: `${SLIM_BANNER_W}px`, height: `${tickerText ? SLIM_BANNER_H : SLIM_CARD_H}px` }} />
+          <img src="/widget-order-banner-slim-v2.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
           {tickerText ? (
-            <div data-ruru-widget-ticker style={{ height: `${SLIM_TICKER_H}px`, overflow: "hidden", background: "#111111", display: "flex", alignItems: "center" }}>
+            <div data-ruru-widget-ticker style={{ marginTop: "6px", height: `${SLIM_TICKER_H}px`, borderRadius: "12px", overflow: "hidden", background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center" }}>
               {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
               <div key={tickerText} data-ruru-widget-ticker-run style={{ display: "flex", flexShrink: 0, minWidth: "200%", willChange: "transform", animation: `ruruTicker ${tickerSeconds(tickerText)}s linear infinite` }}>
                 {[0, 1].map((i) => (
@@ -1018,7 +1013,6 @@ export default function ProductWidgetClient() {
               </div>
             </div>
           ) : null}
-          </div>
         </div>
       ) : null}
       <div
@@ -1045,7 +1039,7 @@ export default function ProductWidgetClient() {
               height: `${CARD_FIXED_H}px`,
               display: "flex", flexDirection: "column",
               pointerEvents: "none",
-              borderRadius: slimMode ? "0 10px 10px 0" : bannerMode ? "0 10px 10px 10px" : "10px",
+              borderRadius: bannerMode ? "0 10px 10px 10px" : "10px",
               overflow: "hidden",
               // [2026-09-13 사장님 «반투명이 반투명스럽지 않다»] 카드 전체 배경(55%) 위에 띠(50%)가 겹쳐 실제론 약 78% 였다.
               //   → 카드 배경 없앰. 반투명은 사진칸·띠에 «한 겹(50%)»만.
@@ -1063,7 +1057,7 @@ export default function ProductWidgetClient() {
               aria-hidden
               data-ruru-widget-rainbow
               style={{
-                position: "absolute", inset: 0, zIndex: 5, borderRadius: slimMode ? "0 10px 10px 0" : "10px", padding: "3px", pointerEvents: "none",
+                position: "absolute", inset: 0, zIndex: 5, borderRadius: "10px", padding: "3px", pointerEvents: "none",
                 // 무지개 전체 대신 «빛 한 줄기»가 둘레를 돈다(분홍→노랑→흰 끝) — 상품 사진에서 눈을 안 뺏게
                 background: "conic-gradient(from var(--ruru-ang), transparent 0deg 250deg, rgba(255,138,216,0.15) 262deg, #FF8AD8 305deg, #FFD93D 345deg, #FFFFFF 357deg, transparent 360deg)",
                 WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
@@ -1255,7 +1249,7 @@ export default function ProductWidgetClient() {
                   aria-hidden
                   data-ruru-widget-flash
                   style={{
-                    position: "absolute", inset: 0, zIndex: 6, borderRadius: slimMode ? "0 10px 10px 0" : "10px", pointerEvents: "none",
+                    position: "absolute", inset: 0, zIndex: 6, borderRadius: "10px", pointerEvents: "none",
                     border: `3px solid ${WIDGET_TOAST_TAG[currentToast.tone]}`,
                     animation: `ruruRingFlash ${toastBusyRef.current ? TOAST_SHOW_BUSY_MS / 1000 : TOAST_SHOW_MS / 1000}s ease-out both`,
                   }}
