@@ -101,7 +101,9 @@ const SLIM_PAD_L = 88;
 const SLIM_LEFT_W = 472;
 const SLIM_GAP = 16;
 const SLIM_PAD_R = 14;
-const SLIM_BANNER_H = 60;
+// [2026-12-30 20:52·20:57 사장님 «가로 배너 길이가 길다»·문구 «방송에서 저요! 접수 › 카톡채널 루루동이 추가 › 대화방 주문&결제 클릭»] 1·2·3 번호로 쌓아 폭 472 → 308. 흐르는 공지는 카드 맨 아래 칸으로 붙여 한 덩어리(20:59 «공지 길이도 줄이자»·21:04 «진짜 웹디자이너처럼»).
+const SLIM_BANNER_W = 308;
+const SLIM_BANNER_H = 164;
 const SLIM_TICKER_H = 40;
 const SLIM_CARD_H = 258;
 
@@ -1001,9 +1003,10 @@ export default function ProductWidgetClient() {
             transform: fitScale !== 1 ? `scale(${fitScale})` : undefined, transformOrigin: "bottom left",
           }}
         >
-          <img src="/widget-order-banner-slim-v3.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
+          <div style={{ width: `${SLIM_BANNER_W}px`, borderRadius: "16px", overflow: "hidden", boxShadow: "0 2px 8px rgba(0,0,0,0.28)" }}>
+          <img src="/widget-order-banner-slim-v5.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_BANNER_W}px`, height: `${SLIM_BANNER_H}px` }} />
           {tickerText ? (
-            <div data-ruru-widget-ticker style={{ marginTop: "8px", height: `${SLIM_TICKER_H}px`, overflow: "hidden", background: "rgba(0,0,0,0.42)", WebkitMaskImage: "linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent)", maskImage: "linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent)", display: "flex", alignItems: "center" }}>
+            <div data-ruru-widget-ticker style={{ height: `${SLIM_TICKER_H}px`, overflow: "hidden", background: "#111111", display: "flex", alignItems: "center" }}>
               {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
               <div key={tickerText} data-ruru-widget-ticker-run style={{ display: "flex", flexShrink: 0, minWidth: "200%", willChange: "transform", animation: `ruruTicker ${tickerSeconds(tickerText)}s linear infinite` }}>
                 {[0, 1].map((i) => (
@@ -1012,6 +1015,7 @@ export default function ProductWidgetClient() {
               </div>
             </div>
           ) : null}
+          </div>
         </div>
       ) : null}
       <div
