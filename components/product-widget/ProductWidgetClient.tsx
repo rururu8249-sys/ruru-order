@@ -99,14 +99,23 @@ const BANNER_W = Math.round((BANNER_H * 1564) / 906);
 //   위젯 전체 폭 790 → 566 이라 화면 폭에 맞추면 카드·글씨가 약 1.4배 커진다. ㄱ자 배열·3단계 카드는 접음.
 // [2026-12-30 21:39 사장님 «디자인은 두 줄 배너 느낌, 형식은 1·2·3, 상품 카드는 위로 솟지 않게 밑으로»] 배너를 1·2·3 세 줄(330×210)로.
 //   배너 210 + 간격 6 + 공지 42 = 카드 258 이라 위·아래 끝이 딱 맞는다. 맨 위 SLIM_TOP 은 유튜브 앱 왕관 버튼 자리(비움).
-const SLIM_TOP = 44;
-const SLIM_PAD_L = 14;
-const SLIM_LEFT_W = 330;
-const SLIM_GAP = 8;
-const SLIM_PAD_R = 14;
-const SLIM_BANNER_H = 210;
-const SLIM_TICKER_H = 42;
-const SLIM_CARD_H = 258;
+// [2026-12-30 22:16 사장님 «적용»] 1·2·3 을 옆으로 놓은 얇은 배너(700×126) + 공지 46(배너에 붙음) + 세로 카드 200×276.
+//   전체 폭 931 = 네모를 방송 화면 양 끝에 맞추면 안 잘리면서 가장 크다(양옆 여백 12 포함). 카드에 색상·사이즈 줄은 없음(사장님).
+const SLIM_TOP = 72;
+const SLIM_PAD_L = 12;
+const SLIM_LEFT_W = 700;
+const SLIM_GAP = 7;
+const SLIM_PAD_R = 12;
+const SLIM_BANNER_H = 126;
+const SLIM_TICKER_H = 46;
+const SLIM_CARD_H = 276;
+const SLIM_INFO_H = 76;
+// 카드 이름 — 한 줄에 들어가게 글씨를 줄이고(22 → 18), 그래도 길면 17px 두 줄. 글자 폭은 어림(한글 0.9em, 영문·숫자 0.58em).
+function slimNameStyle(name: string): { fontSize: string; lines: number } {
+  const em = Array.from(name).reduce((w, ch) => w + (/[ -~]/.test(ch) ? (ch === " " ? 0.26 : 0.58) : 0.9), 0);
+  const one = Math.min(22, Math.floor(182 / Math.max(1, em)));
+  return one >= 18 ? { fontSize: `${one}px`, lines: 1 } : { fontSize: "17px", lines: 2 };
+}
 
 // 주문성공(초록) / 입금·카드완료(파랑) 알림 배너
 type ToastItem = { icon: string; title: string; name: string; detail: string; tone: "green" | "blue" | "pink"; amount?: string };
@@ -687,13 +696,6 @@ export default function ProductWidgetClient() {
     return () => { alive = false; reloadTickerRef.current = null; window.clearInterval(timer); };
   }, [slimMode]);
   const tickerText = ticker.on && ticker.text ? ticker.text : previewMode ? "흐르는 공지 예시 · 유튜브 구독하면 무료배송 · 주문서 제출 후 입금까지 해주세요" : "";
-  // 색상·사이즈를 한 줄에서 번갈아(카드가 커지지 않게)
-  const [optTick, setOptTick] = useState(0);
-  useEffect(() => {
-    if (!slimMode) return;
-    const t = window.setInterval(() => setOptTick((v) => v + 1), 2500);
-    return () => window.clearInterval(t);
-  }, [slimMode]);
 
   // 순환 자동 전환 (고정상품 없을 때만)
   const rotationAdvances = widgetRotationShouldAdvance(rotationConfig, Boolean(pinned), rotation.length);
@@ -976,7 +978,9 @@ export default function ProductWidgetClient() {
   //   → 카드 전체를 200×320(09-19 전엔 387) 으로 못 박고, 글자 띠가 아래를 차지한 «나머지»가 사진칸. 사진은 그 칸 안에 통째로 들어간다(contain, 잘림 없음).
   //   세로 사진은 칸에 꽉 차고 가로 사진은 위아래에 카드색이 남는다 — 어느 상품이든 방송 화면에서 차지하는 네모는 같다.
   const CARD_FIXED_H = slimMode ? SLIM_CARD_H : CARD_FIXED_H_CONST;   // = 320 (09-19, 예전 387)
-  const shownOptionRows = slimMode && optionRows.length > 1 ? [optionRows[optTick % optionRows.length]] : optionRows;
+  const shownOptionRows = slimMode ? [] : optionRows; // [2026-12-30 사장님] 작은 배너 카드엔 색상·사이즈 없음
+  const slimName = slimMode ? slimNameStyle(nameOf(current)) : null;
+  const cardRadius = slimMode ? "16px" : "10px";
 
   return (
     <div style={{ position: "fixed", inset: `0 0 ${slimLift}px ${slimLeft}px`, background: "transparent", pointerEvents: "none", fontFamily: "Pretendard, Arial, sans-serif" }}>
@@ -1007,17 +1011,19 @@ export default function ProductWidgetClient() {
             transform: fitScale !== 1 ? `scale(${fitScale})` : undefined, transformOrigin: "bottom left",
           }}
         >
-          <img src="/widget-order-banner-3step.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
+          <div style={{ borderRadius: "17px", overflow: "hidden" }}>
+          <img src="/widget-order-banner-3step-wide.png" alt="" draggable={false} style={{ display: "block", width: `${SLIM_LEFT_W}px`, height: `${SLIM_BANNER_H}px` }} />
           {tickerText ? (
-            <div data-ruru-widget-ticker style={{ marginTop: "6px", height: `${SLIM_TICKER_H}px`, borderRadius: "12px", overflow: "hidden", background: "rgba(0,0,0,0.78)", display: "flex", alignItems: "center" }}>
+            <div data-ruru-widget-ticker style={{ height: `${SLIM_TICKER_H}px`, overflow: "hidden", background: "rgba(0,0,0,0.62)", display: "flex", alignItems: "center" }}>
               {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
               <div key={tickerText} data-ruru-widget-ticker-run style={{ display: "flex", flexShrink: 0, minWidth: "200%", willChange: "transform", animation: `ruruTicker ${tickerSeconds(tickerText)}s linear infinite` }}>
                 {[0, 1].map((i) => (
-                  <span key={i} aria-hidden={i === 1} style={{ flex: "1 0 50%", boxSizing: "border-box", paddingRight: "60px", whiteSpace: "nowrap", fontSize: "25px", fontWeight: 800, lineHeight: 1, color: "#FFFFFF", textShadow: "0 1px 3px rgba(0,0,0,0.7)" }}>{tickerText}</span>
+                  <span key={i} aria-hidden={i === 1} style={{ flex: "1 0 50%", boxSizing: "border-box", paddingRight: "60px", whiteSpace: "nowrap", fontSize: "30px", fontWeight: 800, lineHeight: 1, color: "#FFFFFF", textShadow: "0 1px 3px rgba(0,0,0,0.7)" }}>{tickerText}</span>
                 ))}
               </div>
             </div>
           ) : null}
+          </div>
         </div>
       ) : null}
       <div
@@ -1044,7 +1050,7 @@ export default function ProductWidgetClient() {
               height: `${CARD_FIXED_H}px`,
               display: "flex", flexDirection: "column",
               pointerEvents: "none",
-              borderRadius: bannerMode ? "0 10px 10px 10px" : "10px",
+              borderRadius: bannerMode ? "0 10px 10px 10px" : cardRadius,
               overflow: "hidden",
               // [2026-09-13 사장님 «반투명이 반투명스럽지 않다»] 카드 전체 배경(55%) 위에 띠(50%)가 겹쳐 실제론 약 78% 였다.
               //   → 카드 배경 없앰. 반투명은 사진칸·띠에 «한 겹(50%)»만.
@@ -1062,7 +1068,7 @@ export default function ProductWidgetClient() {
               aria-hidden
               data-ruru-widget-rainbow
               style={{
-                position: "absolute", inset: 0, zIndex: 5, borderRadius: "10px", padding: "3px", pointerEvents: "none",
+                position: "absolute", inset: 0, zIndex: 5, borderRadius: cardRadius, padding: "3px", pointerEvents: "none",
                 // 무지개 전체 대신 «빛 한 줄기»가 둘레를 돈다(분홍→노랑→흰 끝) — 상품 사진에서 눈을 안 뺏게
                 background: "conic-gradient(from var(--ruru-ang), transparent 0deg 250deg, rgba(255,138,216,0.15) 262deg, #FF8AD8 305deg, #FFD93D 345deg, #FFFFFF 357deg, transparent 360deg)",
                 WebkitMask: "linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0)",
@@ -1155,8 +1161,9 @@ export default function ProductWidgetClient() {
             <div
               data-ruru-widget-info
               style={{
-                position: "relative", zIndex: 2, flex: bannerMode ? "1 1 auto" : "0 0 auto",
-                padding: "8px 10px 9px",
+                position: "relative", zIndex: 2, flex: bannerMode ? "1 1 auto" : slimMode ? `0 0 ${SLIM_INFO_H}px` : "0 0 auto",
+                padding: slimMode ? "0 9px" : "8px 10px 9px",
+                ...(slimMode ? { boxSizing: "border-box" as const, display: "flex", flexDirection: "column" as const, justifyContent: "center" } : null),
                 // [2026-09-12 사장님 결정] 띠 50% — 방송 화면이 더 비친다. 흰 글자가 밝은 배경(흰 옷·밝은 벽)에서도 읽히게
                 //   글자마다 옅은 그림자(SOFT_TEXT)를 얹는다(예전 2px 검정 테두리보다 훨씬 옅음).
                 //   계산: 검정 50% 위 흰 글자 = 밝은 배경에서 대비 약 3.6:1(기준 4.5:1 미달) → 그림자로 보완. 74%였을 땐 약 9:1.
@@ -1169,8 +1176,8 @@ export default function ProductWidgetClient() {
                   띄어쓰기 없는 긴 이름도 밖으로 안 튀어나가게 overflowWrap */}
               <div
                 style={{
-                  fontSize: slimMode ? "20px" : "16px", fontWeight: 900, lineHeight: 1.2, color: slimMode ? "#FFFFFF" : "#FFE59A", wordBreak: "keep-all", overflowWrap: "anywhere",
-                  ...(slimMode ? { display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical" as const, overflow: "hidden" } : null),
+                  fontSize: slimName ? slimName.fontSize : "16px", fontWeight: 900, lineHeight: slimMode ? 1.15 : 1.2, color: slimMode ? "#FFFFFF" : "#FFE59A", wordBreak: "keep-all", overflowWrap: "anywhere",
+                  ...(slimName ? { letterSpacing: "-0.05em", display: "-webkit-box", WebkitLineClamp: slimName.lines, WebkitBoxOrient: "vertical" as const, overflow: "hidden" } : null),
                 }}
               >
                 {nameOf(current)}
@@ -1182,7 +1189,7 @@ export default function ProductWidgetClient() {
                   <span
                     style={{
                       flexShrink: 0, marginTop: "1px",
-                      fontSize: slimMode ? "13px" : "10px", fontWeight: 900, lineHeight: 1, letterSpacing: "0.02em",
+                      fontSize: "10px", fontWeight: 900, lineHeight: 1, letterSpacing: "0.02em",
                       color: "#fff", background: "rgba(255,255,255,0.18)",
                       borderRadius: "5px", padding: "3px 5px",
                     }}
@@ -1191,9 +1198,8 @@ export default function ProductWidgetClient() {
                   </span>
                   <span
                     style={{
-                      minWidth: 0, fontSize: slimMode ? "17px" : "13px", fontWeight: 800, lineHeight: slimMode ? 1.2 : 1.3, color: slimMode ? "#FFFFFF" : row.label === "색상" ? "#9EEAFF" : "#C5F5B2",
+                      minWidth: 0, fontSize: "13px", fontWeight: 800, lineHeight: 1.3, color: row.label === "색상" ? "#9EEAFF" : "#C5F5B2",
                       wordBreak: "keep-all", overflowWrap: "anywhere",
-                      ...(slimMode ? { whiteSpace: "nowrap" as const, overflow: "hidden", textOverflow: "ellipsis" } : null),
                     }}
                   >
                     {row.value}
@@ -1202,7 +1208,7 @@ export default function ProductWidgetClient() {
               ))}
 
               {/* 4) 남은 수량(왼쪽 끝) ······ 금액(오른쪽 끝) — [사장님 «금액 앞에 붙어 있으면 안 됨»] 양끝으로 떨어뜨림 */}
-              <div style={{ marginTop: slimMode ? "4px" : "6px", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: "10px" }}>
+              <div style={{ marginTop: slimMode ? "2px" : "6px", display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: slimMode ? "4px" : "10px" }}>
                 <span
                   style={{
                     fontSize: "11px", fontWeight: 900, color: "#FFD9E0", visibility: stock ? "visible" : "hidden",
@@ -1211,7 +1217,7 @@ export default function ProductWidgetClient() {
                 >
                   {stock || "·"}
                 </span>
-                <span data-ruru-widget-price style={{ display: "inline-block", fontSize: slimMode ? "28px" : "22px", fontWeight: 900, lineHeight: 1, color: "#FFE59A", whiteSpace: "nowrap", transformOrigin: "right center", animation: "ruruPricePulse 2.4s ease-in-out infinite" }}>
+                <span data-ruru-widget-price style={{ display: "inline-block", fontSize: slimMode ? (stock ? (priceOf(current) >= 1000000 ? "22px" : "28px") : priceOf(current) >= 1000000 ? "30px" : "34px") : "22px", fontWeight: 900, lineHeight: 1, color: "#FFE59A", whiteSpace: "nowrap", transformOrigin: "right center", animation: "ruruPricePulse 2.4s ease-in-out infinite" }}>
                   {priceOf(current).toLocaleString("ko-KR")}
                   {/* [2026-07-23] 조합형 + 추가금 옵션 존재 시 "원~" — 고객 주문페이지 카드와 동일 규칙. 평소 상품은 "원" 그대로. */}
                   <span style={{ fontSize: "13px", fontWeight: 800, marginLeft: "1px" }}>{comboInfo && comboInfo.maxPlus > 0 ? "원~" : "원"}</span>
@@ -1224,10 +1230,10 @@ export default function ProductWidgetClient() {
               <span
                 data-ruru-widget-live
                 style={{
-                  position: "absolute", top: "7px", left: "7px", zIndex: 3,
+                  position: "absolute", top: slimMode ? 0 : "7px", left: slimMode ? 0 : "7px", zIndex: 3,
                   display: "inline-flex", alignItems: "center", gap: "5px",
-                  background: "#FF3B30", color: "#FFFFFF", borderRadius: "999px", padding: "4px 8px 4px 7px",
-                  fontSize: "11px", fontWeight: 900, lineHeight: 1, letterSpacing: "0.02em",
+                  background: "#FF3B30", color: "#FFFFFF", borderRadius: slimMode ? "0 0 11px 0" : "999px", padding: slimMode ? "7px 12px 7px 10px" : "4px 8px 4px 7px",
+                  fontSize: slimMode ? "17px" : "11px", fontWeight: 900, lineHeight: 1, letterSpacing: "0.02em",
                   boxShadow: "0 2px 6px rgba(0,0,0,0.25)",
                 }}
               >
@@ -1254,7 +1260,7 @@ export default function ProductWidgetClient() {
                   aria-hidden
                   data-ruru-widget-flash
                   style={{
-                    position: "absolute", inset: 0, zIndex: 6, borderRadius: "10px", pointerEvents: "none",
+                    position: "absolute", inset: 0, zIndex: 6, borderRadius: cardRadius, pointerEvents: "none",
                     border: `3px solid ${WIDGET_TOAST_TAG[currentToast.tone]}`,
                     animation: `ruruRingFlash ${toastBusyRef.current ? TOAST_SHOW_BUSY_MS / 1000 : TOAST_SHOW_MS / 1000}s ease-out both`,
                   }}
