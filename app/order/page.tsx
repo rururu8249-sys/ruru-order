@@ -3150,10 +3150,21 @@ export default function OrderPage() {
 
 
   const loadGroupBuyQuickProductsFromCatalog = async () => {
-    const { data, error } = await supabase
-      .from("products")
-      .select("*, image_url, main_image_url, external_image_url, detail_image_urls, image_path")
-      .limit(1000);
+    // [2027-01-01] 상품이 1,000개를 넘으면(실측 1,152개) 한 번에 다 안 와서 새 상품(쇼핑몰 진열 롱샴 2개)이 빠졌음
+    //   → 번호순으로 1,000개씩 끝까지 읽는다(읽기만, 걸러내는 규칙 무변경)
+    const data: any[] = [];
+    let error: { message: string } | null = null;
+    for (let from = 0; from < 20000; from += 1000) {
+      const page = await supabase
+        .from("products")
+        .select("*, image_url, main_image_url, external_image_url, detail_image_urls, image_path")
+        .order("id", { ascending: true })
+        .range(from, from + 999);
+      if (page.error) { error = page.error; break; }
+      const rows = page.data || [];
+      data.push(...rows);
+      if (rows.length < 1000) break;
+    }
 
     if (error) {
       console.warn("등록상품 빠른선택 불러오기 오류", error.message);
