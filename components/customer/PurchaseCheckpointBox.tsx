@@ -5,9 +5,10 @@ import { shouldShowPurchaseCheckpoint, type PurchaseCheckpoint } from "@/lib/pur
 
 function CheckIcon() {
   return (
-    <svg aria-hidden width="18" height="18" viewBox="0 0 18 18" fill="none" style={{ flexShrink: 0, marginTop: 2 }}>
-      <rect x="1" y="1" width="16" height="16" rx="3" stroke="#111111" strokeWidth="1.6" />
-      <path d="M5 9.2l2.6 2.6L13 6.4" stroke="#111111" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" />
+    // [2027-01-01 13:30 사장님] 체크박스에 색 — 손님 화면 주버튼과 같은 짙은 초록 칸 + 흰 체크(제목 줄 가운데 맞춤).
+    <svg aria-hidden width="20" height="20" viewBox="0 0 20 20" fill="none" style={{ flexShrink: 0, marginTop: 0.5 }}>
+      <rect x="0" y="0" width="20" height="20" rx="5" fill="#1f5a45" />
+      <path d="M5.5 10.2l3 3L14.5 7" stroke="#FFFFFF" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
     </svg>
   );
 }
