@@ -21,13 +21,36 @@ export type PurchaseCheckpoint = {
   items: PurchaseCheckpointItem[];
 };
 
-// [2027-01-01 보완] 전자상거래법 제17조: «상품 확인을 위해 포장을 연 것»은 교환·반품 거절 사유가 아니고,
-//   「택·포장 훼손 시 불가」처럼 일률적으로 적으면 청약철회 방해로 공정위 제재(위버스·SM 등 2024) → 그런 문구 안 씀.
-//   해외배송 단순변심 제한은 구매동의 팝업(사전 고지+동의)과 같이 씀. 7일은 «신청» 기준(도착 기준 아님).
+// [2027-01-01 10:28 사장님] 짧게 · 교환·반품은 원칙적으로 어렵다는 톤 · 병행수입 위로 · 「불량·오배송…루루동이 부담」 줄 삭제.
 export const DEFAULT_PURCHASE_CHECKPOINT: PurchaseCheckpoint = {
   enabled: true,
   title: "구매 전 꼭 확인해 주세요",
   items: [
+    {
+      title: "교환·반품은 원칙적으로 어려워요",
+      body: "부득이한 경우 받으신 날부터 7일 안에 카톡채널로 먼저 문의해 주세요.",
+      strong: "택을 떼거나 착용·세탁한 상품은 교환·반품이 안 돼요.",
+    },
+    {
+      title: "병행수입 상품",
+      body: "공식 매장 상품과 택·라벨·마감이 조금 다를 수 있고, 공식 A/S는 받기 어려워요.",
+      strong: "",
+    },
+    {
+      title: "해외배송 상품",
+      body: "평균 2~3주 걸려요. 해외에서 따로 주문하는 상품이라 교환·반품이 어려워요.",
+      strong: "사이즈를 꼭 확인하고 주문해 주세요.",
+    },
+    {
+      title: "사이즈·색감",
+      body: "실측은 1~2cm 차이가 날 수 있고, 화면에 따라 색감이 조금 달라 보일 수 있어요.",
+      strong: "",
+    },
+  ],
+};
+
+/** 2027-01-01 09:5x 기본 문구(6개) — 안 고치고 저장했으면 새 기본 문구로 */
+const OLD_DEFAULT_ITEMS_V2: PurchaseCheckpointItem[] = [
     {
       title: "받으시면 먼저 확인해 주세요",
       body: "상품을 확인하려고 포장을 여는 건 괜찮아요.\n다만 택을 떼거나 착용·세탁·사용해서 흔적·냄새·오염이 생기면 교환·반품이 어려워요.",
@@ -58,8 +81,7 @@ export const DEFAULT_PURCHASE_CHECKPOINT: PurchaseCheckpoint = {
       body: "추천 사이즈와 실측은 참고용이에요. 손으로 잰 치수라 1~2cm 차이가 날 수 있어요.\n휴대폰 화면·조명에 따라 실제 색감이 조금 달라 보일 수 있어요.",
       strong: "",
     },
-  ],
-};
+  ];
 
 /** 첫 배포(2027-01-01) 기본 문구 — 사장님이 안 고치고 저장만 했으면 새 기본 문구로 바꿔 보여 줌 */
 const OLD_DEFAULT_ITEMS_V1: PurchaseCheckpointItem[] = [
@@ -91,7 +113,7 @@ export function parsePurchaseCheckpoint(raw: unknown): PurchaseCheckpoint {
   return {
     enabled: obj.enabled !== false,
     title: clip(obj.title, 40).trim() || DEFAULT_PURCHASE_CHECKPOINT.title,
-    items: sameItems(items, OLD_DEFAULT_ITEMS_V1) ? DEFAULT_PURCHASE_CHECKPOINT.items : items,
+    items: sameItems(items, OLD_DEFAULT_ITEMS_V1) || sameItems(items, OLD_DEFAULT_ITEMS_V2) ? DEFAULT_PURCHASE_CHECKPOINT.items : items,
   };
 }
 
