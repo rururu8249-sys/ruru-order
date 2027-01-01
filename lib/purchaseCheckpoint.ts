@@ -22,11 +22,42 @@ export type PurchaseCheckpoint = {
 };
 
 // [2027-01-01 12:50 사장님] 제목 「교환·반품」 + 사장님 문장(단순변심은 판매 구조상 어려울 수 있음 · 가능할 시 국내 1만/해외 3만 비용)
+// [13:36 사장님] 해외배송 형광펜 「사이즈를 꼭 확인하고 주문해 주세요」 → 「신중한 구매 부탁드려요」.
 //   + 병행수입 = 상품 디테일·마감 차이 안내를 자세히 · 10:28 판이 너무 줄어 벤치마킹 내용(받으시면 확인·사이즈·색감) 다시 보강.
 export const DEFAULT_PURCHASE_CHECKPOINT: PurchaseCheckpoint = {
   enabled: true,
   title: "구매 전 꼭 확인해 주세요",
   items: [
+    {
+      title: "교환·반품",
+      body: "불량 상품을 제외하고, 단순변심으로 인한 교환·반품은 판매 구조상 어려울 수 있어요.\n(불량·오배송 상품을 제외한 교환·반품이 가능할 시 국내 상품 10,000원 · 해외 상품 30,000원 비용 발생)",
+      strong: "택을 떼거나 착용·세탁한 상품은 교환·반품이 어려워요.",
+    },
+    {
+      title: "병행수입 상품",
+      body: "백화점·공식 매장과 같은 브랜드라도 생산 시기·공장·유통 경로에 따라 상품 디테일(택·라벨·로고·단추·부자재)과 마감(봉제·실밥·접착)에 조금씩 차이가 있을 수 있어요.\n포장·구성품이 국내 공식 판매 상품과 다를 수 있고, 브랜드 공식 A/S는 받기 어려워요.",
+      strong: "미리 알려 드리는 상품 특성이라 디테일·마감 차이만으로는 교환·반품이 어려워요.",
+    },
+    {
+      title: "해외배송 상품",
+      body: "평균 2~3주 걸려요. 현지 주문·통관에 따라 늦어질 수 있어요.\n주문이 들어오면 해외 업체에 따로 주문하는 상품이라 단순변심·사이즈 교환·반품이 어려워요.",
+      strong: "신중한 구매 부탁드려요.",
+    },
+    {
+      title: "받으시면 먼저 확인해 주세요",
+      body: "상품을 확인하려고 포장을 여는 건 괜찮아요.\n문제가 있으면 받으신 날부터 7일 안에 카톡채널로 먼저 문의해 주세요. 불량·오배송은 사진을 함께 보내 주세요.",
+      strong: "",
+    },
+    {
+      title: "사이즈·색감",
+      body: "추천 사이즈와 실측은 참고용이에요. 손으로 잰 치수라 1~2cm 차이가 날 수 있어요.\n휴대폰 화면·조명에 따라 실제 색감이 조금 달라 보일 수 있어요.",
+      strong: "",
+    },
+  ],
+};
+
+/** 2027-01-01 12:50 기본 문구(5개) — 안 고치고 저장했으면 새 기본 문구로 */
+const OLD_DEFAULT_ITEMS_V4: PurchaseCheckpointItem[] = [
     {
       title: "교환·반품",
       body: "불량 상품을 제외하고, 단순변심으로 인한 교환·반품은 판매 구조상 어려울 수 있어요.\n(불량·오배송 상품을 제외한 교환·반품이 가능할 시 국내 상품 10,000원 · 해외 상품 30,000원 비용 발생)",
@@ -52,8 +83,7 @@ export const DEFAULT_PURCHASE_CHECKPOINT: PurchaseCheckpoint = {
       body: "추천 사이즈와 실측은 참고용이에요. 손으로 잰 치수라 1~2cm 차이가 날 수 있어요.\n휴대폰 화면·조명에 따라 실제 색감이 조금 달라 보일 수 있어요.",
       strong: "",
     },
-  ],
-};
+];
 
 /** 2027-01-01 10:28 기본 문구(4개) — 안 고치고 저장했으면 새 기본 문구로 */
 const OLD_DEFAULT_ITEMS_V3: PurchaseCheckpointItem[] = [
@@ -143,7 +173,7 @@ export function parsePurchaseCheckpoint(raw: unknown): PurchaseCheckpoint {
   return {
     enabled: obj.enabled !== false,
     title: clip(obj.title, 40).trim() || DEFAULT_PURCHASE_CHECKPOINT.title,
-    items: sameItems(items, OLD_DEFAULT_ITEMS_V1) || sameItems(items, OLD_DEFAULT_ITEMS_V2) || sameItems(items, OLD_DEFAULT_ITEMS_V3) ? DEFAULT_PURCHASE_CHECKPOINT.items : items,
+    items: sameItems(items, OLD_DEFAULT_ITEMS_V1) || sameItems(items, OLD_DEFAULT_ITEMS_V2) || sameItems(items, OLD_DEFAULT_ITEMS_V3) || sameItems(items, OLD_DEFAULT_ITEMS_V4) ? DEFAULT_PURCHASE_CHECKPOINT.items : items,
   };
 }
 
