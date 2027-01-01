@@ -116,6 +116,8 @@ import CustomerInfoEditBottomSheet from "@/components/customer/CustomerInfoEditB
 // [2026-09-20 사장님] 바텀시트 «한 벌» 틀 — 손님 시트 전부 같은 높이·헤더·✕·닫기 5종
 import CustomerBottomSheet, { CS_SHEET_Z_STACKED, csPrimaryButtonStyle, csCancelButtonStyle, useCustomerOverlayClose } from "@/components/customer/CustomerBottomSheet";
 import CustomerManualField from "@/components/customer/CustomerManualField";
+import PurchaseCheckpointBox from "@/components/customer/PurchaseCheckpointBox";
+import { DEFAULT_PURCHASE_CHECKPOINT, PURCHASE_CHECKPOINT_KEY, parsePurchaseCheckpoint, type PurchaseCheckpoint } from "@/lib/purchaseCheckpoint";
 import CustomerDialog from "@/components/customer/CustomerDialog";
 import { useCustomerConfirm } from "@/components/customer/useCustomerConfirm";
 import { KakaoPostcodeEmbed } from "react-daum-postcode";
@@ -1983,6 +1985,8 @@ export default function OrderPage() {
   //   [2차] 상품마다 개별 설정이 우선이고, 그 상품이 «기본값 따름»일 때만 이 값이 쓰인다.
   //   ⚠ 표시 전용 — 주문을 막지 않는다.
   const [productNoticeGlobal, setProductNoticeGlobal] = useState<{ mode: string; custom: string }>({ mode: "off", custom: "" });
+  // [2027-01-01] 옵션 창 상세설명 밑 «구매 전 꼭 확인해 주세요»(설정 › 주문서 표시) — 표시 전용
+  const [purchaseCheckpoint, setPurchaseCheckpoint] = useState<PurchaseCheckpoint>(DEFAULT_PURCHASE_CHECKPOINT);
   const [combineShippingSettings, setCombineShippingSettings] =
     useState<CombineShippingSettings>(DEFAULT_COMBINE_SHIPPING_SETTINGS);
   const [alreadyPaidShipping, setAlreadyPaidShipping] = useState(false);
@@ -2867,6 +2871,7 @@ export default function OrderPage() {
         ...ORDER_PURCHASE_CONSENT_KEYS,
         "product_notice_mode",
         "product_notice_custom",
+        PURCHASE_CHECKPOINT_KEY,
         ...COMBINE_SHIPPING_SETTING_KEYS,
       ]);
 
@@ -2920,6 +2925,7 @@ export default function OrderPage() {
       mode: String((data || []).find((i: any) => i.key === "product_notice_mode")?.value || "off"),
       custom: String((data || []).find((i: any) => i.key === "product_notice_custom")?.value || ""),
     });
+    setPurchaseCheckpoint(parsePurchaseCheckpoint((data || []).find((i: any) => i.key === PURCHASE_CHECKPOINT_KEY)?.value));
     setDirectInputEnabled(
       String((data || []).find((i: any) => i.key === "direct_input_enabled")?.value || "true").trim() !== "false",
     );
@@ -10483,6 +10489,8 @@ export default function OrderPage() {
                       ) : null}
                     </div>
                   ) : null}
+                  {/* [2027-01-01 사장님] 구매 전 확인사항 — 상세설명 유무와 상관없이 세부상품을 고르면 항상 맨 아래(설정에서 끄면 숨김) */}
+                  {registeredOptionDetailSelected ? <PurchaseCheckpointBox value={purchaseCheckpoint} /> : null}
           </CustomerBottomSheet>
             );
           })()}
