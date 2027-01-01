@@ -21,32 +21,56 @@ export type PurchaseCheckpoint = {
   items: PurchaseCheckpointItem[];
 };
 
+// [2027-01-01 보완] 전자상거래법 제17조: «상품 확인을 위해 포장을 연 것»은 교환·반품 거절 사유가 아니고,
+//   「택·포장 훼손 시 불가」처럼 일률적으로 적으면 청약철회 방해로 공정위 제재(위버스·SM 등 2024) → 그런 문구 안 씀.
+//   해외배송 단순변심 제한은 구매동의 팝업(사전 고지+동의)과 같이 씀. 7일은 «신청» 기준(도착 기준 아님).
 export const DEFAULT_PURCHASE_CHECKPOINT: PurchaseCheckpoint = {
   enabled: true,
   title: "구매 전 꼭 확인해 주세요",
   items: [
     {
-      title: "교환·반품이 어려운 경우",
-      body: "택을 떼거나 폴리백(비닐)을 버린 경우, 착용·세탁·사용 흔적이나 냄새·오염이 있으면 교환·반품이 어려워요.",
-      strong: "받으시면 택을 떼기 전에 상품부터 먼저 확인해 주세요.",
+      title: "받으시면 먼저 확인해 주세요",
+      body: "상품을 확인하려고 포장을 여는 건 괜찮아요.\n다만 택을 떼거나 착용·세탁·사용해서 흔적·냄새·오염이 생기면 교환·반품이 어려워요.",
+      strong: "택은 마음에 드는지 확인한 뒤에 떼 주세요.",
     },
     {
-      title: "교환·반품비",
-      body: "사이즈가 안 맞거나 마음이 바뀐 경우\n국내 상품 10,000원 · 해외 상품 30,000원 (반품 배송비 포함)\n불량·오배송은 루루동이가 부담해요. 받으신 날부터 7일 안에 카톡채널로 알려 주세요.",
-      strong: "해외배송 상품은 현지에서 따로 주문하는 상품이라 단순변심 교환·반품이 어려울 수 있어요.",
-    },
-    {
-      title: "병행수입 상품 안내",
-      body: "백화점·공식 매장과 같은 브랜드라도 생산 시기·공장에 따라 택·라벨·마감이 조금 다를 수 있어요. 국내 A/S는 받을 수 없어요.",
+      title: "교환·반품 신청",
+      body: "받으신 날부터 7일 안에 카톡채널로 알려 주세요.\n받으신 그대로(택·폴리백·박스 포함) 다시 포장해 두시면 회수 접수를 도와드려요.\n불량·오배송은 사진을 함께 보내 주세요.",
       strong: "",
     },
     {
-      title: "사이즈 안내",
-      body: "추천 사이즈와 실측은 참고용이에요. 손으로 잰 치수라 1~2cm 차이가 날 수 있어요.",
+      title: "교환·반품비",
+      body: "사이즈가 안 맞거나 마음이 바뀐 경우 (반품 배송비 포함)\n국내 상품 10,000원 · 해외 상품 30,000원\n불량·오배송·설명과 다른 상품은 루루동이가 부담해요.",
+      strong: "",
+    },
+    {
+      title: "해외배송 상품",
+      body: "평균 2~3주 걸려요. 현지 주문·통관에 따라 늦어질 수 있어요.\n주문이 들어오면 해외 업체에 따로 주문하는 상품이라 단순변심·사이즈 교환·반품이 어려울 수 있어요.",
+      strong: "해외배송 상품은 사이즈를 꼭 확인하고 주문해 주세요.",
+    },
+    {
+      title: "병행수입 상품 안내",
+      body: "백화점·공식 매장과 같은 브랜드라도 생산 시기·공장에 따라 택·라벨·포장·마감이 조금 다를 수 있어요.\n브랜드 공식 A/S센터 수리는 받기 어려워요.",
+      strong: "미리 알려 드리는 상품 특성이라 이런 차이만으로는 교환·반품이 어려워요.",
+    },
+    {
+      title: "사이즈·색감 안내",
+      body: "추천 사이즈와 실측은 참고용이에요. 손으로 잰 치수라 1~2cm 차이가 날 수 있어요.\n휴대폰 화면·조명에 따라 실제 색감이 조금 달라 보일 수 있어요.",
       strong: "",
     },
   ],
 };
+
+/** 첫 배포(2027-01-01) 기본 문구 — 사장님이 안 고치고 저장만 했으면 새 기본 문구로 바꿔 보여 줌 */
+const OLD_DEFAULT_ITEMS_V1: PurchaseCheckpointItem[] = [
+  { title: "교환·반품이 어려운 경우", body: "택을 떼거나 폴리백(비닐)을 버린 경우, 착용·세탁·사용 흔적이나 냄새·오염이 있으면 교환·반품이 어려워요.", strong: "받으시면 택을 떼기 전에 상품부터 먼저 확인해 주세요." },
+  { title: "교환·반품비", body: "사이즈가 안 맞거나 마음이 바뀐 경우\n국내 상품 10,000원 · 해외 상품 30,000원 (반품 배송비 포함)\n불량·오배송은 루루동이가 부담해요. 받으신 날부터 7일 안에 카톡채널로 알려 주세요.", strong: "해외배송 상품은 현지에서 따로 주문하는 상품이라 단순변심 교환·반품이 어려울 수 있어요." },
+  { title: "병행수입 상품 안내", body: "백화점·공식 매장과 같은 브랜드라도 생산 시기·공장에 따라 택·라벨·마감이 조금 다를 수 있어요. 국내 A/S는 받을 수 없어요.", strong: "" },
+  { title: "사이즈 안내", body: "추천 사이즈와 실측은 참고용이에요. 손으로 잰 치수라 1~2cm 차이가 날 수 있어요.", strong: "" },
+];
+
+const sameItems = (a: PurchaseCheckpointItem[], b: PurchaseCheckpointItem[]) =>
+  a.length === b.length && a.every((x, i) => x.title === b[i].title && x.body === b[i].body && x.strong === b[i].strong);
 
 const clip = (v: unknown, max: number) => String(v ?? "").replace(/\r\n/g, "\n").slice(0, max);
 
@@ -67,7 +91,7 @@ export function parsePurchaseCheckpoint(raw: unknown): PurchaseCheckpoint {
   return {
     enabled: obj.enabled !== false,
     title: clip(obj.title, 40).trim() || DEFAULT_PURCHASE_CHECKPOINT.title,
-    items,
+    items: sameItems(items, OLD_DEFAULT_ITEMS_V1) ? DEFAULT_PURCHASE_CHECKPOINT.items : items,
   };
 }
 
