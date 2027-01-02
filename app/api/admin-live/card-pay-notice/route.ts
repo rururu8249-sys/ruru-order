@@ -14,12 +14,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { buildCardPayNoticeText } from "@/lib/cardPayNoticeText";
 import { createClient } from "@supabase/supabase-js";
 import { verifyAdminSessionFromRequest } from "@/lib/admin-auth";
-import { postLiveChatMessage, readSetting, writeSetting } from "@/lib/youtube";
+import { postLiveChatMessage, postSecondLiveChat, readSetting, writeSetting } from "@/lib/youtube";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-const DAILY_CAP = 60;              // lib/chatOrderPipeline.ts 의 BOT_DAILY_CAP 과 같은 기준
 const SAME_ORDER_GAP_MS = 3 * 60 * 1000;
 
 function getSupabaseAdmin() {
@@ -75,28 +74,17 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ ok: false, error: `방금 같은 주문으로 안내를 보냈습니다. ${waitSec}초 뒤에 다시 시도해 주세요.` }, { status: 429 });
     }
 
-    // 유튜브 쿼터 상한 확인 (봇 안내와 같은 집계표)
-    const day = new Date().toISOString().slice(0, 10);
-    const { data: usage } = await sb
-      .from("youtube_api_usage")
-      .select("calls")
-      .eq("day", day)
-      .eq("method", "liveChatMessages.insert")
-      .limit(1)
-      .maybeSingle();
-
-    const sentToday = Number((usage as Record<string, unknown> | null)?.calls || 0);
-    if (sentToday >= DAILY_CAP) {
-      return NextResponse.json({ ok: false, error: `오늘 봇 채팅 상한(${DAILY_CAP}건)에 도달했습니다. 채팅으로 직접 안내해 주세요.` }, { status: 429 });
-    }
-
+    // [2027-01-02] 옛 «하루 60건» 따로 세기(youtube_api_usage liveChatMessages.insert) 뺌 — 주문 알림 글과 같은 길로 보냄.
+    //   유튜브 점수는 postLiveChatMessage 안 ytApiFetch 가 «a:방식» 줄로 자동으로 센다(사이드바 막대).
     // 문구 — 서버 고정. 금액·전화번호는 넣지 않는다(공개 채팅).
     const shortNick = nickname.slice(0, 20);
     // [2026-09-20] 문구는 lib/cardPayNoticeText.ts 한 곳에서만 만든다 — 방송위젯 📢 한 줄과 «같은 글»이어야 한다.
     const message = buildCardPayNoticeText(shortNick);
 
-    const botChatId = await readSetting(sb, "chat_order_chat_id");
-    const result = await postLiveChatMessage(message, { forceEvenIfDisabled: true, liveChatId: botChatId });
+    // [2027-01-02 사장님 «누르면 채팅글 자동으로 올려줘»] 주문 알림과 같은 채팅방(지금 방송 라이브 주소로 찾음) + 두 번째 채널.
+    //   옛 chat_order_chat_id(채팅주문 읽기용, 8/19 이후 안 씀)는 지난 방송 채팅방일 수 있어 안 씀.
+    const result = await postLiveChatMessage(message, { forceEvenIfDisabled: true });
+    if (result.ok) await postSecondLiveChat(message).catch(() => null);
 
     if (!result.ok) {
       return NextResponse.json(
@@ -106,12 +94,6 @@ export async function POST(request: NextRequest) {
     }
 
     await writeSetting(sb, dedupeKey, String(Date.now()));
-
-    if (usage) {
-      await sb.from("youtube_api_usage").update({ calls: sentToday + 1 }).eq("day", day).eq("method", "liveChatMessages.insert");
-    } else {
-      await sb.from("youtube_api_usage").insert({ day, method: "liveChatMessages.insert", calls: 1 });
-    }
 
     return NextResponse.json({ ok: true, message });
   } catch (error) {

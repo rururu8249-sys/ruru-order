@@ -293,13 +293,33 @@ export default function AdminLiveCardPayPopup({ order, onClose, onAfterStatusCha
   };
 
   // [2026-09-17] 안내문구 복사 + 방송 화면 위젯 표시(30초). 위젯은 방송 ON 일 때만, 실패해도 복사는 유지.
+  // [2027-01-02 사장님 «누르면 채팅글 자동으로 올려줘, 복사 붙여넣기 귀찮다»] 유튜브 채팅에도 바로 올림(주문 알림 계정).
+  //   문구는 서버가 DB 닉네임으로 만듦(같은 주문 3분 안 두 번 안 감). 실패하면 복사본으로 직접 붙여넣기.
+  const [chatPosting, setChatPosting] = useState(false);
   const copyAndAnnounceChatNotice = async (sourceWindow?: Window | null) => {
+    if (chatPosting) return;
     await copyValue("chatNotice", chatNoticeText, sourceWindow);
-    if (!activeBroadcastId) return;
+    if (activeBroadcastId) {
+      try {
+        await setBroadcastFeedNotice(String(activeBroadcastId), chatNoticeText);
+      } catch {
+        showAdminToast("방송 화면 표시는 실패했어요(복사는 됐습니다).", "warning");
+      }
+    }
+    setChatPosting(true);
     try {
-      await setBroadcastFeedNotice(String(activeBroadcastId), chatNoticeText);
+      const res = await fetch("/api/admin-live/card-pay-notice", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ orderRowIds: completeRowIds() }),
+      });
+      const j = await res.json().catch(() => ({} as { ok?: boolean; error?: string }));
+      if (res.ok && j.ok) showAdminToast("유튜브 채팅에 올렸어요", "success");
+      else showAdminToast(`유튜브 채팅 올리기 실패 — 복사된 글을 붙여넣어 주세요 (${j.error || res.status})`, "warning");
     } catch {
-      showAdminToast("방송 화면 표시는 실패했어요(복사는 됐습니다).", "warning");
+      showAdminToast("유튜브 채팅 올리기 실패 — 복사된 글을 붙여넣어 주세요", "warning");
+    } finally {
+      setChatPosting(false);
     }
   };
 
@@ -578,7 +598,7 @@ export default function AdminLiveCardPayPopup({ order, onClose, onAfterStatusCha
             className="w-full rounded-2xl px-4 py-3.5 text-sm font-black shadow-md transition"
             style={copiedKey === "chatNotice" ? { background: "#059669", color: "#fff" } : { background: "#101C3D", color: "#fff" }}
           >
-            {copiedKey === "chatNotice" ? "복사됨 · 방송 화면에도 표시됨" : "「카톡으로 결제링크 보냈어요」 안내 복사 + 방송 표시"}
+            {chatPosting ? "유튜브 채팅에 올리는 중…" : copiedKey === "chatNotice" ? "채팅에 올림 · 복사·방송 표시도 됨" : "「카톡으로 결제링크 보냈어요」 채팅에 올리기"}
           </button>
 
           <button
