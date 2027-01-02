@@ -162,7 +162,9 @@ function orderTimeText(src?: string | null) {
   const md = `${String(d.getMonth() + 1).padStart(2, "0")}.${String(d.getDate()).padStart(2, "0")}`;
   // [2027-01-02 사장님 「2027년 표기 누락·날짜 깨짐」] 다른 해는 88px 칸에 안 들어가 잘렸음 → 「2026.12.30」/「22:09」 두 줄.
   // 올해도 연도 표시(01.01 만 보이면 몇 년인지 헷갈림) — 오늘 것만 시각만.
-  return `${d.getFullYear()}.${md}\n${hh}:${mi}`;
+  // [2027-01-02 19:58 사장님] 「2027.01.01(금)」처럼 요일까지.
+  const wd = ["일", "월", "화", "수", "목", "금", "토"][d.getDay()];
+  return `${d.getFullYear()}.${md}(${wd})\n${hh}:${mi}`;
 }
 // [2026-12-01 사장님 「주문내역 칸이 남아도는데 표시할 수 있는 만큼」] 상품을 줄마다(최대 3줄) — 이름 · 옵션 · 개수. 넘치면 「외 N개」. 표시 전용.
 const ORDER_LINE_MAX = 3;
@@ -1749,7 +1751,7 @@ export default function LiveOrderTable({
             /* [2026-08-29] 방송 중 아래로 스크롤하면 제목줄이 사라져 어느 칸이 금액인지 헷갈리던 문제.
                제목줄을 맨 위에 고정한다. 배경을 불투명으로 바꿔야 주문 행이 비쳐 보이지 않는다.
                표시 전용 — 주문·금액·입금 데이터와 무관. */
-            <div className="sticky top-0 z-20 grid min-w-[900px] grid-cols-[40px_100px_168px_minmax(0,1fr)_120px_132px_120px] gap-0 border-b border-line bg-surface-2 text-[12px] font-semibold text-ink-mute">
+            <div className="sticky top-0 z-20 grid min-w-[900px] grid-cols-[40px_124px_168px_minmax(0,1fr)_120px_132px_120px] gap-0 border-b border-line bg-surface-2 text-[12px] font-semibold text-ink-mute">
               <span className="flex items-center justify-center py-2.5">
                 <input type="checkbox" aria-label="이 페이지 전체 선택" checked={allVisibleSelected} onChange={toggleSelectAll} className="h-4 w-4 cursor-pointer accent-[var(--color-ink)]" />
               </span>
@@ -1851,7 +1853,7 @@ export default function LiveOrderTable({
                         if (typeof window !== "undefined" && String(window.getSelection?.() || "").length > 0) return;
                         onSelectOrder(order);
                       }}
-                      className={`group grid min-h-[60px] min-w-[900px] cursor-pointer grid-cols-[40px_100px_168px_minmax(0,1fr)_120px_132px_120px] gap-0 items-center text-[14px] transition ${selected ? "bg-surface-2" : "hover:bg-surface-2"} ${order.paymentStatus === "manual_match_needed" ? "shadow-[inset_3px_0_0_var(--color-warn-tx)]" : ""}`}
+                      className={`group grid min-h-[60px] min-w-[900px] cursor-pointer grid-cols-[40px_124px_168px_minmax(0,1fr)_120px_132px_120px] gap-0 items-center text-[14px] transition ${selected ? "bg-surface-2" : "hover:bg-surface-2"} ${order.paymentStatus === "manual_match_needed" ? "shadow-[inset_3px_0_0_var(--color-warn-tx)]" : ""}`}
                     >
                       <div className="flex items-center justify-center py-2" onClick={(e) => e.stopPropagation()}>
                         <input type="checkbox" aria-label={`${order.nickname} 주문 선택`} checked={selectedOrderIds.has(String(order.id))} onChange={() => toggleSelectOrder(String(order.id))} className="h-4 w-4 cursor-pointer accent-[var(--color-ink)]" />
