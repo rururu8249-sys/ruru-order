@@ -29,6 +29,7 @@ import { pulledAwayTargets } from "./liveOrderPickPull";
 import { ChatLogMatchBadge, useChatLogMatch } from "./ChatLogMatchBadge";
 import { AcceptMatchBadge, useAcceptMatch } from "./AcceptMatchBadge";
 import { fetchOrderMemoTexts } from "./OrderItemMemos";
+import { directPriceItemIds as directPriceItemIdsOf } from "@/lib/directPriceItems";
 import { issueMarkKind, issueTargetItemIds, isStrikeKind, targetTextFromReturnReason, refundShipState } from "@/lib/orderIssueMarks";
 
 // 총금액 표시 전용: 포인트 사용 주문은 실결제금액(상품금액 + 택배비 - 사용포인트)으로 표시한다.
@@ -1207,7 +1208,16 @@ export default function LiveOrderTable({
       if(kind==='rozen'){
         const exchangeByItemId=await fetchExchangeMarks(eligible.map(o=>String(o.orderNo||o.groupId||'')));
         const memoByOrderKey=await fetchOrderMemoTexts(eligible.map(o=>({groupId:o.groupId,orderNo:o.orderNo,id:o.id})));
-        await exportLiveOrdersForRosen(eligible,{filterLabel:label,exchangeByItemId,memoByOrderKey});
+        // [2027-01-02] 손님이 금액을 직접 적는 상품(낙찰상품 등) — 송장 상품명에 금액도 같이(읽기만·실패하면 금액 없이 그대로)
+        let directPriceItemIds:Set<string>|undefined;
+        try{
+          const allItems=eligible.flatMap(o=>o.items);
+          const pids=Array.from(new Set(allItems.map(it=>String(it.productId||'')).filter(Boolean)));
+          const rows:{id:unknown;price?:unknown;product_note?:unknown}[]=[];
+          for(let i=0;i<pids.length;i+=200){const {data}=await supabase.from('products').select('id,price,product_note').in('id',pids.slice(i,i+200));if(data)rows.push(...data);}
+          directPriceItemIds=directPriceItemIdsOf(allItems,rows);
+        }catch{directPriceItemIds=undefined;}
+        await exportLiveOrdersForRosen(eligible,{filterLabel:label,exchangeByItemId,memoByOrderKey,directPriceItemIds});
         // This event is recorded only AFTER the Excel file was generated successfully.
         const snapshot=eligible.map(o=>({groupId:String(o.groupId||o.id),orderNo:String(o.orderNo||o.groupId||o.id),
           items:o.items.map(it=>({product:String(it.productName||'상품'),option:String(it.optionText||[it.color,it.size].filter(Boolean).join(' ')),qty:Number(it.qty)||1}))}));
