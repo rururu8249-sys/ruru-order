@@ -103,11 +103,13 @@ const BANNER_W = Math.round((BANNER_H * 1564) / 906);
 //   전체 폭 931 = 네모를 방송 화면 양 끝에 맞추면 안 잘리면서 가장 크다(양옆 여백 12 포함). 카드에 색상·사이즈 줄은 없음(사장님).
 const SLIM_TOP = 72;
 const SLIM_PAD_L = 12;
-const SLIM_LEFT_W = 700;
+// [2027-01-02 22:16 사장님 «상품카드 말고 배너 가로폭 줄여 — 꽉 차서 확대하면 화면 밖으로»] 배너 700×126 → 560×101(같은 비율), 공지 46 → 40.
+//   전체 폭 931 → 791 이라 프리즘에서 네모를 더 크게 키워도 안 잘린다. 카드(200×276)는 그대로.
+const SLIM_LEFT_W = 560;
 const SLIM_GAP = 7;
 const SLIM_PAD_R = 12;
-const SLIM_BANNER_H = 126;
-const SLIM_TICKER_H = 46;
+const SLIM_BANNER_H = 101;
+const SLIM_TICKER_H = 40;
 const SLIM_CARD_H = 276;
 const SLIM_INFO_H = 76;
 // 카드 이름 — 한 줄에 들어가게 글씨를 줄이고(22 → 18), 그래도 길면 17px 두 줄. 글자 폭은 어림(한글 0.9em, 영문·숫자 0.58em).
@@ -1018,7 +1020,7 @@ export default function ProductWidgetClient() {
               {/* 같은 글 두 벌을 이어 붙여 끊김 없이 반복 */}
               <div key={tickerText} data-ruru-widget-ticker-run style={{ display: "flex", flexShrink: 0, minWidth: "200%", willChange: "transform", animation: `ruruTicker ${tickerSeconds(tickerText)}s linear infinite` }}>
                 {[0, 1].map((i) => (
-                  <span key={i} aria-hidden={i === 1} style={{ flex: "1 0 50%", boxSizing: "border-box", paddingRight: "60px", whiteSpace: "nowrap", fontSize: "30px", fontWeight: 800, lineHeight: 1, color: "#FFFFFF", textShadow: "0 1px 3px rgba(0,0,0,0.7)" }}>{tickerText}</span>
+                  <span key={i} aria-hidden={i === 1} style={{ flex: "1 0 50%", boxSizing: "border-box", paddingRight: "60px", whiteSpace: "nowrap", fontSize: "26px", fontWeight: 800, lineHeight: 1, color: "#FFFFFF", textShadow: "0 1px 3px rgba(0,0,0,0.7)" }}>{tickerText}</span>
                 ))}
               </div>
             </div>
