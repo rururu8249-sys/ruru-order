@@ -51,9 +51,12 @@ export default function PromoPopupCard({ cfg, onButton, onClose, onHide24 }: Pro
             type="button"
             onClick={() => onButton(i)}
             // [2026-11-05] 버튼은 모두 같은 검정(사장님 — 두 채널 다 눈에 띄게). 닫기만 회색 테두리.
-            style={{ height: "52px", borderRadius: "9999px", background: "#111111", color: "#FFFFFF", border: "none", fontSize: "16px", fontWeight: 700, cursor: "pointer" }}
+            style={{ height: "52px", borderRadius: "9999px", background: "#111111", color: "#FFFFFF", border: "none", fontSize: "16px", fontWeight: 700, cursor: "pointer", padding: "0 16px" }}
           >
-            {b.label}
+            <span style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", gap: "10px" }}>
+              <ServiceLogo url={b.url} />
+              {b.label}
+            </span>
           </button>
         ))}
         <button
@@ -73,4 +76,50 @@ export default function PromoPopupCard({ cfg, onButton, onClose, onHide24 }: Pro
       </div>
     </div>
   );
+}
+
+// [2027-01-02 사장님] 버튼 글자 앞에 그 사이트 고유 로고 — 주소로 판단(밴드·유튜브·인스타·카카오), 모르는 주소는 로고 없음.
+function ServiceLogo({ url }: { url: string }) {
+  const u = url.toLowerCase();
+  const box = { display: "block", flexShrink: 0 } as const;
+  if (u.includes("band.us")) {
+    return (
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style={box}>
+        <rect width="26" height="26" rx="7" fill="#06C755" />
+        <text x="13" y="19" textAnchor="middle" fontSize="17" fontWeight="800" fill="#FFFFFF" fontFamily="Arial, Helvetica, sans-serif">b</text>
+      </svg>
+    );
+  }
+  if (u.includes("youtube.com") || u.includes("youtu.be") || u.includes("/youtube")) {
+    return (
+      <svg aria-hidden="true" width="30" height="26" viewBox="0 0 30 26" style={box}>
+        <rect x="1" y="4" width="28" height="18" rx="5.5" fill="#FF0000" />
+        <path d="M12 8.5v9l7.5-4.5z" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+  if (u.includes("instagram.com")) {
+    return (
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style={box}>
+        <defs>
+          <radialGradient id="ruru-promo-ig" cx="0.3" cy="1.07" r="1.2">
+            <stop offset="0" stopColor="#FFDD55" /><stop offset="0.1" stopColor="#FFDD55" /><stop offset="0.5" stopColor="#FF543E" /><stop offset="1" stopColor="#C837AB" />
+          </radialGradient>
+        </defs>
+        <rect width="26" height="26" rx="7" fill="url(#ruru-promo-ig)" />
+        <rect x="6" y="6" width="14" height="14" rx="4" fill="none" stroke="#FFFFFF" strokeWidth="1.8" />
+        <circle cx="13" cy="13" r="3.3" fill="none" stroke="#FFFFFF" strokeWidth="1.8" />
+        <circle cx="17.3" cy="8.7" r="1.1" fill="#FFFFFF" />
+      </svg>
+    );
+  }
+  if (u.includes("pf.kakao.com") || u.includes("kakao.com")) {
+    return (
+      <svg aria-hidden="true" width="26" height="26" viewBox="0 0 26 26" style={box}>
+        <rect width="26" height="26" rx="7" fill="#FEE500" />
+        <path d="M13 6.5c-4.4 0-8 2.8-8 6.2 0 2.2 1.5 4.1 3.7 5.2l-.9 3.3 3.8-2.5c.5.1.9.1 1.4.1 4.4 0 8-2.8 8-6.1S17.4 6.5 13 6.5z" fill="#191919" />
+      </svg>
+    );
+  }
+  return null;
 }
